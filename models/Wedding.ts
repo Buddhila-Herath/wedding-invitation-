@@ -3,12 +3,15 @@ import { model, models, Schema, type InferSchemaType } from "mongoose";
 const weddingSchema = new Schema(
   {
     _id: { type: String, default: "primary" },
+    slug: { type: String, trim: true, lowercase: true, unique: true, sparse: true, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
+    showOnHome: { type: Boolean, default: false },
+    templateId: { type: String, trim: true, default: "classic-gold" },
     groomName: { type: String, required: true, trim: true, maxlength: 100 },
     brideName: { type: String, required: true, trim: true, maxlength: 100 },
-    weddingDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
-    weddingTime: { type: String, required: true, trim: true, maxlength: 40 },
-    venueName: { type: String, required: true, trim: true, maxlength: 150 },
-    venueAddress: { type: String, required: true, trim: true, maxlength: 300 },
+    weddingDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },
+    weddingTime: { type: String, trim: true, maxlength: 40, default: "" },
+    venueName: { type: String, trim: true, maxlength: 150, default: "" },
+    venueAddress: { type: String, trim: true, maxlength: 300, default: "" },
     googleMapsUrl: {
       type: String,
       trim: true,
@@ -28,11 +31,16 @@ const weddingSchema = new Schema(
         message: "Enter a secure Google Maps URL.",
       },
     },
+    venueLatitude: { type: Number, min: -90, max: 90, default: null },
+    venueLongitude: { type: Number, min: -180, max: 180, default: null },
     dressCode: { type: String, trim: true, maxlength: 150, default: "" },
     weddingDescription: { type: String, trim: true, maxlength: 2000, default: "" },
+    content: { type: Schema.Types.Mixed, required: true },
   },
   { timestamps: true, versionKey: false },
 );
+
+weddingSchema.index({ updatedAt: -1 });
 
 export type WeddingDocument = InferSchemaType<typeof weddingSchema>;
 const Wedding = models.Wedding || model("Wedding", weddingSchema);

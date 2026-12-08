@@ -1,0 +1,114 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { ApiResult } from "@/lib/api-client";
+import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
+import { BUILT_IN_MUSIC } from "@/lib/wedding/music";
+import { designAttributes } from "@/lib/wedding/style";
+import type { WeddingInfo, WeddingPageContent, WeddingTemplateDefinition } from "@/lib/types";
+
+const SAMPLE_PHOTOS = ["/images/sample-1.jpg","/images/sample-2.jpg","/images/sample-3.jpg","/images/sample-4.jpg","/images/sample-5.jpg"];
+
+const WeddingContext = createContext<WeddingInfo | null>(null);
+
+export function useWedding() {
+  return useContext(WeddingContext);
+}
+
+export function useWeddingContent(): WeddingPageContent {
+  return useWedding()?.content ?? DEFAULT_WEDDING_CONTENT;
+}
+
+export function useWeddingAnimationsEnabled() {
+  const { template, style } = useWeddingContent().design;
+  return style?.scrollMotion ? style.scrollMotion === "on" : template !== "garden";
+}
+
+/** For pages that already have the wedding, such as a private invitation. */
+export function LoadedWeddingProvider({ wedding, children }: { wedding: WeddingInfo; children: ReactNode }) {
+  return <WeddingContext.Provider value={wedding}>{children}</WeddingContext.Provider>;
+}
+
+export default function WeddingProvider({
+  children,
+  weddingSlug,
+  templateSlug,
+}: {
+  children: ReactNode;
+  weddingSlug?: string;
+  templateSlug?: string;
+}) {
+  const [wedding, setWedding] = useState<WeddingInfo | null>(null);
+  const [template, setTemplate] = useState<WeddingTemplateDefinition | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const fetchData = async () => {
+      try {
+        if (templateSlug) {
+          const response = await fetch(`/api/templates/${encodeURIComponent(templateSlug)}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          const result = await response.json() as ApiResult<{ template: WeddingTemplateDefinition | null }>;
+          if (!response.ok || !result.success || !result.data.template) {
+            throw new Error(result.success ? "Template not found." : result.error);
+          }
+          setTemplate(result.data.template);
+        }
+
+        const endpoint = weddingSlug
+          ? `/api/wedding/${encodeURIComponent(weddingSlug)}`
+          : templateSlug
+            ? null
+            : "/api/wedding";
+        if (endpoint) {
+          const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+          const result = await response.json() as ApiResult<{ wedding: WeddingInfo | null }>;
+          if (!response.ok || !result.success) {
+            throw new Error(result.success ? "Could not load wedding information." : result.error);
+          }
+          setWedding(result.data.wedding);
+        }
+      } catch (error: unknown) {
+        if (error instanceof Error && error.name === "AbortError") return;
+        console.error("Loading wedding or template information failed:", error);
+      }
+    };
+
+    void fetchData();
+
+    return () => controller.abort();
+  }, [templateSlug, weddingSlug]);
+
+  const content = template
+    ? {
+      ...(wedding?.content ?? DEFAULT_WEDDING_CONTENT),
+      design: { template: template.theme, sections: template.sections, style: template.style },
+      // Previews show off the gallery and music with sample media.
+      gallery: { title: "Photo Gallery", photos: SAMPLE_PHOTOS },
+      music: { url: BUILT_IN_MUSIC },
+      schedule: { title: "The Day's Schedule", items: [{ time: "3:30 PM", label: "Guests arrive" }, { time: "4:00 PM", label: "Ceremony" }, { time: "5:30 PM", label: "Photos and drinks" }, { time: "7:00 PM", label: "Dinner and dancing" }] },
+    }
+    : wedding?.content ?? DEFAULT_WEDDING_CONTENT;
+  const value = wedding ?? (template ? {
+    groomName: "Alex",
+    brideName: "Jordan",
+    weddingDate: "2027-06-15",
+    weddingTime: "4:00 PM",
+    venueName: "The Garden Pavilion",
+    venueAddress: "Sample venue for preview",
+    googleMapsUrl: "",
+    dressCode: "",
+    weddingDescription: "",
+    content,
+  } : null);
+
+  return (
+    <WeddingContext.Provider value={value}>
+      <div className="contents" {...designAttributes(content.design)}>
+        {children}
+      </div>
+    </WeddingContext.Provider>
+  );
+}

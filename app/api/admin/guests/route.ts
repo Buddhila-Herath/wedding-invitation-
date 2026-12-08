@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { createInvitationToken, hashInvitationToken } from "@/lib/token";
-import { jsonError, readJson, requireAdmin, safeGuest, verifySameOrigin } from "@/lib/http";
+import { connectToDatabase } from "@/lib/server/mongodb";
+import { createInvitationToken, hashInvitationToken } from "@/lib/guests/token";
+import { jsonError, readJson, requireAdmin, safeGuest, verifySameOrigin } from "@/lib/server/http";
 import { guestInputSchema, guestSearchSchema } from "@/lib/validations/guest";
+import { getAppUrl } from "@/lib/server/app-url";
 import Guest from "@/models/Guest";
+import Wedding from "@/models/Wedding";
+import { guestWeddingFilter } from "@/lib/guests/scope";
 
 export async function GET(request: Request) {
   void request.url;
@@ -17,31 +20,54 @@ export async function GET(request: Request) {
     if (!query.success) return jsonError("Invalid guest search filters.", 400);
 
     await connectToDatabase();
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = {
+      ...guestWeddingFilter(query.data.weddingId),
+    };
+    const conditions: Record<string, unknown>[] = [];
+    if (query.data.weddingId === "primary") {
+      conditions.push(guestWeddingFilter(query.data.weddingId));
+      delete filter.$or;
+    }
     if (query.data.guestType) filter.guestType = query.data.guestType;
     if (query.data.invitationStatus) filter.invitationStatus = query.data.invitationStatus;
+    if (query.data.rsvpStatus) {
+      filter.rsvpStatus = query.data.rsvpStatus === "pending" ? { $in: ["pending", null] } : query.data.rsvpStatus;
+    }
     if (query.data.search) {
       const escaped = query.data.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      filter.$or = [
+      conditions.push({ $or: [
         { primaryGuestName: { $regex: escaped, $options: "i" } },
         { secondaryGuestName: { $regex: escaped, $options: "i" } },
         { familyName: { $regex: escaped, $options: "i" } },
-      ];
+      ] });
     }
+    if (conditions.length) filter.$and = conditions;
 
     const skip = (query.data.page - 1) * query.data.limit;
-    const [guests, total] = await Promise.all([
+    const [guests, total, replies] = await Promise.all([
       Guest.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(query.data.limit)
         .lean(),
       Guest.countDocuments(filter),
+      // Totals for the whole wedding, independent of search, filters and paging.
+      Guest.aggregate<{ _id: string | null; invitations: number; people: number }>([
+        { $match: { ...guestWeddingFilter(query.data.weddingId), invitationStatus: "active" } },
+        { $group: { _id: "$rsvpStatus", invitations: { $sum: 1 }, people: { $sum: "$rsvpCount" } } },
+      ]),
     ]);
+    const stats = { invited: 0, attending: 0, declined: 0, pending: 0 };
+    for (const reply of replies) {
+      stats.invited += reply.invitations;
+      if (reply._id === "accepted") stats.attending += reply.people;
+      else if (reply._id === "declined") stats.declined += reply.invitations;
+      else stats.pending += reply.invitations;
+    }
 
     return NextResponse.json({
       success: true,
-      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total },
+      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total, stats },
     });
   } catch (error) {
     console.error("Listing guests failed:", error);
@@ -57,19 +83,24 @@ export async function POST(request: Request) {
 
     const body = await readJson(request);
     if (body.error) return body.error;
-    const parsed = guestInputSchema.safeParse(body.data);
+    if (typeof body.data !== "object" || body.data === null || Array.isArray(body.data)) {
+      return jsonError("Guest information must be an object.", 400);
+    }
+    const { weddingId = "primary", ...guestData } = body.data as Record<string, unknown>;
+    if (typeof weddingId !== "string" || weddingId.length > 80) return jsonError("Select a valid wedding site.", 400);
+    const parsed = guestInputSchema.safeParse(guestData);
     if (!parsed.success) return jsonError("Guest information is invalid.", 400);
 
     await connectToDatabase();
+    if (!await Wedding.exists({ _id: weddingId })) return jsonError("Wedding site not found.", 404);
     await Guest.init();
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-    if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
-    const baseUrl = new URL(appUrl);
+    const baseUrl = getAppUrl(request);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const token = createInvitationToken();
       try {
         const guest = await Guest.create({
+          weddingId,
           ...parsed.data,
           invitationTokenHash: hashInvitationToken(token),
           invitationStatus: "active",

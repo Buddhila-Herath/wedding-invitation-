@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import InvitationPage from "@/components/InvitationPage";
+import InvitationPage from "@/components/invitation/InvitationPage";
 
 export default function InvitePage({
   params,
@@ -20,8 +20,8 @@ async function InvitationRoute({ params }: { params: Promise<{ token: string }> 
 
 function InviteLoading() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FDFBF7] px-6 text-center">
-      <p className="font-(family-name:--font-cormorant) text-3xl text-[#8C7355]">Preparing your invitation…</p>
+    <main className="flex min-h-screen items-center justify-center bg-[#FDFBF7] px-6">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4AF37]/30 border-t-[#8C7355]" aria-hidden="true" />
     </main>
   );
 }

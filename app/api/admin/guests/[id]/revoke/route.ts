@@ -1,1 +1,1 @@
-export { POST } from "../../[id]/route";
+export { POST } from "../route";

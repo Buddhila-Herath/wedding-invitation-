@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedAdmin } from "@/lib/auth";
-import { jsonError } from "@/lib/http";
+import { getAuthenticatedAdmin } from "@/lib/server/auth";
+import { jsonError } from "@/lib/server/http";
 
 export async function GET(request: Request) {
   void request.url;

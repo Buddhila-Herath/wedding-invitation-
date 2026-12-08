@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import LoginForm from "@/components/AdminLoginForm";
-import { getAuthenticatedAdmin } from "@/lib/auth";
+import LoginForm from "@/components/admin/AdminLoginForm";
+import { getAuthenticatedAdmin } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
   title: "Admin sign in | A Celebration of Love",

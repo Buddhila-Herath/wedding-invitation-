@@ -1,13 +1,13 @@
+import { findHomeWedding } from "@/lib/server/home-wedding";
 import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { jsonError, safeWedding } from "@/lib/http";
-import Wedding from "@/models/Wedding";
+import { connectToDatabase } from "@/lib/server/mongodb";
+import { jsonError, safeWedding } from "@/lib/server/http";
 
 export async function GET(request: Request) {
   void request.url;
   try {
     await connectToDatabase();
-    const wedding = await Wedding.findById("primary").lean();
+    const wedding = await findHomeWedding();
     return NextResponse.json({ success: true, data: { wedding: safeWedding(wedding) } }, {
       headers: { "Cache-Control": "no-store" },
     });

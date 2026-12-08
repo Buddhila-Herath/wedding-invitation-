@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import mongoose from "mongoose";
+import { DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
 
 const sourceUri = process.env.MONGODB_URI;
 if (!sourceUri) throw new Error("Set MONGODB_URI before running integration tests.");
@@ -73,7 +74,7 @@ const appEnv = {
   ...process.env,
   MONGODB_URI: testUri,
   SESSION_SECRET: secret,
-  NEXT_PUBLIC_APP_URL: baseUrl,
+  APP_URL: baseUrl,
   ADMIN_NAME: "Integration Admin",
   ADMIN_EMAIL: email,
   ADMIN_PASSWORD: password,
@@ -123,6 +124,7 @@ try {
     googleMapsUrl: "https://maps.google.com/",
     dressCode: "Formal",
     weddingDescription: "A celebration with family and friends.",
+    content: DEFAULT_WEDDING_CONTENT,
   };
   await expectStatus("/api/admin/wedding", { method: "POST", data: wedding }, 401);
 
@@ -214,6 +216,66 @@ try {
     throw new Error("Updated guest information was not reflected in the invitation.");
   }
   await expectStatus("/api/invitations/not-a-valid-token", { authenticated: false }, 404);
+
+  const rsvpPath = `/api/invitations/${token}/rsvp`;
+  await expectStatus(rsvpPath, { method: "POST", data: { attending: true, count: 0 }, authenticated: false }, 400);
+  await expectStatus(rsvpPath, { method: "POST", data: { attending: true, count: 2, message: "=See you" }, authenticated: false }, 200);
+  const replied = await expectStatus("/api/admin/guests?rsvpStatus=accepted", {}, 200);
+  if (replied.data.total !== 1 || replied.data.stats.attending !== 2 || replied.data.stats.pending !== 2) {
+    throw new Error("RSVP totals or filter were wrong.");
+  }
+  const csv = await fetch(`${baseUrl}/api/admin/guests/export`, { headers: { cookie: sessionCookie } });
+  if (csv.status !== 200 || !(await csv.text()).includes(`"'=See you"`)) throw new Error("Guest export failed.");
+  if ((await fetch(`${baseUrl}/api/admin/guests/export`)).status !== 401) throw new Error("Export was public.");
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpf0wAAAABJRU5ErkJggg==", "base64");
+  const upload = (body, cookie) => fetch(`${baseUrl}/api/admin/images`, { method: "POST", headers: { origin: baseUrl, cookie, "content-type": "image/png" }, body });
+  if ((await upload(png, "")).status !== 401) throw new Error("Photo upload was public.");
+  if ((await upload(Buffer.from("<svg/>"), sessionCookie)).status !== 415) throw new Error("A non-photo upload was accepted.");
+  const uploaded = await (await upload(png, sessionCookie)).json();
+  const photo = await fetch(`${baseUrl}${uploaded.data.url}`);
+  if (photo.status !== 200 || photo.headers.get("content-type") !== "image/png" ||
+      !Buffer.from(await photo.arrayBuffer()).equals(png)) throw new Error("Uploaded photo was not served back.");
+
+  const resized = await fetch(`${baseUrl}/_next/image?url=${encodeURIComponent(uploaded.data.url)}&w=640&q=75`, { headers: { accept: "image/webp" } });
+  if (resized.status !== 200 || !resized.headers.get("content-type")?.startsWith("image/")) throw new Error("Uploaded photo could not be resized.");
+  const sites = await expectStatus("/api/admin/weddings?page=1", {}, 200);
+  if (sites.data.pageCount !== 1 || sites.data.weddings.length !== 1 || "content" in sites.data.weddings[0]) {
+    throw new Error("Wedding site list was not paged and trimmed.");
+  }
+
+  const importCsv = (csv, status) => expectStatus("/api/admin/guests/import", { method: "POST", data: { csv } }, status);
+  await importCsv("Name,Type\nGood Row,individual\n,individual", 400);
+  const imported = await importCsv("Name,Type,Second name / family\nImported One,individual,\nPair,couple,Two\nNina,individual,", 201);
+  if (imported.data.created.length !== 2 || imported.data.skipped !== 1) throw new Error("Import counts were wrong.");
+  await expectStatus(`/api/invitations/${new URL(imported.data.created[0].invitationUrl).pathname.split("/").at(-1)}`, { authenticated: false }, 200);
+
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("images").updateOne({}, { $set: { createdAt: new Date(Date.now() - 48 * 3_600_000) } });
+  await mongoose.disconnect();
+  await expectStatus("/api/admin/images/unused", { authenticated: false }, 401);
+  const unused = await expectStatus("/api/admin/images/unused", {}, 200);
+  if (unused.data.count !== 1) throw new Error("Unused photo was not found.");
+  const cleaned = await expectStatus("/api/admin/images/unused", { method: "DELETE" }, 200);
+  if (cleaned.data.deleted !== 1) throw new Error("Unused photo was not deleted.");
+
+  const song = Buffer.concat([Buffer.from("ID3"), Buffer.alloc(64, 1)]);
+  const sendSong = (body, cookie) => fetch(`${baseUrl}/api/admin/audio`, { method: "POST", headers: { origin: baseUrl, cookie }, body });
+  if ((await sendSong(song, "")).status !== 401) throw new Error("Music upload was public.");
+  if ((await sendSong(Buffer.from("<html>"), sessionCookie)).status !== 415) throw new Error("A non-audio upload was accepted.");
+  const savedSong = await (await sendSong(song, sessionCookie)).json();
+  const part = await fetch(`${baseUrl}${savedSong.data.url}`, { headers: { range: "bytes=0-2" } });
+  if (part.status !== 206 || (await part.text()) !== "ID3") throw new Error("Music did not support partial requests.");
+
+  await expectStatus("/api/wishes?wedding=primary", { authenticated: false }, 200);
+  await expectStatus("/api/admin/wishes/000000000000000000000000", { method: "DELETE", authenticated: false }, 401);
+
+  await expectStatus("/api/admin/weddings/primary/home", { method: "POST", authenticated: false }, 401);
+  await expectStatus("/api/admin/weddings/primary/home", { method: "POST" }, 200);
+
+  const relinked = await expectStatus(`/api/admin/guests/${family.data.guest.id}/new-link`, { method: "POST" }, 200);
+  await expectStatus(`/api/invitations/${familyToken}`, { authenticated: false }, 404);
+  await expectStatus(`/api/invitations/${new URL(relinked.data.invitationUrl).pathname.split("/").at(-1)}`, { authenticated: false }, 200);
   await expectStatus(`/api/admin/guests/${guestId}`, { method: "DELETE" }, 200);
   await expectStatus(`/api/invitations/${token}`, { authenticated: false }, 404);
   await expectStatus(`/api/admin/guests/${family.data.guest.id}`, { method: "DELETE" }, 200);

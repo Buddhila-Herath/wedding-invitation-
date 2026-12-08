@@ -26,9 +26,11 @@ export const guestInputSchema = z.discriminatedUnion("guestType", [
 ]);
 
 export const guestSearchSchema = z.object({
+  weddingId: z.string().trim().min(1).max(80).default("primary"),
   search: z.string().trim().max(100).optional(),
   guestType: z.enum(["individual", "family", "couple"]).optional(),
   invitationStatus: z.enum(["active", "revoked"]).optional(),
+  rsvpStatus: z.enum(["pending", "accepted", "declined"]).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { compare } from "bcryptjs";
-import { createAdminSession } from "@/lib/auth";
-import { connectToDatabase } from "@/lib/mongodb";
-import { allowLoginAttempt } from "@/lib/rate-limit";
-import { jsonError, readJson, verifySameOrigin } from "@/lib/http";
+import { createAdminSession } from "@/lib/server/auth";
+import { connectToDatabase } from "@/lib/server/mongodb";
+import { allowLoginAttempt } from "@/lib/server/rate-limit";
+import { jsonError, readJson, verifySameOrigin } from "@/lib/server/http";
 import { loginSchema } from "@/lib/validations/auth";
 import Admin from "@/models/Admin";
 

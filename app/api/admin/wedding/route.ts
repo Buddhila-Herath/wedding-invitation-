@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { jsonError, readJson, requireAdmin, safeWedding, verifySameOrigin } from "@/lib/http";
+import { revalidateTag } from "next/cache";
+import { connectToDatabase } from "@/lib/server/mongodb";
+import { jsonError, readJson, requireAdmin, safeWedding, verifySameOrigin } from "@/lib/server/http";
 import { weddingInputSchema } from "@/lib/validations/wedding";
 import Wedding from "@/models/Wedding";
 
@@ -43,10 +44,12 @@ async function saveWedding(request: Request, update: boolean) {
         parsed.data,
         { returnDocument: "after", runValidators: true, upsert: true, setDefaultsOnInsert: true },
       ).lean();
+      revalidateTag("wedding-metadata", { expire: 0 });
       return NextResponse.json({ success: true, data: { wedding: safeWedding(wedding) } });
     }
 
     const wedding = await Wedding.create({ _id: "primary", ...parsed.data });
+    revalidateTag("wedding-metadata", { expire: 0 });
     return NextResponse.json({ success: true, data: { wedding: safeWedding(wedding.toObject()) } }, { status: 201 });
   } catch (error) {
     if (!update && typeof error === "object" && error !== null && "code" in error && error.code === 11000) {

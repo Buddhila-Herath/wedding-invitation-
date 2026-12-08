@@ -10,6 +10,9 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-body: var(--font-montserrat);
+  --font-heading: var(--font-cormorant);
+  --font-script: var(--font-great-vibes);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,5 +25,102 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
+
+/* Fonts live behind variables so each wedding can swap them. */
+body {
+  --font-cormorant: var(--face-cormorant);
+  --font-montserrat: var(--face-montserrat);
+  --font-great-vibes: var(--face-great-vibes);
+}
+
+/* Visual styles. Per-wedding choices are set inline and win over these. */
+[data-wedding-template="rose"] {
+  --w-accent: #a64f68;
+  --w-accent-soft: #e3c3cc;
+  --w-bg: #fff8f8;
+  --w-bg-alt: #faeef0;
+  --font-great-vibes: var(--face-cormorant);
+}
+
+[data-wedding-template="garden"] {
+  --w-accent: #627b63;
+  --w-accent-soft: #c3d1c2;
+  --w-bg: #f6f8f2;
+  --w-bg-alt: #ecf0e6;
+  --font-cormorant: var(--font-geist-sans);
+  --font-montserrat: var(--font-geist-sans);
+  --font-great-vibes: var(--font-geist-sans);
+}
+
+[data-text-size="small"] :is(section[id], footer) { zoom: 0.92; }
+[data-text-size="large"] :is(section[id], footer) { zoom: 1.1; }
+[data-text-size="xlarge"] :is(section[id], footer) { zoom: 1.2; }
+
+[data-wedding-template="garden"] .rounded-2xl {
+  border-radius: 0.4rem;
+}
+
+[data-wedding-template="garden"] .rounded-xl {
+  border-radius: 0.25rem;
+}
+
+/* Opening cover */
+.cover-panel { position: absolute; top: 0; bottom: 0; width: 50.5%; background: var(--w-bg-alt, #f3eee2); transition: transform 1s ease-in-out; }
+.cover-left { left: 0; }
+.cover-right { right: 0; }
+.cover-card { transition: opacity 0.8s ease, transform 1s ease; }
+.wedding-cover { transition: opacity 1s ease; }
+.wedding-cover.is-opening { pointer-events: none; }
+.cover-fade.is-opening { opacity: 0; }
+.cover-fade.is-opening .cover-card { transform: scale(1.12); }
+.cover-lift.is-opening { opacity: 0; }
+.cover-lift.is-opening .cover-card { transform: translateY(-110vh); }
+.cover-curtain .cover-panel { box-shadow: 0 0 40px rgb(0 0 0 / 0.18); }
+.cover-curtain.is-opening .cover-left { transform: translateX(-100%); }
+.cover-curtain.is-opening .cover-right { transform: translateX(100%); }
+.cover-curtain.is-opening .cover-card { opacity: 0; }
+
+/* Falling effects */
+.wedding-particle { animation: wedding-fall linear infinite; }
+@keyframes wedding-fall {
+  from { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(30px, 55vh) rotate(180deg); }
+  to { transform: translate(-10px, 110vh) rotate(360deg); }
+}
+
+/* Photo animation */
+[data-photo-motion="zoom"] section[id] img { animation: wedding-zoom 14s ease-in-out infinite alternate; }
+[data-photo-motion="float"] section[id] img { animation: wedding-float 6s ease-in-out infinite alternate; }
+[data-photo-motion="reveal"] section[id] img { animation: wedding-focus linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+@keyframes wedding-zoom { from { scale: 1; } to { scale: 1.1; } }
+@keyframes wedding-float { from { translate: 0 -6px; scale: 1.04; } to { translate: 0 6px; scale: 1.04; } }
+@keyframes wedding-focus { from { filter: blur(8px); opacity: 0.3; } to { filter: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wedding-particles { display: none; }
+  [data-photo-motion] section[id] img { animation: none; }
+  .cover-panel, .cover-card, .wedding-cover { transition: none; }
+}
+
+.wedding-music-playing { animation: wedding-pulse 1.6s ease-out infinite; }
+@keyframes wedding-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--w-accent, #b89546) 60%, transparent); } to { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .wedding-music-playing { animation: none; } }
+
+/* Alternative first screens */
+.hero-card-left { rotate: -8deg; animation: hero-in-left 1.1s ease-out both, wedding-float 6s ease-in-out 1.1s infinite alternate; }
+.hero-card-right { rotate: 7deg; animation: hero-in-right 1.1s ease-out 0.15s both, wedding-float 7s ease-in-out 1.3s infinite alternate-reverse; }
+.hero-slide { animation: hero-slide-up 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both; }
+.hero-rise { animation: hero-slide-up 1s ease-out both; }
+.hero-beat { animation: hero-beat 1.6s ease-in-out infinite; }
+@keyframes hero-in-left { from { opacity: 0; transform: translateX(-60px); } }
+@keyframes hero-in-right { from { opacity: 0; transform: translateX(60px); } }
+@keyframes hero-slide-up { from { opacity: 0; transform: translateY(40px); } }
+@keyframes hero-beat { 50% { scale: 1.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-card-left, .hero-card-right, .hero-slide, .hero-rise, .hero-beat { animation: none; }
+}
+
+/* Deep backdrop behind the opening card, in the template's own colour. */
+.wedding-cover .cover-panel { background: linear-gradient(150deg, color-mix(in srgb, var(--w-accent, #b89546) 75%, white), color-mix(in srgb, var(--w-accent, #b89546) 60%, black)); }
