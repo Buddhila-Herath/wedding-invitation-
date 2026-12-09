@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
@@ -16,7 +16,7 @@ const choices = [
 const pill = "rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs disabled:opacity-40";
 
 /** Pick guests and send their invitations by email, WhatsApp or both. */
-export default function SendInvitations({ url, onSent }: { url: string; onSent: () => void }) {
+export default function SendInvitations({ url, onSent, refreshKey }: { url: string; onSent: () => void; /** Changes whenever the guest list changes, so this panel can update itself. */ refreshKey: number }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [options, setOptions] = useState<SendOptions | null>(null);
@@ -27,19 +27,36 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
   const [results, setResults] = useState<Map<string, SendResult>>(new Map());
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const known = useRef<Set<string>>(new Set());
+  const openRef = useRef(false);
+  const firstKey = useRef(refreshKey);
 
   const channels: Channel[] = choices.find((item) => item.value === choice)!.channels;
   const enabled = (channel: Channel) => (channel === "email" ? options?.emailEnabled : options?.whatsAppEnabled);
   const routes = (guest: SendRecipient) => channels.filter((channel) => enabled(channel) && (channel === "email" ? guest.email : guest.phone));
 
-  async function load() {
+  /** Loads the list. With pickNew, guests that were not on the list before are ticked for you. */
+  async function load(pickNew = false) {
     const data = await request<SendOptions>(url);
+    const fresh = pickNew ? data.guests.filter((guest) => !known.current.has(guest.id)).map((guest) => guest.id) : [];
+    known.current = new Set(data.guests.map((guest) => guest.id));
     setOptions(data);
+    if (fresh.length) setPicked((current) => new Set([...current, ...fresh]));
     return data;
   }
 
+  // A guest was added, edited or removed elsewhere on the page: bring this list up to date.
+  useEffect(() => {
+    if (refreshKey === firstKey.current || !openRef.current) return;
+    firstKey.current = refreshKey;
+    load(true).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load only reads the url and refs
+  }, [refreshKey]);
+
   async function show() {
     setOpen(true);
+    openRef.current = true;
+    known.current = new Set();
     setPicked(new Set());
     setResults(new Map());
     setMessage("");

@@ -56,6 +56,7 @@ export default function AdminDashboard({
   const [savingWedding, setSavingWedding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [guestsVersion, setGuestsVersion] = useState(0);
   useStatusToasts(error, notice);
   const [query, setQuery] = useState("");
   const [filterType, setFilterType] = useState("");
@@ -206,6 +207,7 @@ export default function AdminDashboard({
         setNotice("Guest added. Copy this invitation link now; it cannot be retrieved later." + (email === "sent" ? " The invitation was emailed too." : email === "failed" ? " The email could not be sent, so share the link yourself." : ""));
       }
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save guest.");
       throw saveError;
@@ -222,6 +224,7 @@ export default function AdminDashboard({
       });
       setNotice(`Invitation ${action === "revoke" ? "revoked" : "reactivated"}.`);
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Unable to update invitation.");
     }
@@ -235,6 +238,7 @@ export default function AdminDashboard({
       await request<null>(`/api/admin/guests/${guest.id}?weddingId=${encodeURIComponent(weddingId)}`, { method: "DELETE" });
       setNotice("Guest and invitation deleted.");
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete guest.");
     }
@@ -434,11 +438,11 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {section === "guests" && <GuestImport onImported={loadGuests} wedding={wedding} weddingId={weddingId} />}
+        {section === "guests" && <GuestImport onImported={async () => { await loadGuests(); setGuestsVersion((current) => current + 1); }} wedding={wedding} weddingId={weddingId} />}
 
         {section === "guests" && (
           <div className="mb-5">
-            <SendInvitations onSent={() => void loadGuests()} url={`/api/admin/guests/send?weddingId=${encodeURIComponent(weddingId)}`} />
+            <SendInvitations onSent={() => void loadGuests()} refreshKey={guestsVersion} url={`/api/admin/guests/send?weddingId=${encodeURIComponent(weddingId)}`} />
           </div>
         )}
 

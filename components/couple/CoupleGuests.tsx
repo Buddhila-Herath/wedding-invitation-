@@ -215,7 +215,7 @@ export default function CoupleGuests({ token }: { token: string }) {
 
         {guests.length > 0 && <a className="mr-2 inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-5 py-3 text-sm" download href={`${api}/export`}><Download aria-hidden="true" size={15} /> Download list for Excel</a>}
 
-        {guests.length > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} url={`${api}/send`} />}
+        {guests.length > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} />}
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white">
           <input aria-label="Search guests" className="w-full rounded-t-2xl border-b border-[#EEE9E0] px-4 py-3 text-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search names" value={search} />
