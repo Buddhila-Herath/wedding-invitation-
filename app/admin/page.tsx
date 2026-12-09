@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import AdminDashboard from "@/components/AdminDashboard";
-import { getAuthenticatedAdmin } from "@/lib/auth";
+import { requireAdminPage } from "@/lib/server/admin-page";
 
 export const metadata: Metadata = {
   title: "Admin dashboard | A Celebration of Love",
@@ -18,10 +17,8 @@ export default function AdminPage() {
 }
 
 async function AuthenticatedAdminDashboard() {
-  const admin = await getAuthenticatedAdmin();
-  if (!admin) redirect("/admin/login");
-
-  return <AdminDashboard admin={{ name: admin.name, email: admin.email }} />;
+  await requireAdminPage("/admin");
+  return redirect("/admin/weddings");
 }
 
 function AdminLoading() {

@@ -1,6 +1,28 @@
-# Personalized Wedding Invitation
+# Multi-Couple Wedding Invitation Platform
 
-A single-wedding site built with Next.js App Router, TypeScript, MongoDB, and Mongoose. Admin operations are available through protected API routes; guest links use random tokens while only their SHA-256 hashes are stored.
+A multi-couple wedding invitation platform built with Next.js App Router, TypeScript, MongoDB, and Mongoose. One private admin manages separate wedding workspaces, reusable invitation templates, and each couple’s guest list. Guest links use random tokens while only their SHA-256 hashes are stored.
+
+## Project structure
+
+```text
+app/                    Routes only: pages and API route handlers
+components/
+  admin/                Admin dashboard, guest list, editors, managers
+  invitation/           Guest invitation page
+  wedding/              Wedding page provider and section renderer
+    sections/           Navbar, Hero, Couple and other page sections
+lib/
+  guests/               Greetings, invitation tokens, per-wedding scoping
+  server/               Auth, database connection, HTTP helpers, rate limiting
+  validations/          Zod input schemas
+  wedding/              Default content, templates, page metadata
+  api-client.ts         Browser fetch helper
+  types.ts              Shared types
+models/                 Mongoose models
+public/                 Static assets
+scripts/                Admin setup, local seed, integration test
+tests/                  Unit tests
+```
 
 ## Requirements
 
@@ -21,7 +43,8 @@ Set the following values in `.env.local`:
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection string |
 | `SESSION_SECRET` | At least 32 random bytes, used to sign admin sessions |
-| `NEXT_PUBLIC_APP_URL` | Public site origin used when generating invitation links |
+| `APP_URL` | Required in production (your public `https://` address; the site refuses to build invitation links without it). Optional locally |
+| `DEV_ALLOWED_ORIGINS` | Optional. Extra dev-server hosts, comma separated |
 | `ADMIN_NAME` | Name for the one-time initial admin setup |
 | `ADMIN_EMAIL` | Email for the one-time initial admin setup |
 | `ADMIN_PASSWORD` | Initial password; use at least 12 characters |
@@ -61,9 +84,17 @@ npm run lint
 npm run build
 ```
 
-Visit `http://localhost:3000`. The home page works without an invitation link. An individual invitation is served at `/invite/<token>`.
+`npm run typecheck` generates Next.js route types before running TypeScript, so it works from a fresh checkout without a prior build.
 
-The private admin dashboard is at `/admin`; sign in at `/admin/login` with the account created by `npm run admin:init`. Guests have no sign-up or sign-in page, and the admin sign-in is not linked from the public wedding site. The dashboard lets the admin create, edit, filter, revoke/reactivate, and delete guest invitations, and manage the public wedding details. A new guest's invitation URL is displayed only once when created, so copy and save it at that time.
+Visit `http://localhost:3000`. The home page remains the legacy/primary wedding page. Each managed couple has a separate public page at `/weddings/<slug>`; an individual invitation is served at `/invite/<token>`.
+
+The private admin dashboard is at `/admin`; sign in at `/admin/login` with the account created by `npm run admin:init`. Guests have no sign-up or sign-in page, and the admin sign-in is not linked from the public wedding site.
+
+Use `/admin/weddings` to create and manage a separate workspace for each couple. Share template examples from the preview links, choose the couple’s template, edit their wedding information and copy, and manage their guest invitations from that workspace. Each couple gets an independent public URL and guest list.
+
+Use `/admin/templates` to create, edit, and reuse templates without changing code. The builder lets the admin choose a visual style and add, remove, or reorder the supported page sections. The starter library includes Classic Gold, Rose Garden, and Garden Editorial (reduced motion). Existing wedding sites keep their saved layout when a library template is edited; reselect the template on a wedding to apply its latest layout. The builder can compose supported sections but does not create entirely new kinds of components or custom effects. Image URLs must use HTTPS or a local path under `/images/`; uploads are not currently supported. A new guest's invitation URL is displayed only once when created, so copy and save it at that time.
+
+For local development only, `npm run wedding:seed:local` creates clearly labeled sample wedding details if the configured MongoDB host is localhost and no wedding record exists. It refuses to connect to remote MongoDB hosts and never overwrites an existing record. Start a local MongoDB service and set `MONGODB_URI=mongodb://127.0.0.1:27017/wedding_invitation` before running it.
 
 `npm run test:integration` starts the production app against a temporary, uniquely named database within the configured MongoDB server, then cleans up only the test records it creates. Run it only against a local/development cluster; never point integration tests at production data.
 
@@ -85,8 +116,8 @@ Login requests are limited to five attempts per 15-minute window by both normali
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/admin/guests` | Create guest and return its invitation URL once |
-| `GET` | `/api/admin/guests` | List guests; supports `search`, `guestType`, `invitationStatus`, `page`, `limit` |
+| `POST` | `/api/admin/guests` | Create guest for a `weddingId` and return its invitation URL once |
+| `GET` | `/api/admin/guests?weddingId=<id>` | List guests for a wedding; supports `search`, `guestType`, `invitationStatus`, `page`, `limit` |
 | `GET` | `/api/admin/guests/:id` | Retrieve one guest |
 | `PATCH` | `/api/admin/guests/:id` | Update guest details |
 | `DELETE` | `/api/admin/guests/:id` | Delete guest |
@@ -97,6 +128,7 @@ Create a guest by sending a JSON body such as:
 
 ```json
 {
+  "weddingId": "the-wedding-id-from-the-admin-workspace",
   "guestType": "couple",
   "primaryGuestName": "Mahesh",
   "secondaryGuestName": "Amaya",
@@ -111,12 +143,19 @@ The response contains the guest record and an `invitationUrl`. The plaintext tok
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/wedding` | Public wedding configuration for homepage display |
+| `GET` | `/api/wedding/:slug` | Public configuration for a managed wedding site |
 | `GET` | `/api/invitations/:token` | Resolve active invitation into public greeting and wedding details |
-| `GET` | `/api/admin/wedding` | Retrieve wedding configuration (admin) |
-| `POST` | `/api/admin/wedding` | Create the wedding configuration once (admin) |
-| `PUT` | `/api/admin/wedding` | Create or replace the single configuration (admin) |
+| `GET` | `/api/admin/weddings` | List couple workspaces |
+| `POST` | `/api/admin/weddings` | Create a couple workspace from a template |
+| `GET` | `/api/admin/weddings/:id` | Retrieve wedding configuration (admin) |
+| `PUT` | `/api/admin/weddings/:id` | Update a couple’s wedding configuration |
+| `GET` | `/api/admin/templates` | List built-in and saved templates |
+| `POST` | `/api/admin/templates` | Create a reusable template |
+| `PUT` | `/api/admin/templates/:id` | Edit a reusable template |
+| `DELETE` | `/api/admin/templates/:id` | Delete an unassigned custom template |
+| `GET` | `/api/templates/:id` | Retrieve a public template preview |
 
-Wedding input fields: `groomName`, `brideName`, `weddingDate` (`YYYY-MM-DD`), `weddingTime`, `venueName`, `venueAddress`, `googleMapsUrl`, `dressCode`, and `weddingDescription`. Configure the single wedding with `POST`, then update it with `PUT`. `PUT` also creates it if it does not yet exist.
+Wedding input fields include `groomName`, `brideName`, `weddingDate` (`YYYY-MM-DD`, blank until known), `weddingTime`, `venueName`, `venueAddress`, `googleMapsUrl`, `dressCode`, `weddingDescription`, and a nested `content` object. `content.design` stores the visual style and saved section order; `content.site` stores page metadata and invitation loading/error messages. `content.story.events` supports up to 12 editable entries. Content and image URLs are validated before saving. The existing `/api/admin/wedding` routes remain for the primary-site configuration.
 
 Invitation tokens are generated using a cryptographically secure random source. MongoDB stores only the SHA-256 token hash and a unique index prevents collisions. Revoked or unknown tokens return the same not-found response. The public invitation endpoint excludes IDs, contact details, token hashes, and admin data.
 
@@ -124,7 +163,19 @@ Invitation tokens are generated using a cryptographically secure random source. 
 
 - Admin sessions are short-lived signed jose tokens in HTTP-only, `SameSite=Lax` cookies; `Secure` is enabled in production.
 - Admin passwords are bcrypt-hashed. Admin and guest API serializers never return password or token hashes.
-- `SESSION_SECRET` must be long, random, and private. Rotate it to invalidate all current sessions.
+- `SESSION_SECRET` must be long, random, and private. Rotating it signs everyone out and makes saved two-step secrets unreadable: sign in with a recovery code, then set two-step up again.
+- Sign-in uses a 15-minute access cookie plus a refresh cookie that is replaced on every use (idle 8 hours, at most 7 days). Both are HttpOnly and Secure; the refresh cookie is SameSite=Strict and only sent to `/api/auth`. Sessions are stored on the server, so signing out, changing the password, or "Sign out all other browsers" (Admin → Security) takes effect immediately. A refresh token used twice is treated as stolen and ends that session.
+- Turn on two-step sign-in in Admin → Security (authenticator app), and keep the recovery codes somewhere safe.
+- Every page is rendered per request so it can carry a one-time script nonce (`proxy.ts`); only scripts with that nonce can run. If you add third-party scripts, images, frames or APIs, allow them in the policy in `proxy.ts`.
+- Limits: 5 sign-ins per 15 minutes (per email and per address), per-link limits on replies and wishes, and a daily cap on emails and WhatsApp messages per wedding (`SEND_DAILY_CAP`, default 300 each). Address-based limits read `X-Forwarded-For`, so run behind a host or proxy that overwrites that header (Vercel does).
 - Admin API operations require an authenticated session. There is intentionally no admin registration endpoint.
 - Login throttle state is stored in MongoDB rather than process memory so it persists across app instances.
-# wedding-invitation-
+
+## Before going live
+
+1. Host the app somewhere that runs Node (for example Vercel) and set `MONGODB_URI`, the session secret and `APP_URL` (your public `https://` address) there. Use `.env.example` for the exact names.
+2. Create a new admin with a strong password. Do not reuse a development password.
+3. Limit database access in MongoDB Atlas where your host allows it, and turn on backups.
+4. Watch database size: photos and songs are stored in MongoDB (the free tier holds 512 MB).
+5. On a real iPhone and Android phone, check one private invitation link: the opening screen, music, photo gallery, RSVP, calendar buttons, directions and WhatsApp sharing.
+6. Upload only photos and music you have permission to use.

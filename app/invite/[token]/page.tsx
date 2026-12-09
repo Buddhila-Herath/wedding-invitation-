@@ -1,5 +1,27 @@
 import { Suspense } from "react";
-import InvitationPage from "@/components/InvitationPage";
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import InvitationPage from "@/components/invitation/InvitationPage";
+import { toShareImageUrl } from "@/lib/server/app-url";
+import { getInvitationPreview } from "@/lib/wedding/invitation-metadata";
+
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  await connection();
+  const wedding = await getInvitationPreview(token).catch((error: unknown) => {
+    console.error("Building the invitation preview failed:", error);
+    return null;
+  });
+  const title = wedding ? `${wedding.groomName} & ${wedding.brideName} — Wedding Invitation` : "Wedding invitation";
+  const description = wedding ? "You are invited! Open your invitation and let us know if you can come." : "";
+  const image = toShareImageUrl(wedding?.content?.site?.shareImageUrl || wedding?.content?.hero?.imageUrl || "");
+  return {
+    title,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: { title, description, images: image ? [image] : [] },
+  };
+}
 
 export default function InvitePage({
   params,
@@ -20,8 +42,8 @@ async function InvitationRoute({ params }: { params: Promise<{ token: string }> 
 
 function InviteLoading() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FDFBF7] px-6 text-center">
-      <p className="font-(family-name:--font-cormorant) text-3xl text-[#8C7355]">Preparing your invitation…</p>
+    <main className="flex min-h-screen items-center justify-center bg-[#FDFBF7] px-6">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4AF37]/30 border-t-[#8C7355]" aria-hidden="true" />
     </main>
   );
 }

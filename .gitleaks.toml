@@ -1,0 +1,12 @@
+title = "wedding-invitation gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public test data"
+regexTarget = "match"
+regexes = [
+  # RFC 6238 appendix B sample key (base32 of 12345678901234567890), used by the unit test.
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+]

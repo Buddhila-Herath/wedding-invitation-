@@ -1,0 +1,133 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { Check, Eye, X } from "lucide-react";
+import Ornament from "@/components/wedding/effects/Ornament";
+import { request } from "@/lib/api-client";
+import { COVER_OPTIONS, designAttributes, PARTICLE_OPTIONS, PHOTO_MOTION_OPTIONS } from "@/lib/wedding/style";
+import type { WeddingTemplateDefinition } from "@/lib/types";
+
+function Art({ template }: { template: WeddingTemplateDefinition }) {
+  return (
+    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
+      <Ornament kind={template.style?.ornament} size="42%" />
+      <p className="font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">Save the date</p>
+      {template.style?.heroLayout === "photos" && (
+        <div className="mt-3 flex w-full justify-center">
+          {[["/images/sample-2.jpg", "-rotate-6"], ["/images/sample-3.jpg", "-ml-3 mt-4 rotate-6"]].map(([src, tilt]) => (
+            <span className={`relative block aspect-[3/4] w-[42%] border-4 border-white shadow-md ${tilt}`} key={src}><Image alt="" className="object-cover" fill sizes="100px" src={src} /></span>
+          ))}
+        </div>
+      )}
+      {template.style?.heroLayout === "envelope" && (
+        <div className="relative mt-3 h-28 w-3/4">
+          <span className="absolute inset-x-4 top-0 block h-20 border-4 border-white shadow-md"><Image alt="" className="object-cover" fill sizes="120px" src="/images/sample-3.jpg" /></span>
+          <span className="absolute inset-x-0 bottom-0 h-16 rounded-b-md bg-[color:var(--w-accent,#b89546)] [clip-path:polygon(0_0,50%_55%,100%_0,100%_100%,0_100%)]" />
+          <span className="absolute bottom-3 left-1/2 h-5 w-5 -translate-x-1/2 rounded-full bg-[color:var(--w-accent-soft,#e0cfa0)] shadow" />
+        </div>
+      )}
+      <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">Alex</p>
+      <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">&amp;</p>
+      <p className="font-(family-name:--font-cormorant) text-2xl">Jordan</p>
+      <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] tracking-widest">15 . 06 . 2027</p>
+    </div>
+  );
+}
+
+function features({ style = {}, sections }: WeddingTemplateDefinition) {
+  return [
+    "Editable wording, photos and colours",
+    "Personal guest names and private links",
+    "Map, directions and calendar",
+    "RSVP and WhatsApp sharing",
+    style.cover && style.cover !== "none" && `Opening screen: ${COVER_OPTIONS[style.cover].toLowerCase()}`,
+    style.particles && style.particles !== "none" && `Falling ${PARTICLE_OPTIONS[style.particles].toLowerCase()}`,
+    style.photoMotion && style.photoMotion !== "none" && `Photo animation: ${PHOTO_MOTION_OPTIONS[style.photoMotion].toLowerCase()}`,
+    sections.includes("countdown") && "Countdown to the day",
+  ].filter((item): item is string => Boolean(item));
+}
+
+export default function TemplateGallery() {
+  const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
+  const [category, setCategory] = useState("All");
+  const [selected, setSelected] = useState<WeddingTemplateDefinition | null>(null);
+  const [error, setError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request<{ templates: WeddingTemplateDefinition[] }>("/api/templates", { signal: controller.signal })
+      .then((data) => setTemplates(data.templates))
+      .catch((loadError: unknown) => {
+        if (loadError instanceof Error && loadError.name === "AbortError") return;
+        setError(loadError instanceof Error ? loadError.message : "Unable to load templates.");
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (selected) dialog.current?.showModal();
+  }, [selected]);
+
+  const categories = ["All", ...new Set((templates ?? []).map((template) => template.category).filter((item): item is string => Boolean(item)))];
+  const shown = (templates ?? []).filter((template) => category === "All" || template.category === category);
+
+  return (
+    <main className="min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <header className="text-center">
+          <h1 className="font-serif text-3xl sm:text-4xl">Wedding invitation templates</h1>
+          <p className="mt-2 text-sm text-[#70695D]">Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed.</p>
+        </header>
+
+        <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by style">
+          {categories.map((item) => (
+            <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item}</button>
+          ))}
+        </div>
+
+        {error && <p className="mt-6 text-center text-sm text-red-700" role="alert">{error}</p>}
+        {!templates && !error && <p className="mt-10 text-center text-sm text-[#81796C]">Loading templates...</p>}
+
+        <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {shown.map((template) => (
+            <li key={template.id}>
+              <button className="group block w-full text-left" onClick={() => setSelected(template)} type="button">
+                <span className="block overflow-hidden rounded-xl border border-[#E8E1D4] shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
+                  <Art template={template} />
+                </span>
+                <span className="mt-2 block text-sm font-medium">{template.name}</span>
+                <span className="block text-xs text-[#81796C]">{template.category}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {selected && (
+        <dialog aria-labelledby="template-title" className="m-auto max-h-[90vh] w-[min(46rem,94vw)] overflow-y-auto rounded-2xl p-5 text-[#29251F] backdrop:bg-black/60" onClose={() => setSelected(null)} ref={dialog}>
+          <div className="flex justify-end">
+            <button aria-label="Close" className="rounded-full border border-[#E6E0D4] p-2" onClick={() => dialog.current?.close()} type="button"><X size={16} /></button>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-[15rem_1fr]">
+            <div className="mx-auto w-full max-w-[15rem]"><Art template={selected} /></div>
+            <div>
+              <h2 className="font-serif text-2xl" id="template-title">{selected.name}</h2>
+              <p className="mt-2 text-sm text-[#70695D]">{selected.description}</p>
+              <ul className="mt-4 space-y-1.5 text-sm">
+                {features(selected).map((feature) => <li className="flex gap-2" key={feature}><Check className="mt-0.5 shrink-0 text-emerald-700" size={15} />{feature}</li>)}
+              </ul>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/admin/weddings?template=${encodeURIComponent(selected.id)}`} onClick={() => sessionStorage.setItem("chosenTemplate", selected.id)}>Choose this template</Link>
+                <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
+              </div>
+              <p className="mt-3 text-xs text-[#81796C]">Choosing here needs an admin sign-in. Couples can pick a design from their private guest-list page.</p>
+            </div>
+          </div>
+        </dialog>
+      )}
+    </main>
+  );
+}

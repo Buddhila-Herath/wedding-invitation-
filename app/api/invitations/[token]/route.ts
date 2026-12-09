@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { connectToDatabase } from "@/lib/mongodb";
-import { createGreeting } from "@/lib/greetings";
-import { hashInvitationToken } from "@/lib/token";
-import { jsonError, safeWedding } from "@/lib/http";
+import { connectToDatabase } from "@/lib/server/mongodb";
+import { createGreeting } from "@/lib/guests/greetings";
+import { hashInvitationToken } from "@/lib/guests/token";
+import { jsonError, safeWedding } from "@/lib/server/http";
+import { allowRequest } from "@/lib/server/rate-limit";
+
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 
@@ -12,6 +14,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
   void _request.url;
   try {
     const { token } = await params;
+    // Guessing links is hopeless (256-bit), but this also stops floods.
+    if (!await allowRequest("invitation-read", 120, 60_000)) return jsonError("Too many requests. Try again in a minute.", 429);
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return jsonError("Invitation not found.", 404);
 
     await connectToDatabase();
@@ -19,17 +23,23 @@ export async function GET(_request: Request, { params }: RouteContext) {
       invitationTokenHash: hashInvitationToken(token),
       invitationStatus: "active",
     })
-      .select("guestType primaryGuestName secondaryGuestName")
+      .select("weddingId guestType primaryGuestName secondaryGuestName rsvpStatus rsvpCount rsvpMessage")
       .lean();
     if (!guest) return jsonError("Invitation not found.", 404);
 
-    const wedding = await Wedding.findById("primary").lean();
+    const wedding = await Wedding.findById(guest.weddingId ?? "primary").lean();
     if (!wedding) return jsonError("Invitation not found.", 404);
 
     return NextResponse.json({
       success: true,
       data: {
-        guest: { guestType: guest.guestType, greeting: createGreeting(guest) },
+        guest: {
+          guestType: guest.guestType,
+          greeting: createGreeting(guest),
+          rsvpStatus: guest.rsvpStatus ?? "pending",
+          rsvpCount: guest.rsvpCount ?? 0,
+          rsvpMessage: guest.rsvpMessage ?? "",
+        },
         wedding: safeWedding(wedding),
       },
     }, { headers: { "Cache-Control": "no-store" } });

@@ -1,0 +1,78 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Couple from "@/components/wedding/sections/Couple";
+import Countdown from "@/components/wedding/sections/Countdown";
+import { Gift, Schedule, Wishes } from "@/components/wedding/sections/DayExtras";
+import Gallery from "@/components/wedding/sections/Gallery";
+import Footer from "@/components/wedding/sections/Footer";
+import Hero from "@/components/wedding/sections/Hero";
+import Invitation from "@/components/wedding/sections/Invitation";
+import Navbar from "@/components/wedding/sections/Navbar";
+import OurStory from "@/components/wedding/sections/OurStory";
+import WeddingDetails from "@/components/wedding/sections/WeddingDetails";
+import Effects from "@/components/wedding/effects/Effects";
+import Ornament from "@/components/wedding/effects/Ornament";
+import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
+import type { WeddingSectionId } from "@/lib/types";
+
+const sections: Record<WeddingSectionId, React.ComponentType> = {
+  hero: Hero,
+  couple: Couple,
+  story: OurStory,
+  countdown: Countdown,
+  details: WeddingDetails,
+  invitation: Invitation,
+};
+
+export default function WeddingSections() {
+  const content = useWeddingContent();
+  const wedding = useWedding();
+  const pageRef = useRef<HTMLElement>(null);
+
+  // Scroll reveals measure positions once. Measure again when photos, fonts or
+  // saved content change the page height, or sections stay invisible on screen.
+  useEffect(() => {
+    let timeout = 0;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => ScrollTrigger.refresh(), 200);
+    });
+    if (pageRef.current) observer.observe(pageRef.current);
+    return () => {
+      window.clearTimeout(timeout);
+      observer.disconnect();
+    };
+  }, []);
+
+  // The gallery goes just before the invitation card, or at the end if there is none.
+  const galleryAt = content.design.sections.includes("invitation") ? "invitation" : null;
+  const gallery = <Gallery key="gallery" title={content.gallery.title} photos={content.gallery.photos} />;
+
+  const scheduleAfter = content.design.sections.includes("details") ? "details" : null;
+  const schedule = <Schedule key="schedule" schedule={content.schedule} />;
+
+  return (
+    <main ref={pageRef} className="relative min-h-screen bg-[color:var(--w-bg,#FAF9F6)]">
+      <Effects style={content.design.style} names={wedding ? [wedding.groomName, wedding.brideName] : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <Navbar />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-screen">
+        <Ornament kind={content.design.style?.ornament} />
+      </div>
+      {content.design.sections.map((section) => {
+        const Component = sections[section];
+        return [
+          section === galleryAt && gallery,
+          <Component key={section} />,
+          section === scheduleAfter && schedule,
+        ];
+      })}
+      {!galleryAt && gallery}
+      {!scheduleAfter && schedule}
+      <Gift gift={content.gift} />
+      <Wishes wishes={content.wishes} weddingId={wedding?.id} />
+      <Footer />
+    </main>
+  );
+}

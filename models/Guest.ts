@@ -5,12 +5,17 @@ export type InvitationStatus = "active" | "revoked";
 
 const guestSchema = new Schema(
   {
+    weddingId: { type: String, default: "primary", required: true, index: true },
     guestType: { type: String, enum: ["individual", "family", "couple"], required: true },
     primaryGuestName: { type: String, required: true, trim: true, maxlength: 100 },
     secondaryGuestName: { type: String, trim: true, maxlength: 100 },
     familyName: { type: String, trim: true, maxlength: 100 },
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
     phone: { type: String, trim: true, maxlength: 40 },
+    emailSentTo: { type: String, maxlength: 254 },
+    emailFailedTo: { type: String, maxlength: 254 },
+    whatsAppSentTo: { type: String, maxlength: 40 },
+    whatsAppFailedTo: { type: String, maxlength: 40 },
     invitationTokenHash: {
       type: String,
       required: true,
@@ -19,6 +24,10 @@ const guestSchema = new Schema(
       match: /^[a-f0-9]{64}$/,
     },
     invitationStatus: { type: String, enum: ["active", "revoked"], default: "active", required: true },
+    rsvpStatus: { type: String, enum: ["pending", "accepted", "declined"], default: "pending" },
+    rsvpCount: { type: Number, min: 0, max: 20, default: 0 },
+    rsvpMessage: { type: String, trim: true, maxlength: 500 },
+    rsvpAt: { type: Date },
   },
   { timestamps: true, versionKey: false },
 );
@@ -35,6 +44,7 @@ guestSchema.pre("validate", function () {
   }
 });
 
+guestSchema.index({ weddingId: 1, createdAt: -1 });
 guestSchema.index({ primaryGuestName: 1 });
 guestSchema.index({ guestType: 1, invitationStatus: 1 });
 
