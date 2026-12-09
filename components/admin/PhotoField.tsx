@@ -2,7 +2,7 @@
 
 import { useState, type ChangeEvent } from "react";
 import { Upload } from "lucide-react";
-import type { ApiResult } from "@/lib/api-client";
+import { adminFetch, type ApiResult } from "@/lib/api-client";
 import { checkPhotoFile, checkPhotoSize, PHOTO_HINT, PHOTO_RULES } from "@/lib/wedding/photo-rules";
 
 /** Shrinks large phone photos in the browser before uploading. */
@@ -39,7 +39,7 @@ export default function PhotoField({ id, label, value, onChange }: { id: string;
     try {
       const body = await shrink(file);
       if (body.size > PHOTO_RULES.maxUploadBytes) throw new Error("This photo is still over 2 MB after shrinking. Choose another.");
-      const response = await fetch("/api/admin/images", { method: "POST", headers: { "Content-Type": body.type }, body });
+      const response = await adminFetch("/api/admin/images", { method: "POST", headers: { "Content-Type": body.type }, body });
       const result = await response.json() as ApiResult<{ url: string }>;
       if (!result.success) throw new Error(result.error);
       onChange(result.data.url);

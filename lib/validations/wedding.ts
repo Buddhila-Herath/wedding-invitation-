@@ -1,8 +1,9 @@
 import { weddingStyleSchema } from "../wedding/style.ts";
+import { plainText } from "./plain-text.ts";
 import { z } from "zod";
 
-const copy = z.string().trim().max(2000);
-const shortCopy = z.string().trim().max(300);
+const copy = plainText(2000);
+const shortCopy = plainText(300);
 
 function isValidImageUrl(value: string) {
   if (!value) return true;
@@ -195,12 +196,12 @@ export const weddingPageContentSchema = z.object({
 }).strict();
 
 export const weddingInputSchema = z.object({
-  groomName: z.string().trim().min(1).max(100),
-  brideName: z.string().trim().min(1).max(100),
+  groomName: plainText(100).refine((v) => v.length > 0),
+  brideName: plainText(100).refine((v) => v.length > 0),
   weddingDate: z.union([z.iso.date(), z.literal("")]),
   weddingTime: z.string().trim().max(40),
-  venueName: z.string().trim().max(150),
-  venueAddress: z.string().trim().max(300),
+  venueName: plainText(150),
+  venueAddress: plainText(300),
   googleMapsUrl: z.string().trim().max(2048).refine((value) => {
     if (!value) return true;
     try {
@@ -219,8 +220,8 @@ export const weddingInputSchema = z.object({
 }).strict();
 
 export const weddingDraftSchema = z.object({
-  groomName: z.string().trim().min(1).max(100),
-  brideName: z.string().trim().min(1).max(100),
+  groomName: plainText(100).refine((v) => v.length > 0),
+  brideName: plainText(100).refine((v) => v.length > 0),
   templateId: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 }).strict();
 

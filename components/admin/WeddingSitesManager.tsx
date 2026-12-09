@@ -15,6 +15,10 @@ export default function WeddingSitesManager() {
   const [groomName, setGroomName] = useState("");
   const [brideName, setBrideName] = useState("");
   const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [coupleLink, setCoupleLink] = useState<{ id: string; url: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; typed: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [pageCount, setPageCount] = useState(1);
   const [templateId, setTemplateId] = useState("classic-gold");
   const [loading, setLoading] = useState(true);
@@ -50,7 +54,7 @@ export default function WeddingSitesManager() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [page]);
+  }, [page, reload]);
 
   async function createWedding(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,6 +96,48 @@ export default function WeddingSitesManager() {
     }
   }
 
+  async function deleteWedding(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!deleting) return;
+    setRemoving(true);
+    setError("");
+    setNotice("");
+    try {
+      await request(`/api/admin/weddings/${encodeURIComponent(deleting.id)}`, { method: "DELETE", body: JSON.stringify({ confirm: deleting.typed }) });
+      setDeleting(null);
+      setNotice("Wedding site deleted.");
+      // Deleting the only card on a later page steps back one page.
+      if (weddings.length === 1 && page > 1) setPage(page - 1);
+      else setReload((current) => current + 1);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "Unable to delete the wedding site.");
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  async function makeCoupleLink(id: string) {
+    if (!window.confirm("Create a guest-list link for this couple? Any earlier couple link stops working.")) return;
+    setError("");
+    try {
+      const { url } = await request<{ url: string }>(`/api/admin/weddings/${encodeURIComponent(id)}/couple-link`, { method: "POST" });
+      setCoupleLink({ id, url });
+    } catch (linkError) {
+      setError(linkError instanceof Error ? linkError.message : "Unable to create the couple link.");
+    }
+  }
+
+  async function stopCoupleAccess(id: string) {
+    setError("");
+    try {
+      await request(`/api/admin/weddings/${encodeURIComponent(id)}/couple-link`, { method: "DELETE" });
+      setCoupleLink(null);
+      setNotice("The couple’s link no longer works.");
+    } catch (linkError) {
+      setError(linkError instanceof Error ? linkError.message : "Unable to switch the link off.");
+    }
+  }
+
   async function copyPreview(id: string) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/templates/${encodeURIComponent(id)}`);
@@ -119,6 +165,9 @@ export default function WeddingSitesManager() {
             <p className="text-xs text-[#81796C]">Manage each couple separately</p>
           </div>
           <div className="flex gap-3">
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/security">
+              Security
+            </Link>
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/templates">
               Template library
             </Link>
@@ -197,6 +246,32 @@ export default function WeddingSitesManager() {
                       </>
                     )}
                   </div>
+                  <button className="mt-4 block text-xs underline" onClick={() => void makeCoupleLink(wedding.id!)} type="button">Couple’s guest-list link</button>
+                  {coupleLink?.id === wedding.id && (
+                    <div className="mt-2 rounded-xl border border-[#D9C99E] bg-[#FBF8EF] p-3 text-xs">
+                      <p>Send this only to the couple. It is shown once.</p>
+                      <input aria-label="Couple guest-list link" className="mt-2 w-full rounded-lg border border-[#E6E0D4] bg-white px-3 py-2" onFocus={(event) => event.currentTarget.select()} readOnly value={coupleLink!.url} />
+                      <div className="mt-2 flex flex-wrap gap-3">
+                        <a className="rounded-full bg-[#1F7A4D] px-4 py-2 text-white" href={`https://wa.me/?text=${encodeURIComponent(`Add your wedding guests and send their invitations here (keep this private): ${coupleLink!.url}`)}`} rel="noreferrer" target="_blank">Send on WhatsApp</a>
+                        <button className="underline" onClick={() => void stopCoupleAccess(wedding.id!)} type="button">Switch off</button>
+                      </div>
+                    </div>
+                  )}
+                  {deleting && deleting.id === wedding.id ? (
+                    <form className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3" onSubmit={deleteWedding}>
+                      <p className="text-xs text-red-800">This permanently deletes the site, its guests, their private links and wishes. It cannot be undone.</p>
+                      <label className="mt-2 block text-xs font-medium">
+                        Type <strong>{wedding.groomName} &amp; {wedding.brideName}</strong> to confirm
+                        <input autoFocus className="mt-1 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-normal" onChange={(event) => setDeleting({ id: wedding.id!, typed: event.target.value })} value={deleting.typed} />
+                      </label>
+                      <div className="mt-2 flex gap-2">
+                        <button className="rounded-full bg-red-700 px-4 py-2 text-xs text-white disabled:opacity-40" disabled={removing || deleting.typed.trim().toLowerCase() !== `${wedding.groomName} & ${wedding.brideName}`.toLowerCase()} type="submit">{removing ? "Deleting..." : "Delete permanently"}</button>
+                        <button className="rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs" onClick={() => setDeleting(null)} type="button">Cancel</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button className="mt-4 text-xs text-red-700 underline" onClick={() => setDeleting({ id: wedding.id!, typed: "" })} type="button">Delete site</button>
+                  )}
                 </article>
               ))}
             </div>

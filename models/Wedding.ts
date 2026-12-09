@@ -5,6 +5,7 @@ const weddingSchema = new Schema(
     _id: { type: String, default: "primary" },
     slug: { type: String, trim: true, lowercase: true, unique: true, sparse: true, match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ },
     showOnHome: { type: Boolean, default: false },
+    coupleAccessHash: { type: String, select: false, index: true, sparse: true },
     templateId: { type: String, trim: true, default: "classic-gold" },
     groomName: { type: String, required: true, trim: true, maxlength: 100 },
     brideName: { type: String, required: true, trim: true, maxlength: 100 },

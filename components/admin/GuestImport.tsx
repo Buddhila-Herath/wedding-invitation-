@@ -20,8 +20,17 @@ function download(name: string, rows: string[][]) {
 
 const button = "inline-flex items-center gap-1 rounded-lg border border-[#E6E0D4] bg-white px-3 py-2 text-sm hover:bg-[#F7F4EE]";
 
-export default function GuestImport({ weddingId, wedding, onImported }: {
-  weddingId: string;
+/** Excel files are turned into the same CSV text the server already reads. */
+async function toCsv(file: File) {
+  if (/\.csv$/i.test(file.name)) return file.text();
+  const { readSheet } = await import("read-excel-file/browser");
+  const rows = await readSheet(file);
+  return rows.map((row) => row.map((cell) => csvCell(cell == null ? "" : String(cell))).join(",")).join("\r\n");
+}
+
+export default function GuestImport({ weddingId, wedding, onImported, url = "/api/admin/guests/import" }: {
+  url?: string;
+  weddingId?: string;
   wedding: { groomName: string; brideName: string };
   onImported: () => Promise<void>;
 }) {
@@ -35,16 +44,16 @@ export default function GuestImport({ weddingId, wedding, onImported }: {
     if (!file) return;
     setError("");
     setResult(null);
-    if (!/\.csv$/i.test(file.name)) {
-      setError("Choose a .csv file. In Excel or Google Sheets, use Save as / Download → CSV.");
+    if (!/\.(csv|xlsx)$/i.test(file.name)) {
+      setError("Choose an Excel (.xlsx) or .csv file.");
       input.value = "";
       return;
     }
     setBusy(true);
     try {
-      const data = await request<{ created: Created[]; skipped: number }>("/api/admin/guests/import", {
+      const data = await request<{ created: Created[]; skipped: number }>(url, {
         method: "POST",
-        body: JSON.stringify({ weddingId, csv: await file.text() }),
+        body: JSON.stringify({ weddingId, csv: await toCsv(file) }),
       });
       setResult(data);
       await onImported();
@@ -61,7 +70,7 @@ export default function GuestImport({ weddingId, wedding, onImported }: {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-serif text-xl">Import from a spreadsheet</h2>
-          <p className="mt-1 text-xs text-[#81796C]">Add up to 300 guests from a CSV file. Names already on the list are skipped.</p>
+          <p className="mt-1 text-xs text-[#81796C]">Add up to 300 guests from an Excel or CSV file. Names already on the list are skipped.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -77,8 +86,8 @@ export default function GuestImport({ weddingId, wedding, onImported }: {
             <Download size={14} aria-hidden="true" /> Example file
           </button>
           <label className={`${button} cursor-pointer focus-within:ring-2 focus-within:ring-[#A88739]`}>
-            <Upload size={14} aria-hidden="true" /> {busy ? "Importing..." : "Import CSV"}
-            <input accept=".csv,text/csv" aria-label="Import guests from CSV" className="sr-only" disabled={busy} onChange={upload} type="file" />
+            <Upload size={14} aria-hidden="true" /> {busy ? "Importing..." : "Import Excel / CSV"}
+            <input accept=".xlsx,.csv,text/csv" aria-label="Import guests from Excel or CSV" className="sr-only" disabled={busy} onChange={upload} type="file" />
           </label>
         </div>
       </div>

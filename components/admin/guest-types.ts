@@ -13,6 +13,8 @@ export type Guest = {
   rsvpStatus?: "pending" | "accepted" | "declined";
   rsvpCount?: number;
   rsvpMessage?: string;
+  emailStatus?: "sent" | "failed";
+  whatsAppStatus?: "sent" | "failed";
 };
 
 export type GuestStats = { invited: number; attending: number; declined: number; pending: number };

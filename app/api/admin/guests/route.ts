@@ -4,6 +4,8 @@ import { createInvitationToken, hashInvitationToken } from "@/lib/guests/token";
 import { jsonError, readJson, requireAdmin, safeGuest, verifySameOrigin } from "@/lib/server/http";
 import { guestInputSchema, guestSearchSchema } from "@/lib/validations/guest";
 import { getAppUrl } from "@/lib/server/app-url";
+import { emailEnabled, emailInvitation } from "@/lib/server/email";
+import { whatsAppEnabled } from "@/lib/server/whatsapp";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import { guestWeddingFilter } from "@/lib/guests/scope";
@@ -67,7 +69,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
-      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total, stats },
+      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total, stats, emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() },
     });
   } catch (error) {
     console.error("Listing guests failed:", error);
@@ -106,9 +108,10 @@ export async function POST(request: Request) {
           invitationStatus: "active",
         });
         const invitationUrl = new URL(`/invite/${token}`, baseUrl).toString();
+        const email = await emailInvitation(guest.toObject(), weddingId, invitationUrl);
         return NextResponse.json({
           success: true,
-          data: { guest: safeGuest(guest.toObject()), invitationUrl },
+          data: { guest: safeGuest(guest.toObject()), invitationUrl, email },
         }, { status: 201 });
       } catch (error) {
         if (

@@ -115,7 +115,7 @@ export default function WeddingContentEditor({ value, onChange, weddingId }: Pro
 
   function addEvent() {
     const newEvent: StoryEvent = {
-      id: crypto.randomUUID(),
+      id: `event-${Date.now().toString(36)}-${value.story.events.length}`,
       year: "",
       title: "",
       subtitle: "",

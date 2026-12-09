@@ -9,6 +9,8 @@ export function getConfiguredAppUrl() {
 export function getAppUrl(request: Request) {
   const configured = getConfiguredAppUrl();
   if (configured) return new URL(configured);
+  // The Host header can be forged by a proxy or client, and these links go out by email and WhatsApp.
+  if (process.env.NODE_ENV === "production") throw new Error("APP_URL must be set in production.");
   const url = new URL(request.url);
   const host = request.headers.get("host") ?? url.host;
   const protocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim() || url.protocol.replace(":", "");

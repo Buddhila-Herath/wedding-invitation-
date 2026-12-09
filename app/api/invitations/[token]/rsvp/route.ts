@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { hashInvitationToken } from "@/lib/guests/token";
 import { jsonError, readJson, verifySameOrigin } from "@/lib/server/http";
+import { allowFor, allowRequest } from "@/lib/server/rate-limit";
+
 import { rsvpSchema } from "@/lib/validations/rsvp";
 import Guest from "@/models/Guest";
 
@@ -11,6 +13,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     const { token } = await params;
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return jsonError("Invitation not found.", 404);
+    // A guest may change their reply a few times, not thousands.
+    if (!await allowFor("rsvp", token, 20, 60 * 60_000) || !await allowRequest("rsvp", 100, 60 * 60_000)) return jsonError("Too many replies. Try again later.", 429);
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = rsvpSchema.safeParse(body.data);

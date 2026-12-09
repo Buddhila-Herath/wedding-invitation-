@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import mongoose from "mongoose";
+import sharp from "sharp";
 import { DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
 
 const sourceUri = process.env.MONGODB_URI;
@@ -12,7 +13,7 @@ const databaseName = `wi_test_${randomBytes(12).toString("hex")}`;
 sourceUrl.pathname = `/${databaseName}`;
 const testUri = sourceUrl.toString();
 const email = `admin-${randomBytes(6).toString("hex")}@example.test`;
-const password = `Test-${randomBytes(18).toString("base64url")}!`;
+let password = `Test-${randomBytes(18).toString("base64url")}!`;
 const secret = randomBytes(48).toString("base64url");
 let server;
 let sessionCookie = "";
@@ -79,6 +80,14 @@ const appEnv = {
   ADMIN_EMAIL: email,
   ADMIN_PASSWORD: password,
   NODE_ENV: "production",
+  // Fake keys, and fetch is intercepted: this test never sends a real message.
+  BREVO_API_KEY: "test",
+  EMAIL_FROM: "sender@example.test",
+  WHATSAPP_TOKEN: "test",
+  WHATSAPP_PHONE_NUMBER_ID: "1",
+  NODE_OPTIONS: "--import ./scripts/fake-senders.mjs",
+  SEND_DAILY_CAP: "6",
+  LOGIN_ATTEMPT_LIMIT: "60",
 };
 
 try {
@@ -134,7 +143,7 @@ try {
     authenticated: false,
   });
   if (login.response.status !== 200 || !login.payload.success) throw new Error("Admin login failed.");
-  const setCookie = login.response.headers.get("set-cookie");
+  const setCookie = login.response.headers.getSetCookie().find((line) => line.startsWith("__Host-wedding_admin_access="));
   if (!setCookie || !/httponly/i.test(setCookie) || !/samesite=lax/i.test(setCookie) || !/secure/i.test(setCookie)) {
     throw new Error("Admin login did not set a secure HTTP-only, SameSite session cookie.");
   }
@@ -228,14 +237,14 @@ try {
   if (csv.status !== 200 || !(await csv.text()).includes(`"'=See you"`)) throw new Error("Guest export failed.");
   if ((await fetch(`${baseUrl}/api/admin/guests/export`)).status !== 401) throw new Error("Export was public.");
 
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpf0wAAAABJRU5ErkJggg==", "base64");
+  const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "#ffffff" } }).png().toBuffer();
   const upload = (body, cookie) => fetch(`${baseUrl}/api/admin/images`, { method: "POST", headers: { origin: baseUrl, cookie, "content-type": "image/png" }, body });
   if ((await upload(png, "")).status !== 401) throw new Error("Photo upload was public.");
   if ((await upload(Buffer.from("<svg/>"), sessionCookie)).status !== 415) throw new Error("A non-photo upload was accepted.");
   const uploaded = await (await upload(png, sessionCookie)).json();
   const photo = await fetch(`${baseUrl}${uploaded.data.url}`);
   if (photo.status !== 200 || photo.headers.get("content-type") !== "image/png" ||
-      !Buffer.from(await photo.arrayBuffer()).equals(png)) throw new Error("Uploaded photo was not served back.");
+      !Buffer.from(await photo.arrayBuffer()).subarray(1, 4).equals(Buffer.from("PNG"))) throw new Error("Uploaded photo was not served back as a PNG.");
 
   const resized = await fetch(`${baseUrl}/_next/image?url=${encodeURIComponent(uploaded.data.url)}&w=640&q=75`, { headers: { accept: "image/webp" } });
   if (resized.status !== 200 || !resized.headers.get("content-type")?.startsWith("image/")) throw new Error("Uploaded photo could not be resized.");
@@ -272,6 +281,56 @@ try {
 
   await expectStatus("/api/admin/weddings/primary/home", { method: "POST", authenticated: false }, 401);
   await expectStatus("/api/admin/weddings/primary/home", { method: "POST" }, 200);
+  const couple = async (path, options = {}) => fetch(`${baseUrl}${path}`, { ...options, headers: { origin: baseUrl, "content-type": "application/json", ...options.headers } });
+  if ((await couple("/api/admin/weddings/primary/couple-link", { method: "POST" })).status !== 401) throw new Error("Anyone could create a couple link.");
+  const access = await (await couple("/api/admin/weddings/primary/couple-link", { method: "POST", headers: { cookie: sessionCookie } })).json();
+  const coupleApi = `/api/couple/${access.data.url.split("/").pop()}`;
+  const mine = await (await couple(coupleApi, { method: "POST", body: JSON.stringify({ guestType: "individual", primaryGuestName: "Added By Couple" }) })).json();
+  const listed = await (await couple(coupleApi)).json();
+  if (!listed.data.guests.some((guest) => guest.id === mine.data.guest.id)) throw new Error("The couple's guest is missing.");
+  if ((await couple(`${coupleApi}/guests/${mine.data.guest.id}`, { method: "POST" })).status !== 200) throw new Error("The couple could not make a new link.");
+  const other = await (await couple("/api/admin/weddings", { method: "POST", headers: { cookie: sessionCookie }, body: JSON.stringify({ groomName: "Other", brideName: "Pair", templateId: "classic-gold" }) })).json();
+  const stranger = await (await couple("/api/admin/guests", { method: "POST", headers: { cookie: sessionCookie }, body: JSON.stringify({ weddingId: other.data.wedding.id, guestType: "individual", primaryGuestName: "Not Yours" }) })).json();
+  if ((await couple(`${coupleApi}/guests/${stranger.data.guest.id}`, { method: "DELETE" })).status !== 404) throw new Error("A couple reached another couple's guest.");
+  if ((await couple(`${coupleApi}/guests/${mine.data.guest.id}`, { method: "DELETE" })).status !== 200) throw new Error("The couple could not remove a guest.");
+  const journey = async (path, method, data) => {
+    const response = await couple(`${coupleApi}${path}`, { method, ...(data ? { body: JSON.stringify(data) } : {}) });
+    const body = await response.json();
+    if (!response.ok) throw new Error(`Couple ${method} ${path} failed: ${response.status} ${body.error}`);
+    return body.data;
+  };
+  await journey("", "PATCH", { templateId: "classic-gold" });
+  await journey("", "PATCH", { wishesEnabled: true });
+  const bulk = await journey("/import", "POST", { csv: "Name,Type,Email,Phone\nBulk One,individual,one@example.test,+94771234567\nBulk Two,individual,two@example.test," });
+  if (bulk.created.length !== 2) throw new Error("The couple's import failed.");
+  let state = await journey("", "GET");
+  const one = state.guests.find((guest) => guest.primaryGuestName === "Bulk One");
+  await journey(`/guests/${one.id}`, "PATCH", { guestType: "couple", primaryGuestName: "Bulk One", secondaryGuestName: "Partner", email: "one@example.test", phone: "+94771234567" });
+  const sent = await journey("/send", "POST", { ids: [one.id], channels: ["email", "whatsapp"] });
+  if (sent.results[0].email !== "sent" || sent.results[0].whatsapp !== "sent") throw new Error(`Sending failed: ${JSON.stringify(sent.results)}`);
+  const sentLink = serverOutput.match(/FAKE_SEND_LINK [^\s]+\/invite\/([A-Za-z0-9_-]{43})/g)?.at(-1)?.split("/").pop();
+  if (!sentLink) throw new Error("No invitation link was sent.");
+  const opened = await expectStatus(`/api/invitations/${sentLink}`, { authenticated: false }, 200);
+  if (opened.data.wedding.templateId !== "classic-gold" || !opened.data.guest.greeting.includes("Partner")) throw new Error("The sent invitation was wrong.");
+  await expectStatus(`/api/invitations/${sentLink}/rsvp`, { method: "POST", data: { attending: true, count: 2, message: "Congratulations" }, authenticated: false }, 200);
+  await expectStatus(`/api/invitations/${sentLink}/wish`, { method: "POST", data: { message: "Be happy" }, authenticated: false }, 200);
+  state = await journey("", "GET");
+  if (state.guests.find((guest) => guest.id === one.id).rsvpCount !== 2 || state.wishes[0]?.message !== "Be happy") throw new Error("The couple cannot see replies and wishes.");
+  const list = await couple(`${coupleApi}/export`);
+  if (list.status !== 200 || !(await list.text()).includes("Congratulations")) throw new Error("The couple's export failed.");
+
+  await couple("/api/admin/weddings/primary/couple-link", { method: "DELETE", headers: { cookie: sessionCookie } });
+  if ((await couple(coupleApi)).status !== 404) throw new Error("A switched-off couple link still worked.");
+
+  const send = (cookie, confirm, id) => fetch(`${baseUrl}/api/admin/weddings/${id}`, { method: "DELETE", headers: { origin: baseUrl, cookie, "content-type": "application/json" }, body: JSON.stringify({ confirm }) });
+  const doomed = await (await fetch(`${baseUrl}/api/admin/weddings`, { method: "POST", headers: { origin: baseUrl, cookie: sessionCookie, "content-type": "application/json" }, body: JSON.stringify({ groomName: "Delete", brideName: "Me", templateId: "classic-gold" }) })).json();
+  const doomedId = doomed.data.wedding.id;
+  const open = (await send("", "Delete & Me", doomedId)).status;
+  if (open !== 401) throw new Error(`Deleting a site was public (${open}, ${doomedId}).`);
+  if ((await send(sessionCookie, "wrong names", doomedId)).status !== 400) throw new Error("Wrong names still deleted a site.");
+  if ((await send(sessionCookie, "Delete & Me", doomedId)).status !== 200) throw new Error("Site was not deleted.");
+  await expectStatus(`/api/admin/weddings/${doomedId}`, {}, 404);
+  await expectStatus("/api/admin/weddings/primary", {}, 200);
 
   const relinked = await expectStatus(`/api/admin/guests/${family.data.guest.id}/new-link`, { method: "POST" }, 200);
   await expectStatus(`/api/invitations/${familyToken}`, { authenticated: false }, 404);
@@ -281,25 +340,371 @@ try {
   await expectStatus(`/api/admin/guests/${family.data.guest.id}`, { method: "DELETE" }, 200);
   await expectStatus(`/api/admin/guests/${individual.data.guest.id}`, { method: "DELETE" }, 200);
 
+  // ===== Sessions, two-step sign-in, limits, headers and leakage =====
+  const { SignJWT } = await import("jose");
+  const { codeAt, currentStep } = await import("../lib/server/totp.ts");
+  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const post = (path, { data, cookie = "", origin = baseUrl, method = "POST" } = {}) => fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { ...(origin ? { origin } : {}), ...(data === undefined ? {} : { "content-type": "application/json" }), ...(cookie ? { cookie } : {}) },
+    body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  const pairs = (response) => Object.fromEntries(response.headers.getSetCookie().map((line) => [line.split("=")[0], line.split(";")[0]]));
+  const signIn = async (extra = {}, pass = password) => {
+    const response = await post("/api/auth/login", { data: { email, password: pass, ...extra } });
+    const cookies = pairs(response);
+    return { response, payload: await response.json(), access: cookies["__Host-wedding_admin_access"] ?? "", refresh: cookies["__Secure-wedding_admin_refresh"] ?? "" };
+  };
+  const status = async (path, cookie) => (await fetch(`${baseUrl}${path}`, { headers: cookie ? { cookie } : {} })).status;
+  const withDb = async (work) => { await mongoose.connect(testUri); try { return await work(mongoose.connection.db); } finally { await mongoose.disconnect(); } };
+  const sidOf = (access) => JSON.parse(Buffer.from(access.split("=")[1].split(".")[1], "base64url").toString()).sid;
+
+  // 1. Cross-site and malformed requests are refused.
+  for (const path of ["/api/auth/login", "/api/auth/logout", "/api/auth/refresh"]) {
+    assert((await post(path, { data: {}, origin: "" })).status === 403, `${path} accepted a request with no Origin.`);
+    assert((await post(path, { data: {}, origin: "https://evil.example" })).status === 403, `${path} accepted a foreign Origin.`);
+  }
+  assert((await post("/api/auth/login", { data: { email: { $ne: null }, password: { $ne: null } } })).status === 400, "A NoSQL operator was accepted as login.");
+
+  // 2. Cookie flags and short access lifetime.
+  const first = await signIn();
+  assert(first.response.status === 200 && first.access && first.refresh, "Sign-in did not set both tokens.");
+  const lines = first.response.headers.getSetCookie();
+  const accessLine = lines.find((line) => line.startsWith("__Host-wedding_admin_access="));
+  const refreshLine = lines.find((line) => line.startsWith("__Secure-wedding_admin_refresh="));
+  assert(/httponly/i.test(accessLine) && /samesite=lax/i.test(accessLine) && /secure/i.test(accessLine) && /max-age=900\b/i.test(accessLine), `Access cookie flags are wrong: ${accessLine}`);
+  assert(/httponly/i.test(refreshLine) && /samesite=strict/i.test(refreshLine) && /secure/i.test(refreshLine) && /path=\/api\/auth/i.test(refreshLine), `Refresh cookie flags are wrong: ${refreshLine}`);
+  assert(!/;\s*expires=.*\b(1970)\b/i.test(accessLine), "Access cookie already expired.");
+
+  // 3. Refresh rotates the token; a copied old token ends the session.
+  const rotated = await post("/api/auth/refresh", { cookie: first.refresh });
+  const next = pairs(rotated);
+  assert(rotated.status === 200 && next["__Secure-wedding_admin_refresh"] && next["__Secure-wedding_admin_refresh"] !== first.refresh, "Refresh did not rotate the refresh token.");
+  assert(await status("/api/admin/guests", next["__Host-wedding_admin_access"]) === 200, "The refreshed access token did not work.");
+  assert((await post("/api/auth/refresh", { cookie: first.refresh })).status === 200, "A second tab's refresh just after rotation should still work.");
+  await withDb((db) => db.collection("adminsessions").updateMany({}, { $set: { rotatedAt: new Date(Date.now() - 60_000) } }));
+  assert((await post("/api/auth/refresh", { cookie: first.refresh })).status === 401, "A reused old refresh token was accepted.");
+  assert(await status("/api/admin/guests", next["__Host-wedding_admin_access"]) === 401, "Reuse of an old refresh token did not end the session.");
+  assert((await post("/api/auth/refresh", { cookie: next["__Secure-wedding_admin_refresh"] })).status === 401, "The stolen session's refresh token still worked.");
+  assert((await post("/api/auth/refresh")).status === 401 && (await post("/api/auth/refresh", { cookie: "__Secure-wedding_admin_refresh=not-a-token" })).status === 401, "Refresh without a valid token worked.");
+
+  // 4. Logging out takes effect at once, even for a copied cookie.
+  const second = await signIn();
+  assert(await status("/api/auth/me", second.access) === 200, "Fresh session did not work.");
+  assert((await post("/api/auth/logout", { cookie: `${second.access}; ${second.refresh}` })).status === 200, "Logout failed.");
+  assert(await status("/api/auth/me", second.access) === 401 && await status("/api/admin/guests", second.access) === 401, "A copied access cookie still worked after logout.");
+  assert((await post("/api/auth/refresh", { cookie: second.refresh })).status === 401, "A copied refresh cookie still worked after logout.");
+
+  // 5. Expired, forged and orphaned tokens.
+  const third = await signIn();
+  const sid = sidOf(third.access);
+  const make = (key, claims, options = {}) => new SignJWT({ role: "admin", sid, ...claims }).setProtectedHeader({ alg: "HS256" }).setSubject("primary")
+    .setIssuedAt(options.issued ?? Math.floor(Date.now() / 1000)).setExpirationTime(options.expires ?? "10m").sign(new TextEncoder().encode(key));
+  const expired = `__Host-wedding_admin_access=${await make(secret, {}, { issued: Math.floor(Date.now() / 1000) - 2000, expires: Math.floor(Date.now() / 1000) - 1000 })}`;
+  assert(await status("/api/admin/guests", expired) === 401, "An expired access token was accepted.");
+  const renewed = pairs(await post("/api/auth/refresh", { cookie: third.refresh }));
+  assert(await status("/api/admin/guests", renewed["__Host-wedding_admin_access"]) === 200, "Refreshing after expiry did not restore access.");
+  assert(await status("/api/admin/guests", `__Host-wedding_admin_access=${await make("x".repeat(48), {})}`) === 401, "A token signed with another secret was accepted.");
+  assert(await status("/api/admin/guests", `__Host-wedding_admin_access=${await make(secret, { role: "user" })}`) === 401, "A token with the wrong role was accepted.");
+  assert(await status("/api/admin/guests", `__Host-wedding_admin_access=${await make(secret, { sid: "no-such-session" })}`) === 401, "A token for a missing session was accepted.");
+  const noneToken = `${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from(JSON.stringify({ role: "admin", sid, sub: "primary" })).toString("base64url")}.`;
+  assert(await status("/api/admin/guests", `__Host-wedding_admin_access=${noneToken}`) === 401, "An unsigned (alg none) token was accepted.");
+  assert(await status("/api/admin/guests", "__Host-wedding_admin_access=garbage") === 401, "Garbage was accepted as a token.");
+
+  // 6. Password change and sign-out-everywhere end other sessions at once.
+  const sessionA = renewed["__Host-wedding_admin_access"];
+  const sessionB = (await signIn()).access;
+  assert((await post("/api/admin/security/password", { cookie: sessionB, data: { currentPassword: "wrong", newPassword: "Another-Pass-1234" } })).status === 401, "Password changed with a wrong current password.");
+  assert((await post("/api/admin/security/password", { cookie: sessionB, data: { currentPassword: password, newPassword: "short1" } })).status === 400, "A short password was accepted.");
+  assert((await post("/api/admin/security/password", { cookie: sessionB, data: { currentPassword: password, newPassword: "onlyletterspassword" } })).status === 400, "A password without a number was accepted.");
+  const changed = "Another-Pass-1234";
+  assert((await post("/api/admin/security/password", { cookie: sessionB, data: { currentPassword: password, newPassword: changed } })).status === 200, "Password change failed.");
+  assert(await status("/api/admin/guests", sessionA) === 401, "Changing the password did not sign out the other browser.");
+  assert(await status("/api/admin/guests", sessionB) === 200, "Changing the password signed out the current browser.");
+  assert((await signIn({}, password)).response.status === 401, "The old password still worked.");
+  password = changed;
+  const sessionC = (await signIn()).access;
+  const sessionD = (await signIn()).access;
+  assert((await post("/api/admin/security/sessions", { cookie: sessionC, method: "DELETE" })).status === 200, "Sign out everywhere failed.");
+  assert(await status("/api/admin/guests", sessionD) === 401 && await status("/api/admin/guests", sessionC) === 200, "Sign out everywhere ended the wrong sessions.");
+  sessionCookie = sessionC;
+
+  // 7. Two-step sign-in with an authenticator app.
+  const security = await expectStatus("/api/admin/security", {}, 200);
+  assert(security.data.totpEnabled === false, "Two-step sign-in should start off.");
+  const setup = await expectStatus("/api/admin/security/2fa/setup", { method: "POST" }, 200);
+  assert(/^[A-Z2-7]{32}$/.test(setup.data.secret) && setup.data.qr.startsWith("data:image/png;base64,"), "Set-up did not return a secret and QR code.");
+  await expectStatus("/api/admin/security/2fa/enable", { method: "POST", data: { code: "000000" } }, 400);
+  await expectStatus("/api/admin/security/2fa/enable", { method: "POST", data: { code: "abc" } }, 400);
+  const enableStep = currentStep(); // fixed now, so a 30-second rollover mid-test cannot make a later code legitimately new
+  const enabled = await expectStatus("/api/admin/security/2fa/enable", { method: "POST", data: { code: codeAt(setup.data.secret, enableStep) } }, 200);
+  const recoveryCodes = enabled.data.recoveryCodes;
+  assert(recoveryCodes.length === 8 && recoveryCodes.every((code) => /^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/.test(code)), "Recovery codes were wrong.");
+  await expectStatus("/api/admin/security/2fa/setup", { method: "POST" }, 409);
+  const stored = await withDb((db) => db.collection("admins").findOne({}));
+  assert(stored.totpSecret && !stored.totpSecret.includes(setup.data.secret) && !JSON.stringify(stored).includes(setup.data.secret), "The two-step secret is stored in plain text.");
+  assert(stored.recoveryCodeHashes.every((hash) => /^[0-9a-f]{64}$/.test(hash)) && !JSON.stringify(stored).includes(recoveryCodes[0]), "Recovery codes are stored in plain text.");
+  await post("/api/auth/logout", { cookie: sessionC });
+  const noCode = await signIn();
+  assert(noCode.response.status === 401 && noCode.payload.needsCode === true && !noCode.access && !noCode.refresh, "Sign-in without a code was not stopped.");
+  const wrongPassword = await signIn({}, "wrong-password-1");
+  assert(wrongPassword.response.status === 401 && wrongPassword.payload.needsCode !== true, "A wrong password revealed that a code is needed.");
+  assert((await signIn({ code: "123456" })).response.status === 401, "A wrong code was accepted.");
+  assert((await signIn({ code: codeAt(setup.data.secret, enableStep) })).response.status === 401, "The code used to switch on was accepted again.");
+  const fresh = codeAt(setup.data.secret, enableStep + 1);
+  const withCode = await signIn({ code: fresh });
+  assert(withCode.response.status === 200 && withCode.access, "A correct code did not sign in.");
+  assert((await signIn({ code: fresh })).response.status === 401, "A code was accepted twice.");
+  const byRecovery = await signIn({ code: recoveryCodes[0] });
+  assert(byRecovery.response.status === 200, "A recovery code did not sign in.");
+  assert((await signIn({ code: recoveryCodes[0] })).response.status === 401, "A recovery code worked twice.");
+  sessionCookie = byRecovery.access;
+  assert((await (await fetch(`${baseUrl}/api/admin/security`, { headers: { cookie: sessionCookie } })).json()).data.recoveryCodesLeft === 7, "A used recovery code was not removed.");
+  await withDb((db) => db.collection("admins").updateMany({}, { $set: { totpLastStep: 0 } }));
+  assert((await post("/api/admin/security/2fa/disable", { cookie: sessionCookie, data: { password: "wrong-password-1", code: codeAt(setup.data.secret, currentStep()) } })).status === 401, "Two-step turned off with a wrong password.");
+  assert((await post("/api/admin/security/2fa/disable", { cookie: sessionCookie, data: { password, code: "111111" } })).status === 401, "Two-step turned off with a wrong code.");
+  assert((await post("/api/admin/security/2fa/disable", { cookie: sessionCookie, data: { password, code: codeAt(setup.data.secret, currentStep()) } })).status === 200, "Turning two-step off failed.");
+  const offAgain = await signIn();
+  assert(offAgain.response.status === 200, "Sign-in failed after turning two-step off.");
+  sessionCookie = offAgain.access;
+
+  // 8. Sending limits: a wedding cannot burn through the email and WhatsApp quota.
+  const cap = Number(appEnv.SEND_DAILY_CAP);
+  const capGuest = await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: "Cap Test", email: "cap@example.test", phone: "+94770000000" } }, 201);
+  let emailSent = 0, whatsappSent = 0, limited = "";
+  for (let attempt = 0; attempt < cap + 3; attempt += 1) {
+    const out = await expectStatus("/api/admin/guests/send", { method: "POST", data: { ids: [capGuest.data.guest.id], channels: ["email", "whatsapp"] } }, 200);
+    const result = out.data.results[0];
+    emailSent += result.email === "sent" ? 1 : 0;
+    whatsappSent += result.whatsapp === "sent" ? 1 : 0;
+    if (result.email === "failed" || result.whatsapp === "failed") limited = result.error ?? "";
+  }
+  assert(/limit/i.test(limited), `The daily send limit never applied (${limited}).`);
+  const sentLog = serverOutput.split("\n");
+  assert(sentLog.filter((line) => line.includes("FAKE_SENT brevo")).length <= cap && sentLog.filter((line) => line.includes("FAKE_SENT meta")).length <= cap,
+    "More messages left than the daily limit allows.");
+  assert(emailSent > 0 && whatsappSent > 0, "No message was sent before the limit.");
+
+  // 9. Public replies and wishes are limited per link.
+  const rl = await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: "Rate Test" } }, 201);
+  const rlToken = new URL(rl.data.invitationUrl).pathname.split("/").at(-1);
+  const rsvpCodes = [];
+  for (let attempt = 0; attempt < 22; attempt += 1) rsvpCodes.push((await post(`/api/invitations/${rlToken}/rsvp`, { data: { attending: true, count: 1 } })).status);
+  assert(rsvpCodes.slice(0, 20).every((code) => code === 200) && rsvpCodes[20] === 429, `RSVP limit was wrong: ${rsvpCodes.join(",")}`);
+  const wishCodes = [];
+  for (let attempt = 0; attempt < 12; attempt += 1) wishCodes.push((await post(`/api/invitations/${rlToken}/wish`, { data: { message: "Best wishes" } })).status);
+  assert(wishCodes.slice(0, 10).every((code) => code === 200) && wishCodes[10] === 429, `Wish limit was wrong: ${wishCodes.join(",")}`);
+
+  // 10. Uploads: size and real type.
+  const uploadFile = (path, body, type) => fetch(`${baseUrl}${path}`, { method: "POST", headers: { origin: baseUrl, cookie: sessionCookie, "content-type": type }, body });
+  assert((await uploadFile("/api/admin/images", Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(2 * 1024 * 1024)]), "image/png")).status === 413, "An oversized photo was accepted.");
+  assert((await uploadFile("/api/admin/images", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>'), "image/png")).status === 415, "An SVG was accepted as a photo.");
+  assert((await uploadFile("/api/admin/images", Buffer.from("GIF89a....."), "image/jpeg")).status === 415, "A GIF was accepted as a photo.");
+  assert((await uploadFile("/api/admin/images", Buffer.from("<?php echo 1;"), "image/jpeg")).status === 415, "A script was accepted as a photo.");
+  assert((await uploadFile("/api/admin/audio", Buffer.concat([Buffer.from("ID3"), Buffer.alloc(5 * 1024 * 1024)]), "audio/mpeg")).status === 413, "An oversized song was accepted.");
+
+  // 11. Everything private refuses a visitor who is not signed in.
+  for (const [method, path] of [["GET", "/api/admin/security"], ["POST", "/api/admin/security/2fa/setup"], ["POST", "/api/admin/security/2fa/enable"], ["POST", "/api/admin/security/2fa/disable"],
+    ["POST", "/api/admin/security/password"], ["DELETE", "/api/admin/security/sessions"], ["GET", "/api/admin/weddings"], ["GET", "/api/admin/templates"], ["GET", "/api/admin/guests/export"],
+    ["POST", "/api/admin/guests/send"], ["POST", "/api/admin/guests/import"], ["POST", "/api/admin/images"], ["POST", "/api/admin/audio"]]) {
+    const response = await post(path, { data: method === "GET" ? undefined : {}, method });
+    assert(response.status === 401, `${method} ${path} did not require sign-in (${response.status}).`);
+  }
+  for (const page of ["/admin/security", "/admin/weddings", "/admin/templates", "/admin/weddings/primary"]) {
+    const html = await (await fetch(`${baseUrl}${page}`)).text();
+    assert(/NEXT_REDIRECT|[/]admin[/]login/.test(html) && !/Two-step sign-in|Client wedding sites|Template library|Guest list/.test(html), `${page} served admin content (or no redirect) to a visitor.`);
+  }
+
+  // 12. Headers and script policy.
+  const nonces = new Set();
+  for (const path of ["/", "/admin/login", "/templates", `/invite/${rlToken}`, "/weddings/does-not-exist"]) {
+    const response = await fetch(`${baseUrl}${path}`);
+    const csp = response.headers.get("content-security-policy") ?? "";
+    const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+    const scriptDirective = /script-src ([^;]+)/.exec(csp)?.[1] ?? "";
+    assert(nonce && !/unsafe-inline|unsafe-eval/.test(scriptDirective) && /object-src 'none'/.test(csp) && /frame-ancestors 'self'/.test(csp) && /base-uri 'self'/.test(csp), `Script policy is weak on ${path}: ${csp}`);
+    nonces.add(nonce);
+    const html = await response.text();
+    const tags = [...html.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
+    assert(tags.length > 0 && tags.every((tag) => tag.includes(`nonce="${nonce}"`)), `A script on ${path} has no nonce.`);
+    assert(!/invitationTokenHash|\$2[aby]\$|totpSecret|recoveryCode|MONGODB|mongodb\+srv/i.test(html), `Sensitive text appears in ${path}.`);
+    assert(response.headers.get("strict-transport-security") && response.headers.get("x-content-type-options") === "nosniff" && response.headers.get("x-frame-options") === "SAMEORIGIN", `Basic headers are missing on ${path}.`);
+  }
+  assert(nonces.size === 5, "The script nonce was reused between requests.");
+  const privatePage = await fetch(`${baseUrl}/invite/${rlToken}`);
+  assert(privatePage.headers.get("referrer-policy") === "no-referrer" && /noindex/.test(privatePage.headers.get("x-robots-tag") ?? "") && /no-store/.test(privatePage.headers.get("cache-control") ?? ""), "Private invitation page headers are wrong.");
+  for (const path of ["/api/admin/guests", "/api/auth/me", `/api/invitations/${rlToken}`]) {
+    assert(/no-store/.test((await fetch(`${baseUrl}${path}`, { headers: { cookie: sessionCookie } })).headers.get("cache-control") ?? ""), `${path} can be cached.`);
+  }
+
+  // 13. No secret ever appears in what the browser can read.
+  const forbidden = /invitationTokenHash|"password"|\$2[aby]\$\d\d\$|totpSecret|totpPendingSecret|recoveryCodeHashes|refreshHash|previousRefreshHash|coupleAccessHash|SESSION_SECRET|BREVO|WHATSAPP_TOKEN/;
+  const visible = ["/api/admin/guests", "/api/admin/weddings", "/api/admin/security", "/api/auth/me", "/api/wedding", `/api/invitations/${rlToken}`, "/api/templates", "/api/wishes?wedding=primary"];
+  for (const path of visible) {
+    const text = await (await fetch(`${baseUrl}${path}`, { headers: { cookie: sessionCookie } })).text();
+    assert(!forbidden.test(text), `${path} exposes a secret field.`);
+  }
+  const publicInvite = await (await fetch(`${baseUrl}/api/invitations/${rlToken}`)).text();
+  assert(!/email|phone|@example|\+94/.test(publicInvite.replace(/"emailStatus"/g, "")), "A guest's email or phone appears on the public invitation.");
+  assert(!forbidden.test(JSON.stringify((await post("/api/auth/login", { data: { email, password } }).then((response) => response.json())))), "Login response exposes a secret.");
+  for (const path of ["/api/admin/guests/not-an-id", "/api/invitations/%00", "/api/images/zzz", "/api/couple/short"]) {
+    const text = await (await fetch(`${baseUrl}${path}`, { headers: { cookie: sessionCookie } })).text();
+    assert(!/node_modules|MongoServerError|CastError|at \S+ \(|stack/i.test(text), `${path} leaks internal error details.`);
+  }
+
+  // 15. Tenant isolation: one couple can never reach another couple's data.
+  const makeCouple = async (groom, bride) => {
+    const created = await (await post("/api/admin/weddings", { cookie: sessionCookie, data: { groomName: groom, brideName: bride, templateId: "classic-gold" } })).json();
+    const id = created.data.wedding.id;
+    const link = await (await post(`/api/admin/weddings/${id}/couple-link`, { cookie: sessionCookie })).json();
+    return { id, api: `/api/couple/${link.data.url.split("/").pop()}` };
+  };
+  const coupleA = await makeCouple("Aaron", "Alice");
+  const coupleB = await makeCouple("Bruno", "Bella");
+  const call = async (api, path, method = "GET", data) => { const response = await post(`${api}${path}`, { method, data }); return { status: response.status, body: await response.text() }; };
+  const addGuest = async (couple, name, extra = {}) => JSON.parse((await call(couple.api, "", "POST", { guestType: "individual", primaryGuestName: name, ...extra })).body).data;
+  const guestA = await addGuest(coupleA, "Alpha Guest", { email: "alpha-secret@example.test" });
+  const guestB = await addGuest(coupleB, "Bravo Guest", { email: "bravo-secret@example.test", phone: "+94770001111" });
+  const listA = (await call(coupleA.api, "")).body, listB = (await call(coupleB.api, "")).body;
+  assert(listA.includes("Alpha Guest") && !/Bravo|bravo-secret/.test(listA), "Couple A can see couple B's guests.");
+  assert(listB.includes("Bravo Guest") && !/Alpha|alpha-secret/.test(listB), "Couple B can see couple A's guests.");
+  const exportA = (await call(coupleA.api, "/export")).body;
+  assert(exportA.includes("Alpha Guest") && !/Bravo|bravo-secret|0001111/.test(exportA), "Couple A's export contains couple B's guests.");
+  for (const method of ["PATCH", "POST", "DELETE"]) {
+    const result = await call(coupleA.api, `/guests/${guestB.guest.id}`, method, method === "PATCH" ? { guestType: "individual", primaryGuestName: "Hacked" } : undefined);
+    assert(result.status === 404, `Couple A could ${method} couple B's guest (${result.status}).`);
+  }
+  assert((await call(coupleB.api, "")).body.includes("Bravo Guest"), "Couple B's guest changed after couple A's attempts.");
+  const injected = await call(coupleA.api, "/import", "POST", { weddingId: coupleB.id, csv: "Name\nInjected Into A" });
+  assert(injected.status === 201 && (await call(coupleA.api, "")).body.includes("Injected Into A") && !(await call(coupleB.api, "")).body.includes("Injected Into A"), "An import followed a wedding ID from the request body.");
+  const crossSend = JSON.parse((await call(coupleA.api, "/send", "POST", { ids: [guestB.guest.id], channels: ["email", "whatsapp"] })).body);
+  assert(crossSend.data.results.length === 0, "Couple A could send to couple B's guest.");
+  assert((await call(coupleA.api, "/whatsapp", "POST", { link: guestB.invitationUrl })).status === 404, "Couple A could WhatsApp couple B's guest.");
+  const otherTemplate = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.find((item) => item.id !== "classic-gold").id;
+  const beforeB = await (await fetch(`${baseUrl}/api/admin/weddings/${coupleB.id}`, { headers: { cookie: sessionCookie } })).json();
+  assert((await call(coupleA.api, "", "PATCH", { templateId: otherTemplate })).status === 200 && (await call(coupleA.api, "", "PATCH", { wishesEnabled: true })).status === 200, "Couple A could not change its own site.");
+  const afterB = await (await fetch(`${baseUrl}/api/admin/weddings/${coupleB.id}`, { headers: { cookie: sessionCookie } })).json();
+  assert(afterB.data.wedding.templateId === beforeB.data.wedding.templateId && afterB.data.wedding.content.wishes.enabled === beforeB.data.wedding.content.wishes.enabled, "Couple A's settings changed couple B's site.");
+  const adminA = await (await fetch(`${baseUrl}/api/admin/guests?weddingId=${coupleA.id}`, { headers: { cookie: sessionCookie } })).text();
+  assert(!/Bravo/.test(adminA), "The admin list for wedding A includes wedding B's guests.");
+  const inviteB = await (await fetch(`${baseUrl}/api/invitations/${new URL(guestB.invitationUrl).pathname.split("/").at(-1)}`)).json();
+  assert(inviteB.data.wedding.groomName === "Bruno" && !JSON.stringify(inviteB).includes("Aaron"), "A guest's invitation shows another couple's details.");
+  assert((await call(coupleA.api.replace(/.$/, (c) => (c === "A" ? "B" : "A")), "")).status === 404, "A mistyped couple link still opened a page.");
+
+  // 16. Injection and cross-site scripting.
+  // A fresh link, so these are judged on validation and not on the per-link rate limit.
+  const freshGuest = await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: "Hostile Input Test" } }, 201);
+  const freshToken = new URL(freshGuest.data.invitationUrl).pathname.split("/").at(-1);
+  const hostile = [
+    [`/api/invitations/${freshToken}/rsvp`, { attending: { $ne: 1 }, count: 1 }],
+    // Parsed from text so "__proto__" is a real key, as an attacker's JSON would have it.
+    [`/api/invitations/${freshToken}/rsvp`, JSON.parse('{"attending":true,"count":1,"__proto__":{"admin":true},"constructor":{"prototype":{"x":1}}}')],
+    [`/api/invitations/${freshToken}/wish`, { message: { $gt: "" } }],
+    ["/api/admin/guests", { guestType: "individual", primaryGuestName: { $gt: "" } }],
+    ["/api/admin/guests", { guestType: "individual", primaryGuestName: "x", weddingId: { $ne: "" } }],
+    ["/api/auth/login", { email: "a@example.test", password: { $regex: ".*" } }],
+    [`${coupleA.api}/import`, { csv: { $ne: "" } }],
+  ];
+  for (const [path, data] of hostile) {
+    const result = await post(path, { data, cookie: sessionCookie });
+    assert(result.status !== 429 && result.status >= 400 && result.status < 500 && /application\/json/.test(result.headers.get("content-type") ?? ""), `${path} did not reject operator or prototype input (${result.status}).`);
+  }
+  assert((await post(`/api/admin/guests/${rl.data.guest.id}`, { method: "PATCH", cookie: sessionCookie, data: { primaryGuestName: "Ok", invitationStatus: "revoked", weddingId: coupleB.id, rsvpStatus: "accepted" } })).status === 400, "Unexpected fields were accepted when editing a guest.");
+  assert((await call(coupleA.api, `/guests/${guestA.guest.id}`, "PATCH", { guestType: "individual", primaryGuestName: "Ok", weddingId: coupleB.id })).status === 400, "A couple could set a wedding ID on a guest.");
+  await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: "Literal.*Name" } }, 201);
+  const regexSearch = await (await fetch(`${baseUrl}/api/admin/guests?search=${encodeURIComponent(".*")}`, { headers: { cookie: sessionCookie } })).json();
+  assert(regexSearch.data.guests.every((item) => /\.\*/.test(item.primaryGuestName)), "A search treated user text as a regular expression.");
+  for (const query of ["rsvpStatus[$ne]=x", "weddingId[$ne]=x", "page=-1", "limit=100000", "search[$regex]=.*"]) {
+    const result = await fetch(`${baseUrl}/api/admin/guests?${query}`, { headers: { cookie: sessionCookie } });
+    assert(result.status < 500, `The guest list crashed on ?${query} (${result.status}).`);
+  }
+  const xss = `<img src=x onerror=alert(1)>"><script>alert(1)</script>`;
+  // Markup is refused outright in every free-text field; odd but harmless characters are kept and shown as text.
+  await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: xss } }, 400);
+  await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: "Click javascript:alert(1)" } }, 400);
+  const xssGuest = await expectStatus("/api/admin/guests", { method: "POST", data: { guestType: "individual", primaryGuestName: `Ana "<3" O'Neil & Co` } }, 201);
+  const xssToken = new URL(xssGuest.data.invitationUrl).pathname.split("/").at(-1);
+  const xssApi = await fetch(`${baseUrl}/api/invitations/${xssToken}`);
+  assert(/application\/json/.test(xssApi.headers.get("content-type")) && xssApi.headers.get("x-content-type-options") === "nosniff", "JSON is not served as JSON.");
+  const xssPage = await (await fetch(`${baseUrl}/invite/${xssToken}`)).text();
+  assert(!xssPage.includes("<img src=x") && !xssPage.includes("<script>alert(1)"), "Guest-supplied markup appears raw in the page.");
+  assert((await fetch(`${baseUrl}/api/images/..%2f..%2fetc%2fpasswd`)).status === 404, "A path-like image ID was not rejected.");
+
+  // 17. Oversized and endless request bodies are cut off.
+  assert((await post(`/api/invitations/${freshToken}/rsvp`, { data: { attending: true, count: 1, message: "x".repeat(3 * 1024 * 1024) } })).status === 413, "A 3 MB JSON body was accepted.");
+  const endless = new ReadableStream({ pull(controller) { controller.enqueue(new Uint8Array(256 * 1024).fill(0xff)); } });
+  const streamed = await fetch(`${baseUrl}/api/admin/images`, { method: "POST", headers: { origin: baseUrl, cookie: sessionCookie, "content-type": "image/jpeg" }, body: endless, duplex: "half" }).catch(() => null);
+  assert(!streamed || streamed.status === 413, "An endless streamed upload was not cut off.");
+
+  // 18. Photos are cleanedPhoto: no hidden location or owner data, no smuggled code, no image bombs.
+  const marked = await sharp({ create: { width: 24, height: 24, channels: 3, background: "#cc3366" } }).jpeg().withExif({ IFD0: { Copyright: "secret-owner-name", Artist: "gps-camera-owner" } }).toBuffer();
+  assert(marked.includes("secret-owner-name"), "Test photo does not carry hidden data.");
+  const sendPhoto = (bytes, type = "image/jpeg") => fetch(`${baseUrl}/api/admin/images`, { method: "POST", headers: { origin: baseUrl, cookie: sessionCookie, "content-type": type }, body: bytes });
+  const cleanedPhoto = await sendPhoto(marked);
+  assert(cleanedPhoto.status === 201, `A normal photo was refused (${cleanedPhoto.status}).`);
+  const servedPhoto = Buffer.from(await (await fetch(`${baseUrl}${(await cleanedPhoto.json()).data.url}`)).arrayBuffer());
+  assert(servedPhoto[0] === 0xff && servedPhoto[1] === 0xd8 && !servedPhoto.includes("secret-owner-name") && !servedPhoto.includes("gps-camera-owner"), "Hidden data survived in the xssGuest photo.");
+  const smuggled = await sendPhoto(Buffer.concat([marked, Buffer.from("<?php system($_GET[1]); ?><script>alert(1)</script>")]));
+  if (smuggled.status === 201) {
+    const back = Buffer.from(await (await fetch(`${baseUrl}${(await smuggled.json()).data.url}`)).arrayBuffer());
+    assert(!back.includes("<?php") && !back.includes("<script>"), "Code appended to a photo was stored.");
+  }
+  assert((await sendPhoto(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("not really a jpeg at all")]))).status === 415, "A fake JPEG was accepted.");
+  const bomb = await sharp({ create: { width: 9000, height: 9000, channels: 3, background: "#ffffff" } }).png({ compressionLevel: 9 }).toBuffer();
+  if (bomb.length < 2 * 1024 * 1024) assert((await sendPhoto(bomb, "image/png")).status === 415, "An image with an enormous pixel count was accepted.");
+
+  // 19. Cross-origin access is not allowed, and the browser bundle holds no secrets.
+  for (const origin of ["https://evil.example", "null"]) {
+    const plain = await fetch(`${baseUrl}/api/invitations/${rlToken}`, { headers: { origin } });
+    const preflight = await fetch(`${baseUrl}/api/admin/guests`, { method: "OPTIONS", headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" } });
+    assert(!plain.headers.get("access-control-allow-origin") && !preflight.headers.get("access-control-allow-origin"), `Cross-origin access was allowed for ${origin}.`);
+  }
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+  const bundle = walk(".next/static").map((file) => readFileSync(file, "utf8")).join("\n");
+  for (const leak of [secret, appEnv.ADMIN_PASSWORD, password, new URL(testUri).host, "SESSION_SECRET", "MONGODB_URI", "BREVO_API_KEY", "WHATSAPP_TOKEN", "coupleAccessHash", "invitationTokenHash", "totpSecret"]) {
+    assert(!bundle.includes(leak), `The browser bundle contains "${leak.slice(0, 12)}...".`);
+  }
+  assert(!walk(".next/static").some((file) => file.endsWith(".map")), "Source maps are published to the browser.");
+
+  // 20. The audit trail recorded what happened, without secrets, and serious events sent alerts.
+  const trail = await (await fetch(`${baseUrl}/api/admin/security/activity`, { headers: { cookie: sessionCookie } })).json();
+  const seen = new Set(trail.data.events.map((event) => `${event.action}:${event.outcome}`));
+  for (const expected of ["login:success", "login:failure", "session_reuse:blocked", "password_change:success", "password_change:failure", "2fa_enable:success", "2fa_disable:success", "sessions_revoke:success", "couple_link_create:success", "guests_import:success"]) {
+    assert(seen.has(expected), `The audit trail has no "${expected}" event.`);
+  }
+  // Ordinary words like "password" are fine in a message; actual secrets, tokens, hashes and email addresses are not.
+  const trailText = JSON.stringify(trail.data.events);
+  assert(!/\$2[aby]\$|[A-Za-z0-9_-]{43}|[0-9a-f]{40,}|@/.test(trailText) && !trailText.includes(password) && !trailText.includes(secret) && !trailText.includes(email), "The audit trail holds a secret, token, hash or email address.");
+  const alerts = serverOutput.split("\n").filter((line) => line.startsWith("FAKE_ALERT"));
+  for (const phrase of ["old sign-in token", "password was changed", "Two-step sign-in was turned OFF"]) {
+    assert(alerts.some((line) => line.includes(phrase)), `No alert email was sent for: ${phrase}`);
+  }
+  assert(alerts.filter((line) => line.includes("old sign-in token")).length === 1, "The same alert was sent more than once.");
+
+  // 14. Flooding the public invitation endpoint is limited (kept last: it blocks this address for a minute).
+  // Sent in parallel so all of it lands inside one minute.
+  const floods = await Promise.all(Array.from({ length: 160 }, () => fetch(`${baseUrl}/api/invitations/${rlToken}`).then((response) => response.status)));
+  assert(floods.includes(429) && floods.includes(200), "Flooding the invitation endpoint was not limited.");
+
   const logout = await request("/api/auth/logout", { method: "POST" });
   if (logout.response.status !== 200) throw new Error("Admin logout failed.");
   sessionCookie = "";
   await expectStatus("/api/auth/me", { authenticated: false }, 401);
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await expectStatus("/api/auth/login", {
-      method: "POST",
-      data: { email, password: "incorrect-password" },
-      authenticated: false,
-    }, 401);
+  // Repeated wrong passwords lock the account for 15 minutes, and a right password no longer works while locked.
+  let locked = false;
+  for (let attempt = 0; attempt < 80 && !locked; attempt += 1) {
+    const result = await request("/api/auth/login", { method: "POST", data: { email, password: "incorrect-password" }, authenticated: false });
+    locked = result.response.status === 429;
+    if (!locked && result.response.status !== 401) throw new Error(`Unexpected login status ${result.response.status}.`);
   }
-  await expectStatus("/api/auth/login", {
-    method: "POST",
-    data: { email, password: "incorrect-password" },
-    authenticated: false,
-  }, 429);
+  if (!locked) throw new Error("Repeated wrong passwords were never locked out.");
+  if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
+  await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, authorization, wedding, guest lifecycle, and invitation tokens).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;

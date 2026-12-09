@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, safeWedding } from "@/lib/server/http";
+import { allowRequest } from "@/lib/server/rate-limit";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
 
@@ -8,6 +9,7 @@ import Wish from "@/models/Wish";
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("wedding") ?? "";
   try {
+    if (!await allowRequest("wishes-read", 120, 60_000)) return jsonError("Too many requests. Try again in a minute.", 429);
     await connectToDatabase();
     const wedding = safeWedding(await Wedding.findById(id).lean());
     const wishes = wedding?.content.wishes.enabled

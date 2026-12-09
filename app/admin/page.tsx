@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getAuthenticatedAdmin } from "@/lib/server/auth";
+import { requireAdminPage } from "@/lib/server/admin-page";
 
 export const metadata: Metadata = {
   title: "Admin dashboard | A Celebration of Love",
@@ -17,9 +17,7 @@ export default function AdminPage() {
 }
 
 async function AuthenticatedAdminDashboard() {
-  const admin = await getAuthenticatedAdmin();
-  if (!admin) redirect("/admin/login");
-
+  await requireAdminPage("/admin");
   return redirect("/admin/weddings");
 }
 

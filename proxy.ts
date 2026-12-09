@@ -1,0 +1,47 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * Every page gets a policy where scripts run only if they carry this request's one-time nonce,
+ * so injected script (XSS) cannot run. Pages are rendered per request for this reason (see app/layout.tsx).
+ */
+export function proxy(request: NextRequest) {
+  // A broken %-sequence (such as %ff) makes the framework fail with a 500; answer as not found instead.
+  // API routes are left out of this proxy on purpose: running it there makes it buffer request bodies,
+  // which defeats the size cut-off in lib/server/http.ts.
+  try {
+    decodeURIComponent(request.nextUrl.pathname);
+  } catch {
+    return new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  // React's development tools need eval; production does not.
+  const dev = process.env.NODE_ENV === "development";
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://images.unsplash.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
+    "font-src 'self' data:",
+    "connect-src 'self' https://nominatim.openstreetmap.org",
+    "media-src 'self' blob:",
+    "frame-src https://www.openstreetmap.org",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join("; ");
+  const headers = new Headers(request.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+export const config = {
+  matcher: [{
+    source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+    missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }],
+  }],
+};

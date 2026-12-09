@@ -8,11 +8,12 @@ import { useRouter } from "next/navigation";
 import GuestEditor from "@/components/admin/GuestEditor";
 import GuestImport from "@/components/admin/GuestImport";
 import GuestList from "@/components/admin/GuestList";
+import SendInvitations from "@/components/guests/SendInvitations";
 import { guestName, type Guest, type GuestFormValues, type GuestStats } from "@/components/admin/guest-types";
 import { request } from "@/lib/api-client";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
-import { whatsAppUrl } from "@/lib/guests/share";
+import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
   loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
@@ -62,6 +63,8 @@ export default function AdminDashboard({
   const [sharePhone, setSharePhone] = useState("");
   const [filterRsvp, setFilterRsvp] = useState("");
   const [stats, setStats] = useState<GuestStats>({ invited: 0, attending: 0, declined: 0, pending: 0 });
+  const [canWhatsApp, setCanWhatsApp] = useState(false);
+  const [sending, setSending] = useState(false);
   const limit = 20;
   const [search, setSearch] = useState("");
   const guestRequest = useRef<AbortController | null>(null);
@@ -85,7 +88,7 @@ export default function AdminDashboard({
     guestRequest.current?.abort();
     const controller = new AbortController();
     guestRequest.current = controller;
-    const data = await request<{ guests: Guest[]; total: number; stats: GuestStats }>(
+    const data = await request<{ guests: Guest[]; total: number; stats: GuestStats; whatsAppEnabled: boolean }>(
       `/api/admin/guests?${guestQuery}`,
       { signal: controller.signal },
     );
@@ -94,6 +97,7 @@ export default function AdminDashboard({
     setGuests(data.guests);
     setGuestTotal(data.total);
     setStats(data.stats);
+    setCanWhatsApp(data.whatsAppEnabled);
   }, [guestQuery, page]);
 
   const loadWedding = useCallback(async () => {
@@ -187,14 +191,15 @@ export default function AdminDashboard({
         setGuestEditorOpen(false);
         setNotice("Guest details updated.");
       } else {
-        const created = await request<{ guest: Guest; invitationUrl: string }>(
+        const created = await request<{ guest: Guest; invitationUrl: string; email?: string }>(
           "/api/admin/guests",
           { method: "POST", body: JSON.stringify(payload) },
         );
         setInvitationUrl(created.invitationUrl);
         setSharePhone(values.phone);
         setGuestEditorOpen(false);
-        setNotice("Guest added. Copy this invitation link now; it cannot be retrieved later.");
+        const { email } = created;
+        setNotice("Guest added. Copy this invitation link now; it cannot be retrieved later." + (email === "sent" ? " The invitation was emailed too." : email === "failed" ? " The email could not be sent, so share the link yourself." : ""));
       }
       await loadGuests();
     } catch (saveError) {
@@ -236,16 +241,31 @@ export default function AdminDashboard({
     setError("");
     setNotice("");
     try {
-      const data = await request<{ invitationUrl: string }>(
+      const data = await request<{ invitationUrl: string; email?: string }>(
         `/api/admin/guests/${guest.id}/new-link?weddingId=${encodeURIComponent(weddingId)}`,
         { method: "POST" },
       );
       setInvitationUrl(data.invitationUrl);
       setSharePhone(guest.phone ?? "");
-      setNotice("New link created. Copy or send it now.");
+      const { email } = data;
+      setNotice("New link created. Copy or send it now." + (email === "sent" ? " The invitation was emailed too." : email === "failed" ? " The email could not be sent, so share the link yourself." : ""));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (linkError) {
       setError(linkError instanceof Error ? linkError.message : "Unable to create a new link.");
+    }
+  }
+
+  async function sendAutomatically() {
+    setError("");
+    setNotice("");
+    setSending(true);
+    try {
+      await request<null>(`/api/admin/guests/whatsapp?weddingId=${encodeURIComponent(weddingId)}`, { method: "POST", body: JSON.stringify({ link: invitationUrl }) });
+      setNotice("WhatsApp accepted the message.");
+    } catch (sendError) {
+      setError(sendError instanceof Error ? sendError.message : "Unable to send on WhatsApp.");
+    } finally {
+      setSending(false);
     }
   }
 
@@ -417,11 +437,22 @@ export default function AdminDashboard({
                 <MessageCircle size={15} aria-hidden="true" />
                 WhatsApp
               </a>
+              {canWhatsApp && internationalNumber(sharePhone) && (
+                <button className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#1F7A4D] bg-white px-4 py-2 text-sm text-[#1F7A4D] disabled:opacity-60" disabled={sending} onClick={() => void sendAutomatically()} type="button">
+                  {sending ? "Sending..." : "Send automatically"}
+                </button>
+              )}
             </div>
           </div>
         )}
 
         {section === "guests" && <GuestImport onImported={loadGuests} wedding={wedding} weddingId={weddingId} />}
+
+        {section === "guests" && (
+          <div className="mb-5">
+            <SendInvitations onSent={() => void loadGuests()} url={`/api/admin/guests/send?weddingId=${encodeURIComponent(weddingId)}`} />
+          </div>
+        )}
 
         {section === "guests" ? (
           <GuestList

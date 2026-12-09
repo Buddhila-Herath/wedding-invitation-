@@ -10,6 +10,8 @@ export default function AdminLoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -22,11 +24,12 @@ export default function AdminLoginForm() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(needsCode && code ? { code } : {}) }),
       });
       const result = await response.json();
+      if (result.needsCode) setNeedsCode(true);
       if (!response.ok) {
-        setError(result.error || "Unable to sign in. Please try again.");
+        setError(result.needsCode && !code ? "" : result.error || "Unable to sign in. Please try again.");
         return;
       }
       // Someone who picked a template before signing in goes straight on to use it.
@@ -99,6 +102,24 @@ export default function AdminLoginForm() {
               </button>
             </div>
           </div>
+          {needsCode && (
+            <label className="block text-sm font-medium" htmlFor="admin-code">
+              Authenticator code
+              <input
+                autoComplete="one-time-code"
+                autoFocus
+                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 outline-none transition focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15"
+                id="admin-code"
+                inputMode="numeric"
+                maxLength={32}
+                name="code"
+                onChange={(event) => setCode(event.target.value)}
+                placeholder="6-digit code, or a recovery code"
+                required
+                value={code}
+              />
+            </label>
+          )}
           {error && (
             <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
               {error}

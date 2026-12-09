@@ -123,7 +123,7 @@ export default function TemplateGallery() {
                 <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/admin/weddings?template=${encodeURIComponent(selected.id)}`} onClick={() => sessionStorage.setItem("chosenTemplate", selected.id)}>Choose this template</Link>
                 <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
               </div>
-              <p className="mt-3 text-xs text-[#81796C]">Choosing a template needs an admin sign-in. Couples can preview and tell their planner the name.</p>
+              <p className="mt-3 text-xs text-[#81796C]">Choosing here needs an admin sign-in. Couples can pick a design from their private guest-list page.</p>
             </div>
           </div>
         </dialog>

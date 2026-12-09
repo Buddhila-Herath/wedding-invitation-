@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import AdminDashboard from "@/components/admin/AdminDashboard";
-import { getAuthenticatedAdmin } from "@/lib/server/auth";
+import { requireAdminPage } from "@/lib/server/admin-page";
 
 export default async function WeddingWorkspacePage({
   params,
@@ -21,8 +21,7 @@ async function WeddingWorkspaceRoute({ params }: { params: Promise<{ id: string 
 }
 
 async function AuthenticatedWeddingWorkspace({ id }: { id: string }) {
-  const admin = await getAuthenticatedAdmin();
-  if (!admin) redirect("/admin/login");
+  const admin = await requireAdminPage(`/admin/weddings/${id}`);
   if (id !== "primary" && !/^[A-Za-z0-9-]{8,80}$/.test(id)) notFound();
   return <AdminDashboard admin={{ name: admin.name, email: admin.email }} weddingId={id} />;
 }

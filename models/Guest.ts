@@ -12,6 +12,10 @@ const guestSchema = new Schema(
     familyName: { type: String, trim: true, maxlength: 100 },
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
     phone: { type: String, trim: true, maxlength: 40 },
+    emailSentTo: { type: String, maxlength: 254 },
+    emailFailedTo: { type: String, maxlength: 254 },
+    whatsAppSentTo: { type: String, maxlength: 40 },
+    whatsAppFailedTo: { type: String, maxlength: 40 },
     invitationTokenHash: {
       type: String,
       required: true,

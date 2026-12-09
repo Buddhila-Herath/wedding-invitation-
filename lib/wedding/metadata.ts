@@ -1,13 +1,8 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import Wedding from "@/models/Wedding";
 
 export async function getWeddingMetadata(slug: string) {
-  "use cache";
-  cacheLife("hours");
-  cacheTag(`wedding-site-${slug}`);
-
   try {
     await connectToDatabase();
     const wedding = slug === "main"

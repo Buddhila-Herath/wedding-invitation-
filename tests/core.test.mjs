@@ -127,3 +127,14 @@ test("every built-in template, including its animation settings, is valid", asyn
   for (const template of templates) assert.ok(weddingTemplateSchema.safeParse(template).success, template.id);
   assert.equal(weddingTemplateSchema.safeParse({ ...templates[0], style: { cover: "explode" } }).success, false);
 });
+
+test("authenticator codes match the RFC 6238 test vector and refuse replays", async () => {
+  const { codeAt, matchTotp } = await import("../lib/server/totp.ts");
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  assert.equal(codeAt(secret, 1), "287082");
+  const now = 59_000;
+  assert.equal(matchTotp(secret, "287082", 0, now), 1);
+  assert.equal(matchTotp(secret, "287082", 1, now), null, "a used step must not work twice");
+  assert.equal(matchTotp(secret, "123456", 0, now), null);
+  assert.equal(matchTotp(secret, "28708", 0, now), null);
+});

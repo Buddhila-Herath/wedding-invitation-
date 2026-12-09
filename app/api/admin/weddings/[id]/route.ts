@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { audit } from "@/lib/server/audit";
 import { revalidateTag } from "next/cache";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, readJson, requireAdmin, safeWedding, verifySameOrigin } from "@/lib/server/http";
 import { weddingInputSchema } from "@/lib/validations/wedding";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
 import Wedding from "@/models/Wedding";
+import Guest from "@/models/Guest";
+import Wish from "@/models/Wish";
+import { guestWeddingFilter } from "@/lib/guests/scope";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -57,5 +61,37 @@ export async function PUT(request: Request, { params }: RouteContext) {
   } catch (error) {
     console.error("Saving wedding site failed:", error);
     return jsonError("Unable to save wedding site.", 500);
+  }
+}
+
+/** Removes one couple with their guests, private links and wishes. Their unused photos are cleared by the photo cleanup. */
+export async function DELETE(request: Request, { params }: RouteContext) {
+  if (!verifySameOrigin(request)) return jsonError("Invalid request origin.", 403);
+  try {
+    const auth = await requireAdmin();
+    if (auth.error) return auth.error;
+    const { id } = await params;
+    const body = await readJson(request);
+    if (body.error) return body.error;
+    await connectToDatabase();
+    const wedding = await Wedding.findById(id).lean();
+    if (!wedding) return jsonError("Wedding site not found.", 404);
+    // The typed names guard against deleting the wrong couple.
+    const typed = (body.data as { confirm?: unknown } | null)?.confirm;
+    if (typeof typed !== "string" || typed.trim().toLowerCase() !== `${wedding.groomName} & ${wedding.brideName}`.toLowerCase()) {
+      return jsonError("The names do not match. Nothing was deleted.", 400);
+    }
+
+    // Guests first: if anything fails the site is still listed and can be deleted again.
+    await Guest.deleteMany(guestWeddingFilter(id));
+    await Wish.deleteMany({ weddingId: id });
+    await Wedding.deleteOne({ _id: id });
+    await audit({ action: "wedding_delete", outcome: "success", actor: `admin:${auth.admin._id}`, weddingId: id, detail: "guests and wishes removed" });
+    revalidateTag("wedding-metadata", { expire: 0 });
+    if (wedding.slug) revalidateTag(`wedding-site-${wedding.slug}`, { expire: 0 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Deleting wedding site failed:", error);
+    return jsonError("Unable to delete the wedding site.", 500);
   }
 }

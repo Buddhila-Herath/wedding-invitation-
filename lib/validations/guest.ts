@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { plainText } from "./plain-text.ts";
 
-const name = z.string().trim().min(1).max(100);
+const name = plainText(100).refine((value) => value.length > 0, "Name is required");
 
 export const guestInputSchema = z.discriminatedUnion("guestType", [
   z.object({
@@ -12,7 +13,7 @@ export const guestInputSchema = z.discriminatedUnion("guestType", [
   z.object({
     guestType: z.literal("family"),
     primaryGuestName: name,
-    familyName: z.string().trim().max(100).optional().or(z.literal("")),
+    familyName: plainText(100).optional().or(z.literal("")),
     email: z.email().optional().or(z.literal("")),
     phone: z.string().trim().max(40).optional().or(z.literal("")),
   }).strict(),

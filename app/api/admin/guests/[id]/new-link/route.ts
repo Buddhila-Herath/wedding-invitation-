@@ -5,6 +5,7 @@ import { getAppUrl } from "@/lib/server/app-url";
 import { createInvitationToken, hashInvitationToken } from "@/lib/guests/token";
 import { guestRecordFilter } from "@/lib/guests/scope";
 import { jsonError, requireAdmin, verifySameOrigin } from "@/lib/server/http";
+import { emailInvitation } from "@/lib/server/email";
 import Guest from "@/models/Guest";
 
 /** Links are stored only as hashes, so sharing again means issuing a new one. */
@@ -25,7 +26,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       { returnDocument: "after" },
     ).lean();
     if (!guest) return jsonError("Guest not found.", 404);
-    return NextResponse.json({ success: true, data: { invitationUrl: new URL(`/invite/${token}`, getAppUrl(request)).toString() } });
+    const invitationUrl = new URL(`/invite/${token}`, getAppUrl(request)).toString();
+    const email = guest.invitationStatus === "active" ? await emailInvitation(guest as unknown as Parameters<typeof emailInvitation>[0], weddingId, invitationUrl) : undefined;
+    return NextResponse.json({ success: true, data: { invitationUrl, email } });
   } catch (error) {
     console.error("Creating a new invitation link failed:", error);
     return jsonError("Unable to create a new link.", 500);

@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
@@ -55,9 +53,6 @@ const poppins = Poppins({ variable: "--face-poppins", weight: ["300", "400", "50
 const dancing = Dancing_Script({ variable: "--face-dancing", subsets: ["latin"], preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("wedding-metadata");
   const fallback = DEFAULT_WEDDING_CONTENT.site;
   let site = fallback;
 
@@ -87,21 +82,15 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function MetadataRequestMarker() {
+/** Every page is rendered per request so it can carry that request's script nonce (see proxy.ts). */
+export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
-  return null;
-}
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${montserrat.variable} ${greatVibes.variable} ${playfair.variable} ${lora.variable} ${poppins.variable} ${dancing.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Suspense fallback={null}>
-          <MetadataRequestMarker />
-        </Suspense>
         {children}
       </body>
     </html>

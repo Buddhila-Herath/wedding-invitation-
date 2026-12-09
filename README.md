@@ -43,7 +43,7 @@ Set the following values in `.env.local`:
 | --- | --- |
 | `MONGODB_URI` | MongoDB connection string |
 | `SESSION_SECRET` | At least 32 random bytes, used to sign admin sessions |
-| `APP_URL` | Optional. Public address for invitation links; when empty, the address you open the site on is used |
+| `APP_URL` | Required in production (your public `https://` address; the site refuses to build invitation links without it). Optional locally |
 | `DEV_ALLOWED_ORIGINS` | Optional. Extra dev-server hosts, comma separated |
 | `ADMIN_NAME` | Name for the one-time initial admin setup |
 | `ADMIN_EMAIL` | Email for the one-time initial admin setup |
@@ -163,7 +163,11 @@ Invitation tokens are generated using a cryptographically secure random source. 
 
 - Admin sessions are short-lived signed jose tokens in HTTP-only, `SameSite=Lax` cookies; `Secure` is enabled in production.
 - Admin passwords are bcrypt-hashed. Admin and guest API serializers never return password or token hashes.
-- `SESSION_SECRET` must be long, random, and private. Rotate it to invalidate all current sessions.
+- `SESSION_SECRET` must be long, random, and private. Rotating it signs everyone out and makes saved two-step secrets unreadable: sign in with a recovery code, then set two-step up again.
+- Sign-in uses a 15-minute access cookie plus a refresh cookie that is replaced on every use (idle 8 hours, at most 7 days). Both are HttpOnly and Secure; the refresh cookie is SameSite=Strict and only sent to `/api/auth`. Sessions are stored on the server, so signing out, changing the password, or "Sign out all other browsers" (Admin → Security) takes effect immediately. A refresh token used twice is treated as stolen and ends that session.
+- Turn on two-step sign-in in Admin → Security (authenticator app), and keep the recovery codes somewhere safe.
+- Every page is rendered per request so it can carry a one-time script nonce (`proxy.ts`); only scripts with that nonce can run. If you add third-party scripts, images, frames or APIs, allow them in the policy in `proxy.ts`.
+- Limits: 5 sign-ins per 15 minutes (per email and per address), per-link limits on replies and wishes, and a daily cap on emails and WhatsApp messages per wedding (`SEND_DAILY_CAP`, default 300 each). Address-based limits read `X-Forwarded-For`, so run behind a host or proxy that overwrites that header (Vercel does).
 - Admin API operations require an authenticated session. There is intentionally no admin registration endpoint.
 - Login throttle state is stored in MongoDB rather than process memory so it persists across app instances.
 

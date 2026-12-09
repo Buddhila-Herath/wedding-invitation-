@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
+import { plainText } from "@/lib/validations/plain-text";
 import { z } from "zod";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { hashInvitationToken } from "@/lib/guests/token";
 import { jsonError, readJson, safeWedding, verifySameOrigin } from "@/lib/server/http";
+import { allowFor, allowRequest } from "@/lib/server/rate-limit";
+
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
 
-const schema = z.object({ message: z.string().trim().min(1).max(300) }).strict();
+const schema = z.object({ message: plainText(300).refine((value) => value.length > 0, "Write a message first") }).strict();
 
 /** Only invited guests can write, one wish each; sending again replaces it. */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -15,6 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     const { token } = await params;
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return jsonError("Invitation not found.", 404);
+    if (!await allowFor("wish", token, 10, 60 * 60_000) || !await allowRequest("wish", 60, 60 * 60_000)) return jsonError("Too many wishes. Try again later.", 429);
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = schema.safeParse(body.data);

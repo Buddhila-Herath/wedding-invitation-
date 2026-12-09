@@ -1,7 +1,6 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import WeddingTemplateManager from "@/components/admin/WeddingTemplateManager";
-import { getAuthenticatedAdmin } from "@/lib/server/auth";
+import { requireAdminPage } from "@/lib/server/admin-page";
 
 export default function WeddingTemplatesPage() {
   return (
@@ -12,7 +11,7 @@ export default function WeddingTemplatesPage() {
 }
 
 async function AuthenticatedWeddingTemplatesPage() {
-  if (!await getAuthenticatedAdmin()) redirect("/admin/login");
+  await requireAdminPage("/admin/templates");
   return <WeddingTemplateManager />;
 }
 

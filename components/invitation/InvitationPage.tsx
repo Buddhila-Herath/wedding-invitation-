@@ -21,18 +21,6 @@ export default function InvitationPage({ token }: { token: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/wedding", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Could not load wedding site content.");
-        const result: { success: boolean; data: { wedding: { content: WeddingPageContent } | null } } = await response.json();
-        if (!result.success) throw new Error("Could not load wedding site content.");
-        if (result.data.wedding) setSiteContent(result.data.wedding.content);
-      })
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "AbortError") return;
-        console.error("Loading public wedding site content failed:", error);
-      });
-
     fetch(`/api/invitations/${encodeURIComponent(token)}`, {
       cache: "no-store",
       signal: controller.signal,
