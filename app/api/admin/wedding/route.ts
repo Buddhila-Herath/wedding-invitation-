@@ -4,6 +4,7 @@ import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, readJson, requireAdmin, safeWedding, verifySameOrigin } from "@/lib/server/http";
 import { weddingInputSchema } from "@/lib/validations/wedding";
 import Wedding from "@/models/Wedding";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 export async function GET(request: Request) {
   void request.url;
@@ -35,7 +36,7 @@ async function saveWedding(request: Request, update: boolean) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = weddingInputSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Wedding information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Wedding information is invalid."), 400);
 
     await connectToDatabase();
     if (update) {

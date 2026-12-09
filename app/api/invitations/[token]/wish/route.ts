@@ -9,6 +9,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 const schema = z.object({ message: plainText(300).refine((value) => value.length > 0, "Write a message first") }).strict();
 
@@ -22,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = schema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Write a wish of up to 300 characters.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Write a wish of up to 300 characters."), 400);
 
     await connectToDatabase();
     const guest = await Guest.findOne({ invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" }).lean();

@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://images.unsplash.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self' data:",
-    "connect-src 'self' https://nominatim.openstreetmap.org",
+    "connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io",
     "media-src 'self' blob:",
     "frame-src https://www.openstreetmap.org",
     "worker-src 'self' blob:",

@@ -5,6 +5,7 @@ import { Download, MessageCircle, Upload } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { csvCell } from "@/lib/guests/csv";
 import { whatsAppUrl } from "@/lib/guests/share";
+import { useStatusToasts, useToast } from "@/components/ui/Toast";
 
 type Created = { name: string; phone: string; invitationUrl: string };
 
@@ -36,6 +37,8 @@ export default function GuestImport({ weddingId, wedding, onImported, url = "/ap
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
+  useStatusToasts(error);
   const [result, setResult] = useState<{ created: Created[]; skipped: number } | null>(null);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -56,6 +59,7 @@ export default function GuestImport({ weddingId, wedding, onImported, url = "/ap
         body: JSON.stringify({ weddingId, csv: await toCsv(file) }),
       });
       setResult(data);
+      toast.success(`${data.created.length} guest(s) added, ${data.skipped} skipped as duplicates.`);
       await onImported();
     } catch (importError) {
       setError(importError instanceof Error ? importError.message : "Unable to import guests.");
@@ -91,7 +95,6 @@ export default function GuestImport({ weddingId, wedding, onImported, url = "/ap
           </label>
         </div>
       </div>
-      {error && <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
       {result && (
         <div className="mt-4 rounded-xl border border-[#D9C99E] bg-[#FBF8EF] p-4 text-sm">
           <p className="font-semibold" role="status">{result.created.length} added, {result.skipped} skipped as duplicates.</p>

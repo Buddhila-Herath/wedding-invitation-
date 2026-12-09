@@ -9,6 +9,7 @@ import Wedding from "@/models/Wedding";
 import Guest from "@/models/Guest";
 import Wish from "@/models/Wish";
 import { guestWeddingFilter } from "@/lib/guests/scope";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -43,7 +44,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     void _bodyId;
     void _slug;
     const parsed = weddingInputSchema.safeParse(input);
-    if (!parsed.success) return jsonError("Wedding information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Wedding information is invalid."), 400);
     if (typeof templateId !== "string") return jsonError("Select a valid template.", 400);
     const template = await findWeddingTemplate(templateId);
     if (!template) return jsonError("The selected template does not exist.", 400);

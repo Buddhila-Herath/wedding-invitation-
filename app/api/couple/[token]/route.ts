@@ -12,6 +12,7 @@ import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
 import { revalidateTag } from "next/cache";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ token: string }> };
 const MAX_GUESTS = 1000;
@@ -44,7 +45,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = guestInputSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Please check the guest's details.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Please check the guest's details."), 400);
     if (await Guest.countDocuments(guestWeddingFilter(wedding._id)) >= MAX_GUESTS) return jsonError("The guest list is full.", 409);
 
     const invitation = createInvitationToken();

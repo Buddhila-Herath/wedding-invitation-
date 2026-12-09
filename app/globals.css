@@ -124,3 +124,22 @@ body {
 
 /* Deep backdrop behind the opening card, in the template's own colour. */
 .wedding-cover .cover-panel { background: linear-gradient(150deg, color-mix(in srgb, var(--w-accent, #b89546) 75%, white), color-mix(in srgb, var(--w-accent, #b89546) 60%, black)); }
+
+/* Anything that can be clicked shows the pointer hand; anything switched off says so. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="submit"], [type="button"], [type="date"], [type="time"], [type="color"], [type="range"]):not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}

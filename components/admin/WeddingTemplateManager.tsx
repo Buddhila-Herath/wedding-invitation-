@@ -8,6 +8,7 @@ import { DEFAULT_WEDDING_TEMPLATES } from "@/lib/wedding/default-templates";
 import { request } from "@/lib/api-client";
 import type { WeddingSectionId, WeddingTemplateDefinition, WeddingTheme } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 const sectionLabels: Record<WeddingSectionId, string> = {
   hero: "Hero",
@@ -34,6 +35,7 @@ export default function WeddingTemplateManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
 
   async function loadTemplates() {
     const data = await request<{ templates: WeddingTemplateDefinition[] }>("/api/admin/templates");
@@ -164,8 +166,6 @@ export default function WeddingTemplateManager() {
             Reorder or hide the available page sections and choose a visual style. Templates are reusable starting points; each couple’s wording and images remain separately editable.
           </p>
         </div>
-        {error && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {notice && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
         {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading templates...</p> : (
           <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
             <aside className="space-y-3">

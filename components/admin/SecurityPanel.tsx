@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { request } from "@/lib/api-client";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 type Event = { id: string; at: string; actor: string; action: string; outcome: string; ip?: string; detail?: string };
 type Status = { email: string; totpEnabled: boolean; recoveryCodesLeft: number; sessions: number };
@@ -19,6 +20,7 @@ export default function SecurityPanel() {
   const [passwords, setPasswords] = useState({ current: "", next: "" });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  useStatusToasts(error, message);
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
 
@@ -64,8 +66,6 @@ export default function SecurityPanel() {
       <div className="mx-auto max-w-xl space-y-5">
         <Link className="text-sm underline" href="/admin/weddings">← Wedding sites</Link>
         <h1 className="font-serif text-3xl">Security</h1>
-        {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {message && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{message}</p>}
 
         <section className={box}>
           <h2 className="font-serif text-xl">Two-step sign-in</h2>

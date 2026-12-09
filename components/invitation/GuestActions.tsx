@@ -6,6 +6,7 @@ import { request } from "@/lib/api-client";
 import { googleCalendarUrl, icsFile } from "@/lib/wedding/calendar";
 import { googleDirectionsUrl, toPoint } from "@/lib/wedding/location";
 import type { PublicInvitation } from "@/lib/types";
+import { useToast } from "@/components/ui/Toast";
 
 const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--w-accent,#B89546)] px-5 py-3 text-sm";
 const field = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-[#222222]";
@@ -19,6 +20,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
   const [message, setMessage] = useState(invitation.guest.rsvpMessage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
 
   const event = {
     title: `${wedding.groomName} & ${wedding.brideName} — Wedding`,
@@ -41,6 +43,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
       );
       setReply({ ...reply, ...saved });
       setEditing(false);
+      toast.success(attending ? "Your reply is saved. We cannot wait to see you!" : "Your reply is saved. Thank you for letting us know.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save your reply.");
     } finally {

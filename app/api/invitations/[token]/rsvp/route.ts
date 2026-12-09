@@ -6,6 +6,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 
 import { rsvpSchema } from "@/lib/validations/rsvp";
 import Guest from "@/models/Guest";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 /** Public: the private invitation token is what authorises the reply. */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = rsvpSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Please check your reply and try again.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Please check your reply and try again."), 400);
 
     await connectToDatabase();
     const reply = {

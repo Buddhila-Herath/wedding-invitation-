@@ -9,6 +9,7 @@ import GuestImport from "@/components/admin/GuestImport";
 import CoupleTemplates from "@/components/couple/CoupleTemplates";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 type Wedding = { groomName: string; brideName: string; templateId: string; wishesEnabled: boolean };
 type Wish = { id: string; name: string; message: string };
@@ -28,6 +29,7 @@ export default function CoupleGuests({ token }: { token: string }) {
   const [editing, setEditing] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const [canEmail, setCanEmail] = useState(false);
@@ -171,8 +173,6 @@ export default function CoupleGuests({ token }: { token: string }) {
 
         <CoupleTemplates api={api} current={wedding.templateId} onChosen={() => setVersion((current) => current + 1)} />
 
-        {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {notice && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
 
         {share && (
           <section className="rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4">

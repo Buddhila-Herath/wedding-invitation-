@@ -4,6 +4,7 @@ import { useState, type ChangeEvent } from "react";
 import { Upload } from "lucide-react";
 import { adminFetch, type ApiResult } from "@/lib/api-client";
 import { checkPhotoFile, checkPhotoSize, PHOTO_HINT, PHOTO_RULES } from "@/lib/wedding/photo-rules";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 /** Shrinks large phone photos in the browser before uploading. */
 async function shrink(file: File) {
@@ -24,6 +25,7 @@ async function shrink(file: File) {
 export default function PhotoField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (url: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useStatusToasts(error);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
@@ -73,7 +75,6 @@ export default function PhotoField({ id, label, value, onChange }: { id: string;
         </label>
       </div>
       <p className="mt-1 text-xs font-normal text-[#81796C]">{PHOTO_HINT}</p>
-      {error && <p className="mt-1 text-xs font-normal text-red-700" role="alert">{error}</p>}
     </div>
   );
 }

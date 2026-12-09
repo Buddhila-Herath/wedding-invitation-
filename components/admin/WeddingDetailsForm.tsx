@@ -5,6 +5,8 @@ import LocationPicker from "@/components/admin/LocationPicker";
 import StyleFields from "@/components/admin/StyleFields";
 import WeddingContentEditor from "@/components/admin/WeddingContentEditor";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
+import TimePicker from "@/components/ui/TimePicker";
+import DressCodeField from "@/components/admin/DressCodeField";
 
 type Props = {
   wedding: WeddingInfo;
@@ -35,7 +37,10 @@ export default function WeddingDetailsForm({
             <TextField label="Groom's name" value={wedding.groomName} onChange={(value) => setWedding({ ...wedding, groomName: value })} required />
             <TextField label="Bride's name" value={wedding.brideName} onChange={(value) => setWedding({ ...wedding, brideName: value })} required />
             <TextField label="Wedding date" type="date" value={wedding.weddingDate} onChange={(value) => setWedding({ ...wedding, weddingDate: value })} />
-            <TextField label="Wedding time" value={wedding.weddingTime} onChange={(value) => setWedding({ ...wedding, weddingTime: value })} placeholder="e.g. 4:30 PM" />
+            <div className="block text-sm font-medium">
+              Wedding time
+              <TimePicker label="Wedding time" onChange={(value) => setWedding({ ...wedding, weddingTime: value })} value={wedding.weddingTime} />
+            </div>
             <TextField label="Venue name" value={wedding.venueName} onChange={(value) => setWedding({ ...wedding, venueName: value })} />
             <TextField label="Venue address" value={wedding.venueAddress} onChange={(value) => setWedding({ ...wedding, venueAddress: value })} />
             <TextField label="Google Maps link" value={wedding.googleMapsUrl} onChange={(value) => setWedding({ ...wedding, googleMapsUrl: value })} placeholder="https://maps.google.com/..." />
@@ -47,7 +52,7 @@ export default function WeddingDetailsForm({
                 onChange={(venueLatitude, venueLongitude) => setWedding({ ...wedding, venueLatitude, venueLongitude })}
               />
             </div>
-            <TextField label="Dress code" value={wedding.dressCode} onChange={(value) => setWedding({ ...wedding, dressCode: value })} />
+            <DressCodeField onChange={(value) => setWedding({ ...wedding, dressCode: value })} value={wedding.dressCode} />
             <label className="block text-sm font-medium md:col-span-2">
               Wedding description
               <textarea

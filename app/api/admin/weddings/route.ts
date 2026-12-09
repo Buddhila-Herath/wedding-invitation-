@@ -7,6 +7,7 @@ import { findWeddingTemplate } from "@/lib/wedding/templates";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import Wedding from "@/models/Wedding";
 import { findHomeWedding } from "@/lib/server/home-wedding";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 const PAGE_SIZE = 12;
 
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = weddingDraftSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Wedding setup information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Wedding setup information is invalid."), 400);
 
     const template = await findWeddingTemplate(parsed.data.templateId);
     if (!template) return jsonError("The selected template does not exist.", 400);

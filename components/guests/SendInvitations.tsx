@@ -5,6 +5,7 @@ import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 
 const choices = [
   { value: "email", label: "Email", channels: ["email"] },
@@ -17,6 +18,7 @@ const pill = "rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs di
 /** Pick guests and send their invitations by email, WhatsApp or both. */
 export default function SendInvitations({ url, onSent }: { url: string; onSent: () => void }) {
   const confirm = useConfirm();
+  const toast = useToast();
   const [options, setOptions] = useState<SendOptions | null>(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -46,7 +48,7 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
       const data = await load();
       setChoice(data.emailEnabled ? "email" : "whatsapp");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load the guests.");
+      toast.error(error instanceof Error ? error.message : "Unable to load the guests.");
     }
   }
 
@@ -86,9 +88,12 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
       const total = (channel: Channel, status: string) => values.filter((result) => result[channel] === status).length;
       const summary = channels.filter(enabled).map((channel) => `${channel === "email" ? "Email" : "WhatsApp"}: ${total(channel, "sent")} sent, ${total(channel, "failed")} failed`);
       const left = reachable.length - all.size;
-      setMessage(`${summary.join(". ")}.${left ? ` Stopped early: ${left} not tried.` : ""}`);
+      setMessage("");
+      const text = `${summary.join(". ")}.${left ? ` Stopped early: ${left} not tried.` : ""}`;
+      if (values.some((result) => result.email === "failed" || result.whatsapp === "failed") || left) toast.error(text); else toast.success(text);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to send the invitations.");
+      setMessage("");
+      toast.error(error instanceof Error ? error.message : "Unable to send the invitations.");
     } finally {
       await load().catch(() => undefined);
       setSending(false);

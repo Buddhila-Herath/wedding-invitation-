@@ -9,6 +9,7 @@ import { whatsAppEnabled } from "@/lib/server/whatsapp";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import { guestWeddingFilter } from "@/lib/guests/scope";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 export async function GET(request: Request) {
   void request.url;
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
     const { weddingId = "primary", ...guestData } = body.data as Record<string, unknown>;
     if (typeof weddingId !== "string" || weddingId.length > 80) return jsonError("Select a valid wedding site.", 400);
     const parsed = guestInputSchema.safeParse(guestData);
-    if (!parsed.success) return jsonError("Guest information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Guest information is invalid."), 400);
 
     await connectToDatabase();
     if (!await Wedding.exists({ _id: weddingId })) return jsonError("Wedding site not found.", 404);

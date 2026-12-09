@@ -5,6 +5,7 @@ import { weddingTemplateSchema } from "@/lib/validations/template";
 import WeddingTemplate from "@/models/WeddingTemplate";
 import Wedding from "@/models/Wedding";
 import { DEFAULT_WEDDING_TEMPLATES } from "@/lib/wedding/default-templates";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -17,7 +18,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = weddingTemplateSchema.safeParse({ ...body.data, id });
-    if (!parsed.success) return jsonError("Template information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Template information is invalid."), 400);
 
     await connectToDatabase();
     const template = await WeddingTemplate.findByIdAndUpdate(

@@ -16,6 +16,7 @@ import {
   Montserrat,
 } from "next/font/google";
 import { toShareImageUrl } from "@/lib/server/app-url";
+import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import "./globals.css";
 
@@ -92,7 +93,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${montserrat.variable} ${greatVibes.variable} ${playfair.variable} ${lora.variable} ${poppins.variable} ${dancing.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ConfirmProvider>{children}</ConfirmProvider>
+        <ToastProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ToastProvider>
       </body>
     </html>
   );

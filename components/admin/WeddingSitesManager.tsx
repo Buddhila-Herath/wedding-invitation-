@@ -8,6 +8,7 @@ import PhotoCleanup from "@/components/admin/PhotoCleanup";
 import { request } from "@/lib/api-client";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 export default function WeddingSitesManager() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export default function WeddingSitesManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,8 +188,6 @@ export default function WeddingSitesManager() {
           <p className="mt-2 text-sm text-[#70695D]">Create one workspace per couple, then send them template previews to choose from.</p>
         </div>
 
-        {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-7">
           <h2 className="font-serif text-2xl">Start a wedding site</h2>

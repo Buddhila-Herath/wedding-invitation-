@@ -4,6 +4,7 @@ import { jsonError, readJson, requireAdmin, verifySameOrigin } from "@/lib/serve
 import { weddingTemplateSchema } from "@/lib/validations/template";
 import WeddingTemplate from "@/models/WeddingTemplate";
 import { listWeddingTemplates } from "@/lib/wedding/templates";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 export async function GET() {
   try {
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = weddingTemplateSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Template information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Template information is invalid."), 400);
 
     await connectToDatabase();
     const template = await WeddingTemplate.create({

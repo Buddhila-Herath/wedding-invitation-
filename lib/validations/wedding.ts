@@ -199,7 +199,7 @@ export const weddingInputSchema = z.object({
   groomName: plainText(100).refine((v) => v.length > 0),
   brideName: plainText(100).refine((v) => v.length > 0),
   weddingDate: z.union([z.iso.date(), z.literal("")]),
-  weddingTime: z.string().trim().max(40),
+  weddingTime: plainText(40),
   venueName: plainText(150),
   venueAddress: plainText(300),
   googleMapsUrl: z.string().trim().max(2048).refine((value) => {
@@ -214,8 +214,8 @@ export const weddingInputSchema = z.object({
   }, "Enter a secure Google Maps URL."),
   venueLatitude: z.number().min(-90).max(90).nullable().optional(),
   venueLongitude: z.number().min(-180).max(180).nullable().optional(),
-  dressCode: z.string().trim().max(150),
-  weddingDescription: z.string().trim().max(2000),
+  dressCode: plainText(150),
+  weddingDescription: plainText(2000),
   content: weddingPageContentSchema,
 }).strict();
 

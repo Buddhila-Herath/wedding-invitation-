@@ -55,6 +55,33 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
     setView({ center: next, zoom });
   }
 
+  // Suggestions appear as you type (OpenStreetMap-based Photon, which allows this). The Search button asks Nominatim.
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 3 || pointFromText(text)) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setMessage("Searching...");
+      try {
+        const response = await fetch(`https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(text)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const body = await response.json() as { features?: { geometry?: { coordinates?: number[] }; properties?: Record<string, string | undefined> }[] };
+        const found: Result[] = [];
+        for (const feature of body.features ?? []) {
+          const [lon, lat] = feature.geometry?.coordinates ?? [];
+          const p = feature.properties ?? {};
+          const name = [p.name, p.street, p.district, p.city, p.state, p.country].filter((part, at, all) => part && all.indexOf(part) === at).join(", ");
+          if (Number.isFinite(lat) && Number.isFinite(lon) && name) found.push({ display_name: name, lat: String(lat), lon: String(lon) });
+        }
+        setResults(found);
+        setMessage(found.length ? "" : "No places found. Try a town name, or click the map.");
+      } catch {
+        if (!controller.signal.aborted) setMessage("Search is unavailable right now. Click the map or type the coordinates.");
+      }
+    }, 400);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query]);
+
   async function search() {
     if (!query.trim()) return;
     const pasted = pointFromText(query);
@@ -121,13 +148,13 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
   return (
     <fieldset className="rounded-2xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 text-sm">
       <legend className="px-1 font-serif text-xl">Venue location on the map</legend>
-      <p className="mb-3 text-xs text-[#81796C]">Search for the place, click the map, or type the coordinates. Optional. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
+      <p className="mb-3 text-xs text-[#81796C]">Start typing a place to see suggestions, click the map, or type the coordinates. Optional. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
 
       <div className="flex gap-2">
         <input
           aria-label="Search for a place"
           className={control}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => { setQuery(event.target.value); if (event.target.value.trim().length < 3) { setResults([]); setMessage(""); } }}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(); } }}
           placeholder="Search a hotel, hall or town"
           value={query}

@@ -5,6 +5,7 @@ import { Check, Eye, Palette } from "lucide-react";
 import { request } from "@/lib/api-client";
 import type { WeddingTemplateDefinition } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 
 /** The couple previews the designs and picks the one their guests will see. */
 export default function CoupleTemplates({ api, current, onChosen }: { api: string; current: string; onChosen: () => void }) {
@@ -12,7 +13,7 @@ export default function CoupleTemplates({ api, current, onChosen }: { api: strin
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
 
   async function toggle() {
     setOpen(!open);
@@ -20,20 +21,19 @@ export default function CoupleTemplates({ api, current, onChosen }: { api: strin
     try {
       setTemplates((await request<{ templates: WeddingTemplateDefinition[] }>("/api/templates")).templates);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load templates.");
+      toast.error(error instanceof Error ? error.message : "Unable to load templates.");
     }
   }
 
   async function choose(template: WeddingTemplateDefinition) {
     if (!(await confirm({ title: `Use “${template.name}”?`, message: "Colours and animations change to this design. Your wording and photos stay.", confirmLabel: "Use this design" }))) return;
     setSaving(true);
-    setMessage("");
     try {
       await request(api, { method: "PATCH", body: JSON.stringify({ templateId: template.id }) });
-      setMessage(`Your guests now see “${template.name}”.`);
+      toast.success(`Your guests now see “${template.name}”.`);
       onChosen();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to change the template.");
+      toast.error(error instanceof Error ? error.message : "Unable to change the template.");
     } finally {
       setSaving(false);
     }
@@ -45,7 +45,6 @@ export default function CoupleTemplates({ api, current, onChosen }: { api: strin
         <Palette aria-hidden="true" size={18} /> Invitation design
         <span className="ml-auto font-sans text-xs underline">{open ? "Close" : "Change"}</span>
       </button>
-      {message && <p className="mt-2 text-sm" role="status">{message}</p>}
       {open && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {!templates && <li className="text-sm text-[#81796C]">Loading designs...</li>}

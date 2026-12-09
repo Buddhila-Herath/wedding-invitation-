@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Copy, Heart, LayoutTemplate, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, Users, X } from "lucide-react";
+import { Copy, Heart, LayoutTemplate, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import GuestEditor from "@/components/admin/GuestEditor";
 import GuestImport from "@/components/admin/GuestImport";
@@ -15,6 +15,7 @@ import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
   loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
@@ -55,6 +56,7 @@ export default function AdminDashboard({
   const [savingWedding, setSavingWedding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
   const [query, setQuery] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
@@ -395,22 +397,6 @@ export default function AdminDashboard({
           </button>
         </nav>
 
-        {error && (
-          <div className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-            <span>{error}</span>
-            <button aria-label="Dismiss error" onClick={() => setError("")} type="button">
-              <X size={17} />
-            </button>
-          </div>
-        )}
-        {notice && (
-          <div className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-            <span>{notice}</span>
-            <button aria-label="Dismiss notice" onClick={() => setNotice("")} type="button">
-              <X size={17} />
-            </button>
-          </div>
-        )}
         {invitationUrl && (
           <div className="mb-5 rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4 sm:p-5">
             <p className="mb-2 text-sm font-semibold">Invitation link — copy and save this now</p>
