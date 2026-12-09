@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
 import { request } from "@/lib/api-client";
 import type { WeddingPageContent } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const control = "mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const box = "rounded-xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 sm:p-5";
@@ -13,6 +14,7 @@ type Props = { value: WeddingPageContent; onChange: (content: WeddingPageContent
 
 export default function ExtrasFields({ value, onChange, weddingId }: Props) {
   const { schedule, wishes, gift } = value;
+  const confirm = useConfirm();
   const [received, setReceived] = useState<{ id: string; name: string; message: string }[]>([]);
   const setItems = (items: WeddingPageContent["schedule"]["items"]) => onChange({ ...value, schedule: { ...schedule, items } });
   const setGift = (patch: Partial<WeddingPageContent["gift"]>) => onChange({ ...value, gift: { ...gift, ...patch } });
@@ -27,7 +29,7 @@ export default function ExtrasFields({ value, onChange, weddingId }: Props) {
   }, [weddingId]);
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this wish?")) return;
+    if (!(await confirm({ title: "Delete this wish?", message: "It will be removed from the wishes list.", confirmLabel: "Delete", tone: "danger" }))) return;
     await request(`/api/admin/wishes/${id}`, { method: "DELETE" });
     setReceived((current) => current.filter((wish) => wish.id !== id));
   }

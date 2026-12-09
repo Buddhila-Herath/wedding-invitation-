@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { request } from "@/lib/api-client";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export default function PhotoCleanup() {
+  const confirm = useConfirm();
   const [count, setCount] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +29,7 @@ export default function PhotoCleanup() {
   });
 
   const remove = () => run(async () => {
-    if (!window.confirm(`Permanently delete ${count} unused photo(s)? This cannot be undone.`)) return;
+    if (!(await confirm({ title: "Delete unused photos?", message: `${count} unused photo(s) will be deleted for good. This cannot be undone.`, confirmLabel: "Delete photos", tone: "danger" }))) return;
     const data = await request<{ deleted: number }>("/api/admin/images/unused", { method: "DELETE" });
     setCount(null);
     setMessage(`${data.deleted} photo(s) deleted.`);

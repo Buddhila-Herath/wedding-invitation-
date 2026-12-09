@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Check, Eye, Palette } from "lucide-react";
 import { request } from "@/lib/api-client";
 import type { WeddingTemplateDefinition } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 /** The couple previews the designs and picks the one their guests will see. */
 export default function CoupleTemplates({ api, current, onChosen }: { api: string; current: string; onChosen: () => void }) {
+  const confirm = useConfirm();
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -23,7 +25,7 @@ export default function CoupleTemplates({ api, current, onChosen }: { api: strin
   }
 
   async function choose(template: WeddingTemplateDefinition) {
-    if (!window.confirm(`Use “${template.name}” for your invitations? Colours and animations change to this design. Your wording and photos stay.`)) return;
+    if (!(await confirm({ title: `Use “${template.name}”?`, message: "Colours and animations change to this design. Your wording and photos stay.", confirmLabel: "Use this design" }))) return;
     setSaving(true);
     setMessage("");
     try {

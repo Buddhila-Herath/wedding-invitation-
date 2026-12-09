@@ -7,9 +7,11 @@ import { ArrowUpRight, Copy, Plus } from "lucide-react";
 import PhotoCleanup from "@/components/admin/PhotoCleanup";
 import { request } from "@/lib/api-client";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export default function WeddingSitesManager() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [weddings, setWeddings] = useState<WeddingInfo[]>([]);
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[]>([]);
   const [groomName, setGroomName] = useState("");
@@ -117,7 +119,7 @@ export default function WeddingSitesManager() {
   }
 
   async function makeCoupleLink(id: string) {
-    if (!window.confirm("Create a guest-list link for this couple? Any earlier couple link stops working.")) return;
+    if (!(await confirm({ title: "Create a guest-list link?", message: "This makes a private link for the couple. Any earlier couple link stops working.", confirmLabel: "Create link", tone: "danger" }))) return;
     setError("");
     try {
       const { url } = await request<{ url: string }>(`/api/admin/weddings/${encodeURIComponent(id)}/couple-link`, { method: "POST" });

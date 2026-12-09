@@ -7,6 +7,7 @@ import StyleFields from "@/components/admin/StyleFields";
 import { DEFAULT_WEDDING_TEMPLATES } from "@/lib/wedding/default-templates";
 import { request } from "@/lib/api-client";
 import type { WeddingSectionId, WeddingTemplateDefinition, WeddingTheme } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const sectionLabels: Record<WeddingSectionId, string> = {
   hero: "Hero",
@@ -24,6 +25,7 @@ function makeId(name: string) {
 }
 
 export default function WeddingTemplateManager() {
+  const confirm = useConfirm();
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState<WeddingTemplateDefinition | null>(null);
@@ -105,7 +107,7 @@ export default function WeddingTemplateManager() {
 
   async function deleteTemplate() {
     if (!draft || isNew) return;
-    if (!window.confirm(`Delete the template "${draft.name}"?`)) return;
+    if (!(await confirm({ title: "Delete this template?", message: `The template "${draft.name}" will be deleted.`, confirmLabel: "Delete", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {

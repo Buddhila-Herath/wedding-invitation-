@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const choices = [
   { value: "email", label: "Email", channels: ["email"] },
@@ -15,6 +16,7 @@ const pill = "rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs di
 
 /** Pick guests and send their invitations by email, WhatsApp or both. */
 export default function SendInvitations({ url, onSent }: { url: string; onSent: () => void }) {
+  const confirm = useConfirm();
   const [options, setOptions] = useState<SendOptions | null>(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -66,7 +68,7 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
   async function send() {
     const parts = channels.filter(enabled).map((channel) => `${count(channel)} by ${channel === "email" ? "email" : "WhatsApp"}`);
     const skipped = chosen.length - reachable.length;
-    if (!window.confirm(`Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""} Each person gets a new link, so a link sent to them before stops working.`)) return;
+    if (!(await confirm({ title: "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""} Each person gets a new link, so a link sent to them before stops working.`, confirmLabel: "Send" }))) return;
     setSending(true);
     setResults(new Map());
     const all = new Map<string, SendResult>();

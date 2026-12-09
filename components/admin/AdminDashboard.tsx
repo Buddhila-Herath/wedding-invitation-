@@ -14,6 +14,7 @@ import { request } from "@/lib/api-client";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
   loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
@@ -43,6 +44,7 @@ export default function AdminDashboard({
   weddingId: string;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [section, setSection] = useState<"guests" | "wedding">("guests");
   const [guests, setGuests] = useState<Guest[]>([]);
   const [guestTotal, setGuestTotal] = useState(0);
@@ -224,7 +226,7 @@ export default function AdminDashboard({
   }
 
   async function deleteGuest(guest: Guest) {
-    if (!window.confirm(`Permanently delete the invitation for ${guestName(guest)}?`)) return;
+    if (!(await confirm({ title: "Delete this invitation?", message: `The invitation for ${guestName(guest)} will be deleted for good.`, confirmLabel: "Delete", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {
@@ -237,7 +239,7 @@ export default function AdminDashboard({
   }
 
   async function createNewLink(guest: Guest) {
-    if (!window.confirm(`Create a new link for ${guestName(guest)}? The old link will stop working.`)) return;
+    if (!(await confirm({ title: "Make a new link?", message: `${guestName(guest)} gets a new link. The old link will stop working.`, confirmLabel: "Make new link", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {

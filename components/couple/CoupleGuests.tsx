@@ -8,6 +8,7 @@ import SendInvitations from "@/components/guests/SendInvitations";
 import GuestImport from "@/components/admin/GuestImport";
 import CoupleTemplates from "@/components/couple/CoupleTemplates";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type Wedding = { groomName: string; brideName: string; templateId: string; wishesEnabled: boolean };
 type Wish = { id: string; name: string; message: string };
@@ -16,6 +17,7 @@ const control = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py
 const empty = { guestType: "individual", primaryGuestName: "", secondaryGuestName: "", familyName: "", phone: "", email: "" };
 
 export default function CoupleGuests({ token }: { token: string }) {
+  const confirm = useConfirm();
   const [wedding, setWedding] = useState<Wedding | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [form, setForm] = useState(empty);
@@ -96,8 +98,8 @@ export default function CoupleGuests({ token }: { token: string }) {
     document.getElementById("guest-form")?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function newLink(guest: Guest) {
-    if (!window.confirm(`Make a new link for ${guestName(guest)}? The link you sent before will stop working.`)) return;
+  async function newLink(guest: Guest) {
+    if (!(await confirm({ title: "Make a new link?", message: `${guestName(guest)} gets a new link. The link you sent before will stop working.`, confirmLabel: "Make new link", tone: "danger" }))) return;
     void attempt(async () => {
       const data = await request<{ invitationUrl: string; email?: string }>(`${api}/guests/${guest.id}`, { method: "POST" });
       const { email } = data;
@@ -114,8 +116,8 @@ export default function CoupleGuests({ token }: { token: string }) {
     });
   }
 
-  function remove(guest: Guest) {
-    if (!window.confirm(`Remove ${guestName(guest)}? Their invitation link will stop working.`)) return;
+  async function remove(guest: Guest) {
+    if (!(await confirm({ title: "Remove this guest?", message: `${guestName(guest)} will be removed and their invitation link will stop working.`, confirmLabel: "Remove", tone: "danger" }))) return;
     void attempt(async () => {
       await request(`${api}/guests/${guest.id}`, { method: "DELETE" });
       setNotice("Guest removed.");
