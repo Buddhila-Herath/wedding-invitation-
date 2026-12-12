@@ -1,0 +1,322 @@
+# Wedding Invitation Platform: What Is Implemented
+
+Snapshot of everything built so far: roles, flows, every form and its fields, data columns, and every place content can be customized. Source of truth is the code; paths are given so you can jump to it.
+
+Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, MongoDB/Mongoose, zod, jose, bcryptjs, gsap. Tests: node test runner, API integration script, Playwright (browser).
+
+Last updated after **phase B** of the marketplace plan (couple accounts, paid templates, payment approval, couple dashboard). Realtime notifications and PWA are next (see section 14).
+
+---
+
+## 1. Roles and access
+
+| Role | How they get in | What they can do |
+| --- | --- | --- |
+| **Admin** (one only) | `/admin/login` (email + password, optional 2FA). Account created once via `npm run admin:init` | Everything: all weddings, templates, guests, security |
+| **Couple account** | Signs up at `/couple/register` (email + password), signs in at `/couple/login` | Pick and pay for a template; after admin approval edit their own website and manage their own guests |
+| **Couple** (private link, older way) | Private link `/couple/<token>` created by admin (token hash stored, revocable) | Manage only their own guest list, send invitations, read wishes, switch template |
+| **Guest** | Private link `/invite/<token>` | View personal invitation, RSVP, send a wish, add to calendar, directions, share |
+| **Public visitor** | `/`, `/weddings/<slug>`, `/templates`, `/templates/<id>` | See active wedding sites and template previews with prices. Draft, unpaid and suspended sites are hidden |
+
+---
+
+## 2. Route map
+
+### Pages
+| Route | Purpose |
+| --- | --- |
+| `/` | Primary wedding site (the wedding with `showOnHome`, or the legacy "primary" record) |
+| `/weddings/[slug]` | Public site of one couple |
+| `/invite/[token]` | Guest's personalised invitation |
+| `/couple/[token]` | Couple's guest dashboard via private link |
+| `/couple/register`, `/couple/login` | Couple sign up / sign in |
+| `/couple/dashboard` | Couple account: choose template, pay, then Guests and Wedding website tabs |
+| `/templates`, `/templates/[id]` | Public template gallery and preview (shareable) |
+| `/admin/login` | Admin sign in |
+| `/admin` | Primary wedding workspace (guests + wedding details) |
+| `/admin/weddings` | List/create couple workspaces |
+| `/admin/weddings/[id]` | One couple's workspace |
+| `/admin/templates` | Template builder |
+| `/admin/security` | 2FA, password, sessions, activity |
+| `/admin/payments` | Payment review (approve/reject), couple accounts, bank details |
+
+### API (all `{success, data}` JSON; admin routes need session cookie + same-origin)
+- **Auth:** `/api/auth/login | logout | me | refresh`
+- **Admin guests:** `/api/admin/guests` (GET list, POST create), `/[id]` (GET/PATCH/DELETE), `/[id]/revoke`, `/[id]/reactivate`, `/[id]/new-link`, `/export`, `/import`, `/send`, `/whatsapp`
+- **Admin weddings:** `/api/admin/weddings` (GET/POST), `/[id]` (GET/PUT/DELETE), `/[id]/couple-link`, `/[id]/home`; legacy `/api/admin/wedding`
+- **Admin templates:** `/api/admin/templates`, `/[id]`
+- **Admin media:** `/api/admin/images`, `/images/unused` (cleanup), `/audio`
+- **Admin wishes:** `/api/admin/wishes/[id]`
+- **Admin security:** `/api/admin/security` (+ `/2fa/setup|enable|disable`, `/password`, `/sessions`, `/activity`)
+- **Couple (private link or account):** `/api/couple/[token]` (+ `/guests/[id]`, `/import`, `/export`, `/send`, `/whatsapp`). Token `me` = the signed-in couple account's own active wedding.
+- **Couple account only:** `/api/couple/me/wedding` (GET/PUT website), `/images`, `/audio`, `/wishes/[id]`
+- **Couple auth:** `/api/couple-auth/register | login | logout | refresh`
+- **Couple account:** `/api/account` (status, wedding, latest payment, bank details), `/wedding` (choose template), `/payments` (upload receipt), `/receipts/[id]`
+- **Admin payments:** `/api/admin/payments` (list + pending count), `/[id]/approve`, `/[id]/reject`, `/[id]/receipt`; `/api/admin/payment-settings`; `/api/admin/couples`, `/[id]` (block/unblock)
+- **Public:** `/api/wedding`, `/api/wedding/[slug]`, `/api/templates`, `/api/templates/[id]`, `/api/invitations/[token]` (+ `/rsvp`, `/wish`), `/api/wishes`, `/api/images/[id]`, `/api/health`
+
+---
+
+## 3. Database collections and columns
+
+### Wedding (`models/Wedding.ts`)
+| Column | Notes |
+| --- | --- |
+| `_id` | `"primary"` for legacy site, otherwise generated |
+| `slug` | unique, kebab-case, used in `/weddings/<slug>` |
+| `showOnHome` | bool, this wedding is served at `/` |
+| `coupleAccessHash` | hash of couple link token (hidden) |
+| `templateId` | default `classic-gold` |
+| `coupleId` | owning couple account (accounts only) |
+| `accessStatus` | draft / payment_pending / active / suspended (missing = active, older weddings) |
+| `groomName`, `brideName` | required, max 100 |
+| `weddingDate` | `YYYY-MM-DD` or blank |
+| `weddingTime` | text, max 40 (e.g. "4:30 PM") |
+| `venueName` (150), `venueAddress` (300) | text |
+| `googleMapsUrl` | https, only google/maps.app.goo.gl hosts |
+| `venueLatitude`, `venueLongitude` | numbers, set by map picker |
+| `dressCode` | one line, e.g. `Formal · Colours: Ivory, Gold` |
+| `weddingDescription` | max 2000 |
+| `content` | big nested object, see section 6 |
+
+### Guest (`models/Guest.ts`)
+`weddingId`, `guestType` (individual / family / couple), `primaryGuestName`, `secondaryGuestName` (couple only, required then), `familyName` (family only), `email`, `phone`, `emailSentTo`, `emailFailedTo`, `whatsAppSentTo`, `whatsAppFailedTo`, `invitationTokenHash` (SHA-256, unique, hidden), `invitationStatus` (active / revoked), `rsvpStatus` (pending / accepted / declined), `rsvpCount` (0-20), `rsvpMessage` (500), `rsvpAt`, timestamps.
+
+### Other collections
+| Model | Columns |
+| --- | --- |
+| **WeddingTemplate** | `_id` (slug), `name`, `description`, `category`, `theme` (classic/rose/garden), `style`, `sections[]`, `price` (0 = free) |
+| **CoupleAccount** | `_id`, `groomName`, `brideName`, `email` (unique), `passwordHash` (bcrypt, hidden), `phone`, `weddingId`, `status` (active/blocked) |
+| **CoupleSession** | `coupleId`, `refreshHash`, `previousRefreshHash`, `rotatedAt`, `idleExpiresAt`, `expiresAt` (TTL) |
+| **PaymentRequest** | `coupleId`, `weddingId`, `templateId`, `templateNameSnapshot`, `amount`, `currency`, `receiptFileId`, `status` (pending/approved/rejected), `adminNote`, `submittedAt`, `reviewedAt`, `reviewedBy` |
+| **Receipt** | `coupleId`, `data`, `contentType` (jpeg/png/webp/pdf). Private: only the owner and admin can read it |
+| **PaymentSettings** | `_id: "primary"`, `accountName`, `bankName`, `accountNumber`, `branch`, `instructions`, `currency` (default LKR) |
+| **Wish** | `weddingId`, `guestId` (unique, one wish per guest), `name`, `message` (300) |
+| **Image** | `data` (Buffer), `contentType` (jpeg/png/webp/mp3/mp4 audio); photos and songs are stored in MongoDB |
+| **Admin** | `_id: "primary"`, `name`, `email`, `password` (bcrypt), `totpEnabled`, `totpSecret`, `totpPendingSecret`, `totpLastStep`, `recoveryCodeHashes` |
+| **AdminSession** | `adminId`, `refreshHash`, `previousRefreshHash`, `rotatedAt`, `idleExpiresAt`, `expiresAt` (TTL) |
+| **AuditEvent** | `at`, `actor`, `action`, `outcome` (success/failure/blocked), `weddingId`, `ip`, `detail`; auto-deleted after 180 days |
+
+---
+
+## 4. Admin flow
+
+1. **Setup:** `npm run admin:init` creates the only admin (refuses to run twice).
+2. **Sign in** (`AdminLoginForm`): fields **Email**, **Password**, **Code** (6-digit app code or recovery code, when 2FA on). Limit: 5 attempts / 15 min per email and per IP. Access cookie 15 min, refresh cookie rotated each use (idle 8 h, max 7 days); reuse of a refresh token ends that session.
+3. **Wedding sites** (`/admin/weddings`, `WeddingSitesManager`):
+   - **Start a wedding site** form: Groom name, Bride name, Template (dropdown of all templates).
+   - Existing sites list (paginated): open workspace, open public page, copy link, **Show on home page**, **Create/stop couple guest-list link**, **Delete** (type-to-confirm dialog).
+   - **Template previews to share:** preview link and copy link for each template.
+4. **Workspace** (`/admin/weddings/[id]`, `AdminDashboard`) has two tabs:
+   - **Guests tab:** stats, Import, Send invitations panel, Guest list, Add/Edit guest dialog.
+   - **Wedding tab:** Wedding information form, Template picker, Content editor, Media, Extras.
+5. **Templates** (`/admin/templates`, `WeddingTemplateManager`): create/edit/delete reusable templates and set their price.
+6. **Payments** (`/admin/payments`, `PaymentsManager`): see 5.2.
+7. **Security** (`/admin/security`): 2FA, password, sessions, activity.
+
+### 4.1 Guest tab
+
+**Add / Edit guest form (`GuestEditor`)**
+| Field | Rule |
+| --- | --- |
+| Guest type | Individual / Couple / Family |
+| Primary guest name | required, max 100, plain text |
+| Second guest name | couple only, required |
+| Family name | family only, optional |
+| Email | optional, valid email |
+| Phone | optional, max 40 (needs international form for WhatsApp) |
+
+A new guest's invitation URL is shown **once** (only the hash is stored). Lost link = use "New link".
+
+**Guest list (`GuestList`)**
+- Columns: Guest, Type, Contact, Invitation, Reply, Actions.
+- Search, filter by type / invitation status / reply status, paging (limit up to 100).
+- Per-guest actions: Edit, Revoke / Reactivate link, New link, Delete (in-app confirm dialog), WhatsApp share.
+- Stats: totals, accepted, declined, pending, people attending.
+
+**Import (`GuestImport`)**: CSV or Excel (.xlsx via read-excel-file).
+Accepted headings (any order, only Name required): `Name` / `Guest name`, `Second name / family` / `Second name` / `Family name`, `Type`, `Email`, `Phone` / `Mobile`. Every row is validated like a normal guest.
+
+**Export:** CSV with BOM for Excel: `Name, Second name / family, Type, Email, Phone, Invitation, Reply, People attending, Message`. Cells beginning with `=,+,-,@` are neutralised with an apostrophe.
+
+**Send invitations (`SendInvitations`)**
+- Pick guests (batch limit `SEND_BATCH`) and channels: **Email** (Brevo) and/or **WhatsApp** (Meta Cloud API template with `{{1}}` guest, `{{2}}` couple, `{{3}}` link).
+- Sending issues a **new link** (old link replaced only if at least one message is accepted).
+- Per-guest status shown (sent to / failed to, reply status). Panel refreshes itself when guests are added, edited or imported.
+- Daily cap per wedding per channel: `SEND_DAILY_CAP` (default 300). Channels are disabled when their env keys are missing; manual WhatsApp share link still works.
+
+### 4.2 Wedding tab, forms
+
+**Wedding information (`WeddingDetailsForm`)**
+| Field | Control |
+| --- | --- |
+| Groom name, Bride name | text, required |
+| Wedding date | date |
+| Wedding time | **TimePicker** (AM/PM, free text parsed: "4:30 PM", "16:30", "4pm") |
+| Venue name | text, with **venue suggestions** |
+| Venue address | text |
+| Google Maps link | https Google/maps.app.goo.gl only; coordinates auto-read from full links or "lat, lng" |
+| Venue location | **LocationPicker** map: click to place marker, drag to move; saves lat/lng |
+| Dress code | **DressCodeField**: style dropdown + custom text for "Other" + colour swatches |
+| Description | textarea, max 2000 |
+| Template | dropdown + "Manage template layouts" link |
+
+Dress styles: Formal, Semi-formal, Black tie, Cocktail, Smart casual, Casual, Traditional / cultural, Saree and suit, Other.
+Dress colours (16): White, Ivory, Champagne, Gold, Blush pink, Rose, Red, Maroon, Peach, Lavender, Sage green, Emerald, Sky blue, Navy, Silver, Black.
+
+**Content editor (`WeddingContentEditor`)** is a set of collapsible sections, listed fully in section 6.
+
+**Media (`MediaFields`, `PhotoField`)**: gallery (up to 12 photos, reorder up/down, remove), song (upload, or secure HTTPS link, default `/music/music-box.wav`), photo upload with size/format rules (`photo-rules.ts`, jpeg/png/webp, resized by sharp), **PhotoCleanup** to delete unused uploaded images.
+
+**Extras (`ExtrasFields`)**
+- **Schedule:** heading + up to 15 items (Time via TimePicker, What happens).
+- **Wishes:** enable toggle, heading, list of received wishes with delete.
+- **Gift:** heading, note to guests, details, QR code image.
+
+**Style (`StyleFields`)** see section 7.
+
+### 4.3 Template builder (`/admin/templates`)
+Fields: **Name**, **Id** (kebab-case slug, auto from name), **Description**, **Category**, **Price for couples** (0 = free), **Theme** (classic / rose / garden), **Sections** (add/remove/reorder, unique, 1-6), **Style** (all style fields). Delete only if no wedding uses it. Library edits do not change existing wedding sites; re-select the template on the wedding to apply.
+
+Section blocks available: `hero`, `couple`, `story`, `countdown`, `details`, `invitation`.
+
+Built-in templates (12): Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Blush Hearts (Romantic), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
+
+### 4.4 Security (`SecurityPanel`)
+- **Two-step sign-in:** set up (QR / secret), enable with code (gets recovery codes), disable (needs password + current code). TOTP RFC 6238, replay-protected by `totpLastStep`.
+- **Password change:** current + new (12+ chars, letters and a number). Ends other sessions.
+- **Signed-in browsers:** count, "Sign out all other browsers".
+- **Recent security activity:** last audit events.
+
+---
+
+## 5. Couple account flow (`/couple/register` → `/couple/dashboard`)
+
+1. Visitor opens `/templates`, sees price on each card, clicks **Select This Template** (choice kept through sign-up).
+2. **Register form** (`CoupleAuthForm`): Groom name, Bride name, Email, Password (12+, letters and a number), Confirm password, Phone (optional). 10 sign-ups / hour per address. Sign-in limit 5 tries / 15 min per email and address.
+3. Dashboard shows the next step: choose template → **Pay for your template** card (template, amount, account name, bank, account number, branch, reference = couple names, admin instructions) → **Upload payment receipt** (JPG/PNG/WebP/PDF, 5 MB; photos re-encoded, PDFs with scripts or attachments refused). Status becomes *Pending verification*; the site is not public.
+4. Free templates (price 0) unlock straight away.
+5. After approval: tabs **Guests and invitations** (same tools as the private-link page) and **Wedding website** (the full admin editor). The template and section layout stay as purchased; colours, fonts, effects, wording, photos and music can change. Switching to another paid template needs a matching approved payment.
+6. Sign out ends the session on the server. Blocked accounts are signed out everywhere.
+
+### 5.2 Admin payment review (`/admin/payments`)
+- **Payments** tab: filter (waiting / approved / rejected / all), card per request with couple names, email, phone, template, amount, sent time. Pending count also shows as a red badge on the **Payments** link in the admin header.
+- **View payment**: receipt image preview (PDF opens in a new tab), **Approve Payment** (confirm dialog) or **Reject Payment** (reason required, shown to the couple). Only a pending request can be decided; approving twice at once approves once.
+- **Couple accounts** tab: list with site status, Block / Unblock.
+- **Bank details** tab: account name, bank, account number, branch, currency, payment reference instructions.
+
+## 5.3 Couple private-link flow (`/couple/[token]`)
+
+Admin generates the link in Wedding sites ("Create couple guest-list link"); can stop access any time (token invalidated).
+
+Couple page (`CoupleGuests`, `CoupleTemplates`):
+- Header with names, stat tiles: Invitations, People coming, Accepted, Not coming, Waiting.
+- **Add a guest / Edit guest form:** Invitation for (One person / A couple / A family), Guest name, Partner's name (couple), Family name optional (family), WhatsApp number optional, Email optional.
+- New guest link shown with Copy and WhatsApp share buttons.
+- Guest list: search, filter by reply (All / Accepted / Not coming / Waiting), per row: copy new link, Edit, Remove.
+- Import and export CSV/Excel, send by email / WhatsApp (same rules and caps as admin).
+- **Messages and wishes:** list of RSVP messages and wishes, wishes toggle.
+- **Template switcher:** expandable list, couple can pick another template for their site.
+- Every couple action is audited as `couple:<weddingId>`.
+
+---
+
+## 6. Guest flow (`/invite/[token]`, `InvitationPage`, `GuestActions`)
+
+1. Link resolves only if token hash exists and invitation is `active`. Revoked/unknown tokens return the same not-found page (custom messages editable, see below).
+2. Personalised greeting (individual / "A & B" / family) on the template's sections, opening cover, music, countdown, details, map, schedule, gift, gallery, wishes.
+3. **RSVP form:** Attending yes/no, **Number of guests** (1-20, defaults 2 for couples), **Message** (max 500). Can change reply later. Thank-you text shown after.
+4. **Calendar buttons:** Google, Apple / Outlook (.ics), and directions (Google Maps).
+5. **Wish form** (when enabled): name + message (max 300), one wish per guest.
+6. WhatsApp share button.
+
+Rate limits apply per link for RSVP and wishes. All free text is plain-text only (HTML, `javascript:` and control characters rejected).
+
+---
+
+## 7. Every customization place
+
+Couple accounts edit the same fields through their **Wedding website** tab (except the template and section order).
+
+### 7.1 Wedding content (`content` object, stored per wedding, all validated)
+
+| Group | Fields |
+| --- | --- |
+| **site** | pageTitle, pageDescription, shareImageUrl, invitationLoadingMessage, invitationUnavailableTitle / Message, invitationErrorTitle / Message, invitationHomeLabel |
+| **navigation** | brandKicker, brandScript, home, story, wedding, countdown, location, invitation (menu labels) |
+| **hero** | titleLineOne, titleLineTwo, imageUrl, imageAlt, invitationLabel, weddingDateFallback |
+| **couple** | eyebrow, title, description, groomRole, groomSubtitle, groomBio, groomImageUrl, groomImageAlt, brideRole, brideSubtitle, brideBio, brideImageUrl, brideImageAlt, quote, attribution |
+| **story** | eyebrow, titleLineOne/Two, description, chapterLabel, memoryLabel, closingEyebrow, closingTitle, closingDescription, closingSignature, **events[]** (max 12): id, year, title, subtitle, description, imageUrl, imageAlt, side (left/right), icon (graduation/book/heart/sparkles) |
+| **countdown** | eyebrow, title, accentTitle, description, saveDateLabel, dateFallback, dateAnnouncementFallback, days/hours/minutes/secondsLabel, weddingDayMessage, weddingDayCaption, closingMessage |
+| **details** | eyebrow, titleLineOne/Two, description, date/time/venue/dressCode Label + Fallback, venueAddressFallback, timeSubtitle, dressCodeSubtitle, venueEyebrow, venueTitleLineOne/Two, directionsLabel, mapTitle, bottomQuote, bottomNote |
+| **invitation** | eyebrow, title, description, familyLine, inviteLine, joiner, receptionLine, dateFallback, timeFallback, venueFallback, venueAddressFallback, closingMessage, closingDatePrefix, detailsUnavailable |
+| **footer** | eyebrow, exploreLabel, socialLabel, instagramUrl, instagramLabel, websiteUrl, websiteLabel, craftedMessage, copyrightSuffix, backToTopLabel |
+| **gallery** | title, photos[] (max 12) |
+| **music** | url |
+| **schedule** | title, items[] (time, label; max 15) |
+| **wishes** | enabled, title |
+| **gift** | title, note, details, qrImageUrl |
+| **design** | template (classic/rose/garden), sections[] order, style |
+
+Limits: short text 300 chars, long text 2000. Images: HTTPS URL, `/images/...` path, or uploaded `/api/images/<id>`. Links: HTTPS or `#anchor`.
+
+Defaults live in `lib/wedding/default-content.ts` (a university-love-story sample).
+
+### 7.2 Style options (`design.style`, all optional; missing = theme default)
+| Setting | Choices |
+| --- | --- |
+| Accent / Background / Text colour | hex `#RRGGBB` pickers |
+| Heading / Body / Decorative font | Cormorant, Playfair Display, Lora, Montserrat, Poppins, Great Vibes, Dancing Script |
+| Text size | Small, Normal, Large, Extra large |
+| First screen (hero layout) | Save the date with one photo; Names inside a frame; Two tilted photos; Photo in an envelope |
+| Opening screen (cover) | None; Card that fades away; Curtains that part; Card that lifts up |
+| Decoration (ornament) | None; Corner flowers; Leaf branches; Golden arch; Lotus border; Art deco lines |
+| Falling effect | Nothing, Petals, Hearts, Leaves, Sparkles, Snow |
+| Photo animation | Still, Slow zoom, Gentle float, Soft focus in |
+| Scroll animations | on / off |
+
+---
+
+## 8. Public site sections (`components/wedding/sections`)
+Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Wedding Details (+ map and directions), Invitation card, Gallery, Day extras (Schedule, Gift, Wishes), Footer, MonthCalendar, plus effects (cover, particles, ornaments). Section order and presence come from the template or the wedding's own `design.sections`.
+
+---
+
+## 9. Security features implemented
+- bcrypt passwords, signed jose cookies (HttpOnly, Secure in prod, SameSite), server-side sessions with rotation and reuse detection.
+- Optional TOTP 2FA with recovery codes; password policy 12+ chars.
+- Guest and couple tokens are random, only SHA-256 hashes stored, revocable.
+- Couple accounts: bcrypt passwords, own cookies and JWT role (cannot act as admin), rotated refresh tokens with reuse detection, every couple route resolves the wedding from the session, never from the request.
+- Payment receipts stored apart from public images and served with a sandbox CSP; approval is atomic.
+- CSP with per-request script nonce (`proxy.ts`), so every page renders per request.
+- Same-origin check on mutating requests, zod `.strict()` validation everywhere, plain-text-only inputs, CSV formula neutralising.
+- Rate limits stored in MongoDB (login, RSVP, wishes, send caps); audit log with 180 day TTL; security alert email (`SECURITY_ALERT_EMAIL`).
+- CI: lint, typecheck, tests, gitleaks secret scan (`.github/workflows/ci.yml`), Dependabot.
+
+---
+
+## 10. UI helpers
+In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, **TimePicker**, pointer cursors, venue suggestions, map picker.
+
+---
+
+## 11. Environment variables
+`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
+
+## 12. Commands
+`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | admin:init | wedding:seed:local`
+
+- `db:local` runs a real MongoDB on 127.0.0.1:27017 without installing it (data in `.local-db/`).
+- `test:integration` and `test:e2e` need `db:local` running and a fresh `npm run build`. `test:e2e` drives Chromium through the full admin → couple → guest journey (`e2e/journey.spec.ts`).
+
+## 13. Known limits / notes
+- Photos and songs live in MongoDB (free Atlas tier = 512 MB).
+- Templates compose only the 6 built-in section types; no custom components.
+- Guest links cannot be re-shown after creation; use "New link" or Send (which re-issues).
+- Library template edits do not propagate to existing wedding sites automatically.
+- Local run needs MongoDB: use `npm run db:local`.
+- No online payment gateway: couples pay by bank transfer and upload a receipt.
+
+## 14. Next (planned)
+- **Phase C:** realtime notifications (new receipt → admin toast, sound and badge; approval/rejection → couple), pluggable provider: own WebSocket server or Ably (`REALTIME_PROVIDER`), with a polling fallback; notification sound setting and test button.
+- **Phase D:** installable PWA (manifest, icons, service worker, offline page) and web push notifications for admin and couples.
