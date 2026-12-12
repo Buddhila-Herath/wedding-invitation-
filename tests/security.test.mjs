@@ -40,6 +40,12 @@ test("every couple-account route requires a signed-in couple and never takes a w
   }
 });
 
+test("website editing and uploads under the couple routes are for signed-in accounts only, never old private links", () => {
+  for (const [file, text] of source("app/api/couple").filter(([file]) => /\/(wedding|images|audio|wishes)\//.test(file) && file.endsWith("route.ts"))) {
+    assert.ok(/viaAccount/.test(text), `${file} lets a private guest-list link edit or upload`);
+  }
+});
+
 test("receipts are never served from the public image route", () => {
   const text = readFileSync("app/api/images/[id]/route.ts", "utf8");
   assert.ok(!/Receipt/.test(text));

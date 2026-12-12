@@ -1,5 +1,6 @@
 "use client";
 
+import { useEditorApi } from "@/components/admin/EditorApi";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
@@ -16,6 +17,7 @@ type Props = { value: WeddingPageContent; onChange: (content: WeddingPageContent
 export default function ExtrasFields({ value, onChange, weddingId }: Props) {
   const { schedule, wishes, gift } = value;
   const confirm = useConfirm();
+  const api = useEditorApi();
   const [received, setReceived] = useState<{ id: string; name: string; message: string }[]>([]);
   const setItems = (items: WeddingPageContent["schedule"]["items"]) => onChange({ ...value, schedule: { ...schedule, items } });
   const setGift = (patch: Partial<WeddingPageContent["gift"]>) => onChange({ ...value, gift: { ...gift, ...patch } });
@@ -31,7 +33,7 @@ export default function ExtrasFields({ value, onChange, weddingId }: Props) {
 
   async function remove(id: string) {
     if (!(await confirm({ title: "Delete this wish?", message: "It will be removed from the wishes list.", confirmLabel: "Delete", tone: "danger" }))) return;
-    await request(`/api/admin/wishes/${id}`, { method: "DELETE" });
+    await request(api.wish(id), { method: "DELETE" });
     setReceived((current) => current.filter((wish) => wish.id !== id));
   }
 

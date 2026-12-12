@@ -11,9 +11,26 @@ function renewSession() {
   return renewing;
 }
 
-/** fetch for admin calls: if the short-lived token has expired, renew it and try once more. */
+let renewingCouple: Promise<boolean> | null = null;
+
+/** Same, for a signed-in couple account. */
+function renewCoupleSession() {
+  renewingCouple ??= fetch("/api/couple-auth/refresh", { method: "POST", cache: "no-store" })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => { renewingCouple = null; });
+  return renewingCouple;
+}
+
+/** fetch for signed-in calls: if the short-lived token has expired, renew it and try once more. */
 export async function adminFetch(url: string, init?: RequestInit) {
   const response = await fetch(url, init);
+  if (response.status === 401 && (url.startsWith("/api/couple/me") || url.startsWith("/api/account"))) {
+    if (await renewCoupleSession()) return fetch(url, init);
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    if (typeof window !== "undefined") window.location.href = `${window.location.origin}/couple/login`;
+    return response;
+  }
   if (response.status !== 401 || !url.startsWith("/api/admin")) return response;
   if (await renewSession()) return fetch(url, init);
   // A full page load on purpose: it drops all client state of the expired session.

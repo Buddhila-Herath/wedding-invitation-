@@ -789,6 +789,40 @@ try {
   if (acctViewB.wedding || acctViewB.payment) throw new Error("Couple B can see another couple's wedding or payment.");
   await coupleExpect(acctB, `/api/account/receipts/${randomBytes(16).toString("hex").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5")}`, {}, 404, "unknown receipt");
 
+  // ---- Couple account dashboard: guests and website editing (Phase B) ----
+  const meWedding = (await coupleExpect(acctA, "/api/couple/me/wedding", {}, 200, "couple reads own wedding")).payload.data.wedding;
+  if (meWedding.templateId !== "royal-maroon") throw new Error("Couple wedding does not use the purchased template.");
+  await coupleExpect({ cookie: "" }, "/api/couple/me", {}, 404, "me without a session");
+  await coupleExpect({ cookie: "" }, "/api/couple/me/wedding", {}, 403, "edit without a session");
+  const meEdited = { ...meWedding, templateId: "classic-gold", venueName: "Earl's Regency, Kandy", weddingDate: "2027-03-14",
+    content: { ...meWedding.content, design: { ...meWedding.content.design, sections: ["hero"], template: "rose", style: { ...meWedding.content.design.style, accentColor: "#123456" } } } };
+  const meSaved = (await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: meEdited }, 200, "couple saves website")).payload.data.wedding;
+  if (meSaved.venueName !== "Earl's Regency, Kandy" || meSaved.templateId !== "royal-maroon") throw new Error("Couple save did not keep the details or let the template change.");
+  if (meSaved.content.design.sections.join() !== meWedding.content.design.sections.join() || meSaved.content.design.template !== meWedding.content.design.template) throw new Error("Couple changed the admin's section layout.");
+  if (meSaved.content.design.style.accentColor !== "#123456") throw new Error("Couple style change was not meSaved.");
+  await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: { ...meEdited, groomName: "<script>alert(1)</script>" } }, 400, "markup in couple save");
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "lotus-saffron" } }, 200, "switch to a free template");
+  await expectStatus("/api/admin/templates/midnight-blue", { method: "PUT", data: { name: "Midnight Blue", description: "", theme: "classic", sections: ["hero"], price: 9000 } }, 200);
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "midnight-blue" } }, 402, "switch to an unpaid template");
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "royal-maroon" } }, 200, "switch back to the purchased template");
+
+  const mePhoto = await coupleExpect(acctA, "/api/couple/me/images", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "couple photo upload");
+  if (!/^\/api\/images\/[a-f0-9]{24}$/.test(mePhoto.payload.data.url)) throw new Error("Couple photo upload returned an unexpected URL.");
+  await coupleExpect(acctA, "/api/couple/me/images", { method: "POST", raw: Buffer.from("<svg onload=alert(1)>") }, 415, "couple svg upload");
+  await coupleExpect(acctA, "/api/couple/me/audio", { method: "POST", raw: Buffer.from("not audio") }, 415, "couple bad audio");
+
+  const meAddedGuest = await coupleExpect(acctA, "/api/couple/me", { method: "POST", data: { guestType: "individual", primaryGuestName: "Sandun", email: "", phone: "+94 71 000 0000" } }, 201, "couple adds a guest");
+  const meInviteUrl = new URL(meAddedGuest.payload.data.invitationUrl);
+  if (!/^\/invite\/[A-Za-z0-9_-]{43}$/.test(meInviteUrl.pathname)) throw new Error("Guest link has an unexpected form.");
+  const meImported = await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: "Name,Type,Phone\nSamantha,individual,+94 77 111 2222\nPerera,family," } }, 201, "couple imports guests");
+  if (meImported.payload.data.created.length !== 2) throw new Error(`Couple import added ${meImported.payload.data.created.length} guests instead of 2.`);
+  const meListed = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "couple lists guests")).payload.data;
+  if (meListed.guests.length !== 3) throw new Error("Couple guest list has the wrong number of guests.");
+  const meExported = await coupleCall(acctA, "/api/couple/me/export");
+  if (meExported.status !== 200 || !(await meExported.response.text()).includes("Samantha")) throw new Error("Couple export failed.");
+  // Another couple's session sees none of these guests.
+  await coupleExpect({ cookie: acctB.cookie }, "/api/couple/me", {}, 404, "blocked couple guest list");
+
   // A free template unlocks at once.
   await expectStatus("/api/admin/templates/free-test", { method: "PUT", data: { name: "Free Test", description: "", theme: "rose", sections: ["hero"], price: 0 } }, 200);
   await coupleExpect(acctB, "/api/account/wedding", { method: "POST", data: { templateId: "free-test" } }, 201, "free template");
@@ -822,7 +856,7 @@ try {
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;

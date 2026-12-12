@@ -10,6 +10,7 @@ import { guestInputSchema } from "@/lib/validations/guest";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
+import PaymentRequest from "@/models/PaymentRequest";
 import { revalidateTag } from "next/cache";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
 import { invalidMessage } from "@/lib/validations/plain-text";
@@ -79,6 +80,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
     const template = typeof templateId === "string" ? await findWeddingTemplate(templateId) : null;
     if (!template) return jsonError("The selected template does not exist.", 400);
+    if (wedding.viaAccount && template.price && !await PaymentRequest.exists({ weddingId: wedding._id, templateId: template.id, status: "approved" })) {
+      return jsonError("This template is not included in your purchase. Please contact us to change to it.", 402);
+    }
     await Wedding.updateOne(
       { _id: wedding._id },
       { $set: { templateId: template.id, "content.design": { template: template.theme, sections: template.sections, style: template.style ?? {} } } },

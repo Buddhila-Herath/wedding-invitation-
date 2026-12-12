@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import CoupleDashboard from "@/components/account/CoupleDashboard";
+import CoupleWorkspace from "@/components/account/CoupleWorkspace";
 import { requireCouplePage } from "@/lib/server/couple-auth";
 
 export const metadata: Metadata = { title: "Your wedding dashboard", robots: { index: false, follow: false } };
@@ -15,5 +15,5 @@ export default function Page() {
 
 async function Content() {
   await requireCouplePage("/couple/dashboard");
-  return <CoupleDashboard />;
+  return <CoupleWorkspace />;
 }

@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
+import { useEditorApi } from "@/components/admin/EditorApi";
 import { adminFetch, type ApiResult } from "@/lib/api-client";
 import { BUILT_IN_MUSIC, MAX_MUSIC_BYTES } from "@/lib/wedding/music";
 import type { WeddingPageContent } from "@/lib/types";
@@ -12,6 +13,7 @@ const control = "mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py
 const small = "rounded-lg border border-[#E6E0D4] p-2 disabled:opacity-40";
 
 export default function MediaFields({ value, onChange }: { value: WeddingPageContent; onChange: (content: WeddingPageContent) => void }) {
+  const api = useEditorApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useStatusToasts(error);
@@ -37,7 +39,7 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
     }
     setBusy(true);
     try {
-      const response = await adminFetch("/api/admin/audio", { method: "POST", body: file });
+      const response = await adminFetch(api.audio, { method: "POST", body: file });
       const result = await response.json() as ApiResult<{ url: string }>;
       if (!response.ok || !result.success) throw new Error(result.success ? "Unable to upload the song." : result.error);
       setMusic(result.data.url);

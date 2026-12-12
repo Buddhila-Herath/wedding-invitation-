@@ -17,7 +17,8 @@ const filters = [["all", "All"], ["accepted", "Coming"], ["declined", "Not comin
 const control = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const empty = { guestType: "individual", primaryGuestName: "", secondaryGuestName: "", familyName: "", phone: "", email: "" };
 
-export default function CoupleGuests({ token }: { token: string }) {
+/** The couple's guest list. `embedded` drops the page frame for use inside the account dashboard. */
+export default function CoupleGuests({ token, embedded = false }: { token: string; embedded?: boolean }) {
   const confirm = useConfirm();
   const [wedding, setWedding] = useState<Wedding | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -143,9 +144,11 @@ export default function CoupleGuests({ token }: { token: string }) {
   }
 
   if (!wedding) {
+    if (embedded) return <p className="py-6 text-center text-sm text-[#70695D]">{error || "Loading your guests..."}</p>;
     return <main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] px-6 text-center text-sm text-[#29251F]">{error || "Loading your guests..."}</main>;
   }
 
+  const Frame = embedded ? "div" : "main";
   const attending = guests.reduce((sum, guest) => sum + (guest.rsvpStatus === "accepted" ? guest.rsvpCount ?? 0 : 0), 0);
   const replied = (status: string) => guests.filter((guest) => (guest.rsvpStatus ?? "pending") === status).length;
   const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && guestName(guest).toLowerCase().includes(search.trim().toLowerCase()));
@@ -155,12 +158,14 @@ export default function CoupleGuests({ token }: { token: string }) {
   ];
 
   return (
-    <main className="min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F]">
-      <div className="mx-auto max-w-xl space-y-5">
+    <Frame className={embedded ? "text-[#29251F]" : "min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F]"}>
+      <div className={embedded ? "space-y-5" : "mx-auto max-w-xl space-y-5"}>
+{!embedded && (
         <header className="text-center">
           <h1 className="font-serif text-3xl">{wedding.groomName} &amp; {wedding.brideName}</h1>
           <p className="mt-1 text-sm text-[#70695D]">Invite your guests. Keep this page’s link to yourselves.</p>
         </header>
+        )}
 
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {([["Invitations", guests.length], ["People coming", attending], ["Accepted", replied("accepted")], ["Not coming", replied("declined")], ["No reply", replied("pending")]] as const).map(([label, value]) => (
@@ -171,7 +176,7 @@ export default function CoupleGuests({ token }: { token: string }) {
           ))}
         </dl>
 
-        <CoupleTemplates api={api} current={wedding.templateId} onChosen={() => setVersion((current) => current + 1)} />
+        {!embedded && <CoupleTemplates api={api} current={wedding.templateId} onChosen={() => setVersion((current) => current + 1)} />}
 
 
         {share && (
@@ -265,6 +270,6 @@ export default function CoupleGuests({ token }: { token: string }) {
           {!messages.length && <p className="mt-2 text-sm text-[#81796C]">Nothing yet. Messages from your guests appear here.</p>}
         </section>
       </div>
-    </main>
+    </Frame>
   );
 }

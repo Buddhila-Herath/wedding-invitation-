@@ -1,4 +1,7 @@
+"use client";
+
 import type { FormEvent } from "react";
+import { useEditorApi } from "@/components/admin/EditorApi";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import LocationPicker from "@/components/admin/LocationPicker";
@@ -20,6 +23,7 @@ type Props = {
 export default function WeddingDetailsForm({
   wedding, setWedding, templates, hasWedding, saving, onSubmit,
 }: Props) {
+  const { templatesLocked } = useEditorApi();
   return (
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-8">
           <div className="mb-7 flex items-start gap-3">
@@ -65,7 +69,8 @@ export default function WeddingDetailsForm({
             <label className="block text-sm font-medium md:col-span-2" htmlFor="wedding-template">
               Invitation template
               <select
-                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3"
+                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 disabled:opacity-70"
+                disabled={templatesLocked}
                 id="wedding-template"
                 onChange={(event) => {
                   const selected = templates.find((template) => template.id === event.target.value);
@@ -94,8 +99,7 @@ export default function WeddingDetailsForm({
                 >
                   Preview this template
                 </a>
-                {" · "}
-                <Link className="underline" href="/admin/templates">Manage template layouts</Link>
+                {templatesLocked ? " · Your purchased template. Colours, fonts and effects can still be changed below." : <>{" · "}<Link className="underline" href="/admin/templates">Manage template layouts</Link></>}
               </span>
             </label>
             <div className="md:col-span-2">
@@ -103,7 +107,7 @@ export default function WeddingDetailsForm({
                 value={wedding.content.design.style ?? {}}
                 onChange={(style) => setWedding({ ...wedding, content: { ...wedding.content, design: { ...wedding.content.design, style } } })}
               />
-              <p className="mt-2 text-xs text-[#81796C]">These apply to this couple only. Save, then reload their site to see the change.</p>
+              <p className="mt-2 text-xs text-[#81796C]">{templatesLocked ? "Save, then reload your site to see the change." : "These apply to this couple only. Save, then reload their site to see the change."}</p>
             </div>
             <WeddingContentEditor weddingId={wedding.id}
               value={wedding.content}
