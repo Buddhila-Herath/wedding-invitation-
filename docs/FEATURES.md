@@ -4,7 +4,7 @@ Snapshot of everything built so far: roles, flows, every form and its fields, da
 
 Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, MongoDB/Mongoose, zod, jose, bcryptjs, gsap. Tests: node test runner, API integration script, Playwright (browser).
 
-Last updated after **phase C** of the marketplace plan (couple accounts, paid templates, payment approval, couple dashboard, live notifications). PWA and push are next (see section 14).
+Last updated after **phase D**, the last phase of the marketplace plan: couple accounts, paid templates, payment approval, couple dashboard, live notifications, installable app and push notifications.
 
 ---
 
@@ -306,16 +306,24 @@ Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Weddin
 - `/api/realtime/token` gives a signed-in admin or couple a 1-hour ticket for **its own channel only**. The WebSocket server checks the ticket, accepts publishes only with `REALTIME_SERVER_SECRET`, drops dead connections every 30 s. CSP `connect-src` allows only the configured service.
 - **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page and the couple dashboard. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
 
+## 9.2 Installable app and push notifications (phase D)
+- **Install:** `app/manifest.ts` (name "Wedding Invitations", standalone, theme `#302B22`, icons 192/512 + maskable, shortcuts to "My wedding" and "Admin payments"), Apple touch icon and web-app meta. **Install app** button on Android/desktop Chrome and Edge; on iPhone a hint: Share → "Add to Home Screen". Icons are drawn by `scripts/make-icons.mjs`.
+- **Service worker** (`public/sw.js`, registered in production only): `/offline` page; build files and icons cached; public pages (home, templates, wedding sites) fresh when online and last copy when offline. **Never cached:** `/admin`, `/couple`, `/invite` and every `/api` call (personal data and private links); offline they show the offline page.
+- **Push:** **Enable notifications** button (admin Payments page, couple dashboard) asks permission and saves the device (`PushSubscription`: `ownerType`, `ownerId`, `endpoint`, `keys`, `deviceLabel`), owner always from the session, up to 10 devices each, Turn off removes it. On iPhone this works only from the installed app (iOS 16.4+).
+- Every event in 9.1 is also sent as a push: admin "New Wedding Payment — Kasun & Nadeesha uploaded a payment receipt." (opens Payments); couple "Payment approved", "Receipt needs attention", "New RSVP", "New wish" (opens the dashboard). Devices the push service reports as gone are deleted.
+- Safety: the server sends only to real push services (Google, Mozilla, Apple, Microsoft), so a subscription cannot make it call other addresses; push is signed (VAPID) and encrypted.
+- API: `/api/push/key` (public key), `/api/push/subscribe` (POST save, DELETE remove).
+
 ## 10. UI helpers
 In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, **TimePicker**, pointer cursors, venue suggestions, map picker.
 
 ---
 
 ## 11. Environment variables
-`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
+`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
 
 ## 12. Commands
-`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | admin:init | wedding:seed:local`
+`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | push:keys | admin:init | wedding:seed:local`
 
 - `realtime:local` runs the WebSocket server on :4100 using `.env.local` (`cd realtime-server && npm install` once).
 
@@ -330,5 +338,6 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 - Local run needs MongoDB: use `npm run db:local`.
 - No online payment gateway: couples pay by bank transfer and upload a receipt.
 
-## 14. Next (planned)
-- **Phase D:** installable PWA (manifest, icons, service worker, offline page) and web push notifications for admin and couples.
+## 14. Still open
+- Ably has been tested only by unit tests (token signing); try it with a real `ABLY_API_KEY`.
+- Push delivery is tested against a fake push service and the button in Chromium; confirm once on a real phone (Android Chrome, and iPhone from the installed app).

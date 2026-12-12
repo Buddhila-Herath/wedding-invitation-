@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type LiveEvent = { event: string; data: Record<string, unknown> };
+export type { LiveEvent } from "@/lib/realtime/messages";
+import type { LiveEvent } from "@/lib/realtime/messages";
 type Ticket = { provider: "none" } | { provider: "ws" | "ably"; url: string; channel: string };
 export type LiveStatus = "connecting" | "live" | "polling";
 

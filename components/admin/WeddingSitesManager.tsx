@@ -11,7 +11,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useStatusToasts, useToast } from "@/components/ui/Toast";
 import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert } from "@/components/realtime/messages";
+import { paymentAlert } from "@/lib/realtime/messages";
 
 export default function WeddingSitesManager() {
   const router = useRouter();

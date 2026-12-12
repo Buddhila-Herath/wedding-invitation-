@@ -7,9 +7,11 @@ import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import SoundToggle from "@/components/realtime/SoundToggle";
+import EnableNotifications from "@/components/pwa/EnableNotifications";
+import InstallApp from "@/components/pwa/InstallApp";
 import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert } from "@/components/realtime/messages";
+import { paymentAlert } from "@/lib/realtime/messages";
 
 type Payment = {
   id: string; status: "pending" | "approved" | "rejected"; templateName: string; amount: number; currency: string;
@@ -111,7 +113,7 @@ export default function PaymentsManager() {
         <Link className="inline-flex items-center gap-2 text-sm text-[#70695D]" href="/admin/weddings"><ArrowLeft size={15} />Wedding sites</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-serif text-3xl">Payments and couples</h1>
-          <SoundToggle status={live} />
+          <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="admin" /><InstallApp /></div>
         </div>
         <div className="mt-5 flex flex-wrap gap-2" role="tablist">
           {([["payments", `Payments${pendingCount ? ` (${pendingCount} waiting)` : ""}`], ["couples", "Couple accounts"], ["bank", "Bank details"]] as const).map(([key, label]) => (

@@ -33,6 +33,14 @@ const nextConfig: NextConfig = {
       ],
     },
     {
+      // The service worker must always be checked for updates, never served stale.
+      source: "/sw.js",
+      headers: [
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+      ],
+    },
+    {
       // Pages whose address is itself a secret: never sent as a Referer, never indexed, never cached.
       source: "/:area(invite|couple)/:path*",
       headers: [
@@ -43,7 +51,7 @@ const nextConfig: NextConfig = {
     },
     {
       // Sign-in, admin and couple data must never sit in a shared or browser cache.
-      source: "/api/:area(auth|admin|couple|invitations)/:path*",
+      source: "/api/:area(auth|admin|couple|couple-auth|account|invitations|push|realtime)/:path*",
       headers: [{ key: "Cache-Control", value: "private, no-store" }],
     }];
   },

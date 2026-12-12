@@ -8,9 +8,11 @@ import { coupleRequest } from "@/lib/couple-client";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
 import SoundToggle from "@/components/realtime/SoundToggle";
+import EnableNotifications from "@/components/pwa/EnableNotifications";
+import InstallApp from "@/components/pwa/InstallApp";
 import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { coupleAlert } from "@/components/realtime/messages";
+import { coupleAlert } from "@/lib/realtime/messages";
 import type { WeddingTemplateDefinition } from "@/lib/types";
 
 export type AccountData = {
@@ -132,7 +134,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
           </div>
         </header>
 
-        <SoundToggle status={live} />
+        <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="couple" /><InstallApp /></div>
         <StatusBanner account={account} />
 
         {needsPayment && account.template && (

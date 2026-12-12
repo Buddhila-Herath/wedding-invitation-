@@ -1,4 +1,10 @@
-import { randomBytes } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import webpush from "web-push";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import mongoose from "mongoose";
@@ -73,6 +79,27 @@ async function expectStatus(path, options, status) {
 
 const port = await getFreePort();
 const realtimePort = await getFreePort();
+
+// A fake browser push service (HTTPS with a throwaway certificate) that records what the app sends.
+const pushDir = mkdtempSync(join(tmpdir(), "wi-push-"));
+execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-days", "1", "-keyout", join(pushDir, "key.pem"), "-out", join(pushDir, "cert.pem")], { stdio: "ignore" });
+const pushed = [];
+const pushService = createHttpsServer({ key: readFileSync(join(pushDir, "key.pem")), cert: readFileSync(join(pushDir, "cert.pem")) }, (req, res) => {
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
+  req.on("end", () => {
+    pushed.push({ path: req.url, headers: req.headers, size: Buffer.concat(chunks).length });
+    res.writeHead(req.url === "/gone-device" ? 410 : 201).end();
+  });
+});
+await new Promise((resolve) => pushService.listen(0, "127.0.0.1", resolve));
+const pushHost = `localhost:${pushService.address().port}`;
+const vapid = webpush.generateVAPIDKeys();
+const deviceKeys = () => {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return { p256dh: ecdh.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
+};
 const baseUrl = `http://localhost:${port}`;
 const appEnv = {
   ...process.env,
@@ -95,6 +122,12 @@ const appEnv = {
   REALTIME_PROVIDER: "ws",
   REALTIME_SERVER_URL: `http://127.0.0.1:${realtimePort}`,
   REALTIME_SERVER_SECRET: realtimeSecret,
+  // Web push to the fake push service above (its certificate is self-signed, so TLS checks are off for this test server only).
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: "mailto:test@example.test",
+  PUSH_TEST_HOSTS: pushHost,
+  NODE_TLS_REJECT_UNAUTHORIZED: "0",
 };
 
 try {
@@ -761,6 +794,26 @@ try {
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("<html><script>alert(1)</script></html>") }, 415, "html receipt");
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>") }, 415, "scripted pdf");
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.alloc(6 * 1024 * 1024, 1) }, 413, "oversized receipt");
+  // Push notifications: devices register for the signed-in person only, and only with real push services.
+  const keyInfo = await (await fetch(`${baseUrl}/api/push/key`)).json();
+  if (!keyInfo.data.enabled || keyInfo.data.publicKey !== vapid.publicKey) throw new Error("The push key is not published.");
+  const device = (path) => ({ endpoint: `https://${pushHost}${path}`, expirationTime: null, keys: deviceKeys() });
+  await coupleExpect({ cookie: "" }, "/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/x") } }, 401, "push without signing in");
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/x") } }, 401, "couple subscribing as admin");
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: { ...device("/x"), endpoint: "https://169.254.169.254/latest/meta-data" } } }, 400);
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: { ...device("/x"), endpoint: "https://internal.example/hook" } } }, 400);
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/admin-device") } }, 201);
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "couple", subscription: device("/couple-device") } }, 201, "couple device");
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "couple", subscription: device("/gone-device") } }, 201, "couple old device");
+  await coupleExpect(acctB, "/api/push/subscribe", { method: "DELETE", data: { endpoint: `https://${pushHost}/couple-device` } }, 200, "other couple removing a device");
+  const waitForPush = async (path) => {
+    for (let i = 0; i < 50 && !pushed.some((item) => item.path === path); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const found = pushed.find((item) => item.path === path);
+    if (!found) throw new Error(`No push notification reached ${path}.`);
+    if (!/^vapid t=/.test(found.headers.authorization ?? "") || found.headers["content-encoding"] !== "aes128gcm" || !found.size) throw new Error("Push was not signed and encrypted.");
+    return found;
+  };
+
   // Live notifications: the admin dashboard and the couple dashboard each listen on their own channel only.
   async function listenWith(cookie, as = "") {
     const ticket = await (await fetch(`${baseUrl}/api/realtime/token${as}`, { headers: { cookie } })).json();
@@ -827,6 +880,15 @@ try {
   if (approvedEvent.data.template !== "Royal Maroon" || coupleLive.received.slice(approvalsLive).filter((item) => item.event === "payment.approved").length !== 1) throw new Error("The couple's approval event was wrong or sent twice.");
   adminLive.socket.close();
   coupleLive.socket.close();
+  await waitForPush("/admin-device");
+  if (pushed.some((item) => item.path === "/admin-device" && item.headers.authorization === undefined)) throw new Error("Unsigned push.");
+  await waitForPush("/couple-device"); // another couple's DELETE did not remove it
+  await waitForPush("/gone-device");
+  await mongoose.connect(testUri);
+  const devices = await mongoose.connection.db.collection("pushsubscriptions").find().toArray();
+  await mongoose.disconnect();
+  if (devices.some((item) => item.endpoint.endsWith("/gone-device"))) throw new Error("A device the push service reported as gone was kept.");
+  if (devices.find((item) => item.endpoint.endsWith("/admin-device"))?.ownerType !== "admin") throw new Error("The admin device was saved with the wrong owner.");
   if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("An approved site is not public.");
   await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "re-pick after approval");
 
@@ -902,12 +964,14 @@ try {
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;
 } finally {
   if (realtimeServer && realtimeServer.exitCode === null) realtimeServer.kill();
+  pushService.close();
+  rmSync(pushDir, { recursive: true, force: true });
   if (server && server.exitCode === null) {
     server.kill("SIGTERM");
     await new Promise((resolve) => server.once("exit", resolve));

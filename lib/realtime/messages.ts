@@ -1,4 +1,5 @@
-import type { LiveEvent } from "@/components/realtime/useLiveEvents";
+/** A live event as the dashboards and push notifications receive it. */
+export type LiveEvent = { event: string; data: Record<string, unknown> };
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -16,4 +17,15 @@ export function coupleAlert({ event, data }: LiveEvent): { tone: "success" | "er
   if (event === "rsvp.received") return { tone: "info", text: data.attending ? `${text(data.guest)} replied: coming (${Number(data.count) || 1}).` : `${text(data.guest)} replied: not coming.` };
   if (event === "wish.received") return { tone: "info", text: `${text(data.name)} left you a wish.` };
   return null;
+}
+
+/** The phone/desktop notification for an event when the dashboard is closed, or null when none is needed. */
+export function pushMessage(message: LiveEvent): { title: string; body: string; url: string; tag: string } | null {
+  if (message.event === "payment.submitted" || message.event === "payment.resubmitted") {
+    return { title: message.event === "payment.submitted" ? "New Wedding Payment" : "Corrected payment receipt", body: `${text(message.data.couple)} uploaded a payment receipt.`, url: "/admin/payments", tag: `payment-${text(message.data.paymentId)}` };
+  }
+  const alert = coupleAlert(message);
+  if (!alert) return null;
+  const title = { "payment.approved": "Payment approved", "payment.rejected": "Receipt needs attention", "rsvp.received": "New RSVP", "wish.received": "New wish" }[message.event] ?? "Your wedding";
+  return { title, body: alert.text, url: "/couple/dashboard", tag: message.event.startsWith("payment.") ? "payment" : `${message.event}-${Date.now()}` };
 }

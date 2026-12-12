@@ -1,3 +1,7 @@
+import webpush from "web-push";
+
+const vapid = webpush.generateVAPIDKeys();
+
 /** Settings shared by the test server and the tests. The database is thrown away at the start of every run. */
 export const E2E_PORT = 3200;
 export const REALTIME_PORT = 4200;
@@ -18,4 +22,7 @@ export const E2E_ENV: Record<string, string> = {
   REALTIME_PROVIDER: "ws",
   REALTIME_SERVER_URL: `http://localhost:${REALTIME_PORT}`,
   REALTIME_SERVER_SECRET: REALTIME_SECRET,
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: "mailto:e2e@example.test",
 };

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
@@ -17,6 +17,7 @@ import {
 } from "next/font/google";
 import { toShareImageUrl } from "@/lib/server/app-url";
 import { ToastProvider } from "@/components/ui/Toast";
+import PwaRegister from "@/components/pwa/PwaRegister";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import "./globals.css";
 
@@ -54,6 +55,9 @@ const lora = Lora({ variable: "--face-lora", subsets: ["latin"], preload: false 
 const poppins = Poppins({ variable: "--face-poppins", weight: ["300", "400", "500", "600"], subsets: ["latin"], preload: false });
 const dancing = Dancing_Script({ variable: "--face-dancing", subsets: ["latin"], preload: false });
 
+/** Colours the browser bar and the installed app's title bar. */
+export const viewport: Viewport = { themeColor: "#302B22" };
+
 export async function generateMetadata(): Promise<Metadata> {
   const fallback = DEFAULT_WEDDING_CONTENT.site;
   let site = fallback;
@@ -81,6 +85,9 @@ export async function generateMetadata(): Promise<Metadata> {
     title: site.pageTitle,
     description: site.pageDescription,
     openGraph,
+    applicationName: "Wedding Invitations",
+    appleWebApp: { capable: true, title: "Weddings", statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-touch-icon.png", icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
   };
 }
 
@@ -93,6 +100,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${montserrat.variable} ${greatVibes.variable} ${playfair.variable} ${lora.variable} ${poppins.variable} ${dancing.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <PwaRegister />
         <ToastProvider>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ToastProvider>

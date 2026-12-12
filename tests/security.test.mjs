@@ -105,7 +105,7 @@ test("free text refuses HTML tags and script links but keeps ordinary characters
 
 test("the app uses its own dialogs, never the browser's confirm, alert or prompt boxes", () => {
   const offenders = [...source("components"), ...source("app")]
-    .filter(([file, text]) => !file.endsWith("ConfirmDialog.tsx") && /\b(?:window\.)?(?:confirm|alert|prompt)\(/.test(text.replace(/await confirm\(/g, "")))
+    .filter(([file, text]) => !file.endsWith("ConfirmDialog.tsx") && /(?:\bwindow\.|(?<![.\w]))(?:confirm|alert|prompt)\(/.test(text.replace(/await confirm\(/g, "")))
     .map(([file]) => file);
   assert.deepEqual(offenders, []);
 });
