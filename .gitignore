@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local MongoDB data (npm run db:local)
+/.local-db/
+
+# browser test artifacts
+/.playwright-mcp/

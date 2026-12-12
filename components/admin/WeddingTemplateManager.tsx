@@ -195,7 +195,11 @@ export default function WeddingTemplateManager() {
                       <option value="garden">Garden Editorial (reduced motion)</option>
                     </select>
                   </label>
-                  <label className="text-sm font-medium md:col-span-2">
+                  <label className="text-sm font-medium">
+                    Price for couples (0 = free)
+                    <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" inputMode="decimal" min={0} onChange={(event) => setDraft({ ...draft, price: Math.max(0, Number(event.target.value) || 0) })} step="any" type="number" value={draft.price ?? 0} />
+                  </label>
+                  <label className="text-sm font-medium">
                     Gallery category
                     <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" list="template-categories" maxLength={40} onChange={(event) => setDraft({ ...draft, category: event.target.value })} value={draft.category ?? ""} />
                     <datalist id="template-categories">

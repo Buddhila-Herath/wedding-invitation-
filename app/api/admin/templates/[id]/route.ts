@@ -23,7 +23,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     await connectToDatabase();
     const template = await WeddingTemplate.findByIdAndUpdate(
       id,
-      { name: parsed.data.name, description: parsed.data.description, theme: parsed.data.theme, sections: parsed.data.sections, style: parsed.data.style ?? {}, category: parsed.data.category ?? "" },
+      { name: parsed.data.name, description: parsed.data.description, theme: parsed.data.theme, sections: parsed.data.sections, style: parsed.data.style ?? {}, category: parsed.data.category ?? "", price: parsed.data.price ?? 0 },
       { returnDocument: "after", runValidators: true, upsert: true, setDefaultsOnInsert: true },
     ).lean();
     if (!template) throw new Error("Template upsert returned no document.");
@@ -35,6 +35,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       sections: template.sections,
       style: template.style ?? {},
       category: template.category,
+      price: template.price ?? 0,
     } } });
   } catch (error) {
     console.error("Updating wedding template failed:", error);

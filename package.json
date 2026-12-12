@@ -11,7 +11,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:integration": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/test-api.mjs",
     "admin:init": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
-    "wedding:seed:local": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-local-wedding.mjs"
+    "wedding:seed:local": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-local-wedding.mjs",
+    "db:local": "node scripts/local-db.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -36,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "mongodb-memory-server": "^10.4.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

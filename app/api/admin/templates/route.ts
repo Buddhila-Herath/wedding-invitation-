@@ -36,6 +36,7 @@ export async function POST(request: Request) {
       sections: parsed.data.sections,
       style: parsed.data.style ?? {},
       category: parsed.data.category ?? "",
+      price: parsed.data.price ?? 0,
     });
     return NextResponse.json({ success: true, data: { template: {
       id: template.id,
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       sections: template.sections,
       style: template.style ?? {},
       category: template.category,
+      price: template.price ?? 0,
     } } }, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {

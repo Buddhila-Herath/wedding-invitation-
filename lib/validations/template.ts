@@ -13,6 +13,7 @@ export const weddingTemplateSchema = z.object({
     .refine((sections) => new Set(sections).size === sections.length, "Template sections must be unique."),
   style: weddingStyleSchema.optional(),
   category: plainText(40).optional(),
+  price: z.number().min(0).max(10_000_000).optional(),
 }).strict();
 
 export type WeddingTemplateInput = z.infer<typeof weddingTemplateSchema>;

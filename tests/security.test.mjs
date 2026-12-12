@@ -33,6 +33,18 @@ test("every couple route looks the wedding up from the private link, never from 
   }
 });
 
+test("every couple-account route requires a signed-in couple and never takes a wedding ID from the request", () => {
+  for (const [file, text] of source("app/api/account").filter(([file]) => file.endsWith("route.ts"))) {
+    assert.ok(/requireCouple|requireActiveCoupleWedding/.test(text), `${file} is not guarded by the couple session`);
+    assert.ok(!/weddingId\s*[:=]\s*[^;\n]*(body|searchParams|params)/.test(text), `${file} takes a wedding ID from the request`);
+  }
+});
+
+test("receipts are never served from the public image route", () => {
+  const text = readFileSync("app/api/images/[id]/route.ts", "utf8");
+  assert.ok(!/Receipt/.test(text));
+});
+
 test("no unsafe HTML or code execution in the app", () => {
   for (const [file, text] of [...source("app"), ...source("components"), ...source("lib")]) {
     assert.ok(!/dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write|\beval\(|new Function\(/.test(text), `${file} uses an unsafe HTML or code API`);

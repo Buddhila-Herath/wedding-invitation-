@@ -6,6 +6,8 @@ const weddingTemplateSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 100 },
     description: { type: String, trim: true, maxlength: 500, default: "" },
     category: { type: String, trim: true, maxlength: 40, default: "" },
+    // What a couple pays to use it; 0 means free.
+    price: { type: Number, min: 0, max: 10_000_000, default: 0 },
     theme: { type: String, enum: ["classic", "rose", "garden"], required: true },
     style: { type: Schema.Types.Mixed, default: {} },
     sections: {

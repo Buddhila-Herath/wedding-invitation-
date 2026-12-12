@@ -17,6 +17,7 @@ export async function listWeddingTemplates(): Promise<WeddingTemplateDefinition[
       sections: template.sections,
       style: template.style ?? {},
       category: template.category || templates.get(template._id)?.category || "",
+      price: typeof template.price === "number" ? template.price : 0,
     });
   }
 

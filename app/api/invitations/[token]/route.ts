@@ -7,6 +7,7 @@ import { allowRequest } from "@/lib/server/rate-limit";
 
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
+import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -27,7 +28,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       .lean();
     if (!guest) return jsonError("Invitation not found.", 404);
 
-    const wedding = await Wedding.findById(guest.weddingId ?? "primary").lean();
+    const wedding = await Wedding.findOne({ _id: guest.weddingId ?? "primary", ...PUBLIC_WEDDING }).lean();
     if (!wedding) return jsonError("Invitation not found.", 404);
 
     return NextResponse.json({

@@ -29,6 +29,10 @@ export default function WeddingSitesManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useStatusToasts(error, notice);
+  const [pendingPayments, setPendingPayments] = useState(0);
+  useEffect(() => {
+    request<{ pendingCount: number }>("/api/admin/payments?status=pending").then((data) => setPendingPayments(data.pendingCount)).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,7 +172,11 @@ export default function WeddingSitesManager() {
             <p className="font-serif text-xl">Wedding sites</p>
             <p className="text-xs text-[#81796C]">Manage each couple separately</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
+            <Link className="relative rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/payments">
+              Payments
+              {pendingPayments > 0 && <span aria-label={`${pendingPayments} waiting`} className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{pendingPayments}</span>}
+            </Link>
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/security">
               Security
             </Link>

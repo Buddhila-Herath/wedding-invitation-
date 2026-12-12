@@ -1,13 +1,14 @@
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import Wedding from "@/models/Wedding";
+import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
 
 export async function getWeddingMetadata(slug: string) {
   try {
     await connectToDatabase();
     const wedding = slug === "main"
       ? await Wedding.findById("primary").select("content groomName brideName").lean()
-      : await Wedding.findOne({ slug }).select("content groomName brideName").lean();
+      : await Wedding.findOne({ slug, ...PUBLIC_WEDDING }).select("content groomName brideName").lean();
     if (!wedding) {
       return {
         title: DEFAULT_WEDDING_CONTENT.site.pageTitle,

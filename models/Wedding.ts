@@ -7,6 +7,10 @@ const weddingSchema = new Schema(
     showOnHome: { type: Boolean, default: false },
     coupleAccessHash: { type: String, select: false, index: true, sparse: true },
     templateId: { type: String, trim: true, default: "classic-gold" },
+    // Set when a signed-up couple owns this wedding. Weddings made by the admin have none.
+    coupleId: { type: String, index: true, sparse: true },
+    // Missing means "active" (every wedding made before couple accounts existed).
+    accessStatus: { type: String, enum: ["draft", "payment_pending", "active", "suspended"] },
     groomName: { type: String, required: true, trim: true, maxlength: 100 },
     brideName: { type: String, required: true, trim: true, maxlength: 100 },
     weddingDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },

@@ -13,6 +13,8 @@ export interface WeddingTemplateDefinition {
   sections: WeddingSectionId[];
   style?: WeddingStyle;
   category?: string;
+  /** Price a couple pays to use it, in the site currency. 0 or missing = free. */
+  price?: number;
 }
 
 export interface StoryEvent {

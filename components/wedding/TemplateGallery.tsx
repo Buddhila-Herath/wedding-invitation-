@@ -52,14 +52,15 @@ function features({ style = {}, sections }: WeddingTemplateDefinition) {
 export default function TemplateGallery() {
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
   const [category, setCategory] = useState("All");
+  const [currency, setCurrency] = useState("LKR");
   const [selected, setSelected] = useState<WeddingTemplateDefinition | null>(null);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ templates: WeddingTemplateDefinition[] }>("/api/templates", { signal: controller.signal })
-      .then((data) => setTemplates(data.templates))
+    request<{ templates: WeddingTemplateDefinition[]; currency: string }>("/api/templates", { signal: controller.signal })
+      .then((data) => { setTemplates(data.templates); setCurrency(data.currency); })
       .catch((loadError: unknown) => {
         if (loadError instanceof Error && loadError.name === "AbortError") return;
         setError(loadError instanceof Error ? loadError.message : "Unable to load templates.");
@@ -100,6 +101,7 @@ export default function TemplateGallery() {
                 </span>
                 <span className="mt-2 block text-sm font-medium">{template.name}</span>
                 <span className="block text-xs text-[#81796C]">{template.category}</span>
+                <span className="block text-sm font-semibold">{template.price ? `${currency} ${template.price.toLocaleString()}` : "Free"}</span>
               </button>
             </li>
           ))}
@@ -115,15 +117,16 @@ export default function TemplateGallery() {
             <div className="mx-auto w-full max-w-[15rem]"><Art template={selected} /></div>
             <div>
               <h2 className="font-serif text-2xl" id="template-title">{selected.name}</h2>
+              <p className="mt-1 text-lg font-semibold">{selected.price ? `${currency} ${selected.price.toLocaleString()}` : "Free"}</p>
               <p className="mt-2 text-sm text-[#70695D]">{selected.description}</p>
               <ul className="mt-4 space-y-1.5 text-sm">
                 {features(selected).map((feature) => <li className="flex gap-2" key={feature}><Check className="mt-0.5 shrink-0 text-emerald-700" size={15} />{feature}</li>)}
               </ul>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/admin/weddings?template=${encodeURIComponent(selected.id)}`} onClick={() => sessionStorage.setItem("chosenTemplate", selected.id)}>Choose this template</Link>
+                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/couple/dashboard?template=${encodeURIComponent(selected.id)}`} onClick={() => { try { sessionStorage.setItem("chosenTemplate", selected.id); } catch { /* storage may be blocked */ } }}>Select This Template</Link>
                 <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
               </div>
-              <p className="mt-3 text-xs text-[#81796C]">Choosing here needs an admin sign-in. Couples can pick a design from their private guest-list page.</p>
+              <p className="mt-3 text-xs text-[#81796C]">You will be asked to sign in or create a free account. The preview is free; editing unlocks after payment is approved.</p>
             </div>
           </div>
         </dialog>

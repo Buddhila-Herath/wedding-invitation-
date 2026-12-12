@@ -688,6 +688,124 @@ try {
   const floods = await Promise.all(Array.from({ length: 160 }, () => fetch(`${baseUrl}/api/invitations/${rlToken}`).then((response) => response.status)));
   assert(floods.includes(429) && floods.includes(200), "Flooding the invitation endpoint was not limited.");
 
+  // ---- Couple accounts, template payments and approval (Phase A) ----
+  async function coupleCall(jar, path, { method = "GET", data, raw, type, origin = baseUrl } = {}) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(origin ? { origin } : {}),
+        ...(data !== undefined ? { "content-type": "application/json" } : raw ? { "content-type": type ?? "application/octet-stream" } : {}),
+        ...(jar.cookie ? { cookie: jar.cookie } : {}),
+      },
+      body: data !== undefined ? JSON.stringify(data) : raw,
+    });
+    const access = response.headers.getSetCookie().find((line) => line.startsWith("__Host-wedding_couple_access="));
+    if (access) jar.cookie = access.split(";")[0];
+    const isJson = (response.headers.get("content-type") ?? "").includes("json");
+    return { status: response.status, payload: isJson ? await response.json() : null, response };
+  }
+  async function coupleExpect(jar, path, options, status, label) {
+    const result = await coupleCall(jar, path, options);
+    if (result.status !== status) throw new Error(`${label}: expected HTTP ${status}, received ${result.status} ${JSON.stringify(result.payload)}`);
+    return result;
+  }
+  const acctPassword = `Couple-${randomBytes(9).toString("base64url")}9`;
+  const acctA = { cookie: "" };
+  const acctB = { cookie: "" };
+  const nobody = { cookie: "" };
+  const acctSignup = (name) => ({ groomName: `${name} Groom`, brideName: `${name} Bride`, email: `${name.toLowerCase()}-${randomBytes(4).toString("hex")}@example.test`, password: acctPassword, confirmPassword: acctPassword, phone: "+94 77 123 4567" });
+  const signupA = acctSignup("Kasun");
+  const signupB = acctSignup("Sandun");
+
+  await coupleExpect(nobody, "/api/account", {}, 401, "anonymous account read");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: signupA, origin: "https://evil.example" }, 403, "cross-site sign-up");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, password: "weak", confirmPassword: "weak" } }, 400, "weak password");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, groomName: "<img src=x onerror=alert(1)>" } }, 400, "markup in name");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, isAdmin: true } }, 400, "mass assignment");
+  const acctRegistered = await coupleExpect(acctA, "/api/couple-auth/register", { method: "POST", data: signupA }, 201, "couple A sign-up");
+  if (!acctA.cookie || JSON.stringify(acctRegistered.payload).includes("password")) throw new Error("Sign-up did not start a session or leaked a password.");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: signupA }, 409, "duplicate email");
+  await coupleExpect(acctB, "/api/couple-auth/register", { method: "POST", data: signupB }, 201, "couple B sign-up");
+
+  // A couple cookie is not an admin cookie.
+  const acctCrossRole = await fetch(`${baseUrl}/api/admin/payments`, { headers: { cookie: acctA.cookie } });
+  if (acctCrossRole.status !== 401) throw new Error("A couple session was accepted by an admin route.");
+
+  // Price the template, then pick it.
+  const acctPriced = await expectStatus("/api/admin/templates/royal-maroon", { method: "PUT", data: { name: "Royal Maroon", description: "Paid", theme: "classic", sections: ["hero", "details", "invitation"], category: "Traditional", price: 15000 } }, 200);
+  if (acctPriced.data.template.price !== 15000) throw new Error("Template price was not saved.");
+  await expectStatus("/api/admin/payment-settings", { method: "PUT", data: { accountName: "Wedding Studio", bankName: "Test Bank", accountNumber: "1234-5678", branch: "Kandy", instructions: "Use your names as the reference.", currency: "LKR" } }, 200);
+  const acctPublicTemplates = await (await fetch(`${baseUrl}/api/templates`)).json();
+  if (acctPublicTemplates.data.templates.find((item) => item.id === "royal-maroon")?.price !== 15000) throw new Error("Public gallery does not show the price.");
+
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.4\n") }, 400, "receipt before choosing a template");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "no-such-template" } }, 404, "unknown template");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 201, "choose template");
+  let acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account read")).payload.data;
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 404) throw new Error("An unpaid draft site is visible to the public.");
+  if (acctViewA.wedding.accessStatus !== "draft" || acctViewA.template.price !== 15000 || acctViewA.bank.accountNumber !== "1234-5678") throw new Error("Draft wedding, price or bank details missing.");
+
+  // Uploads: wrong types and scripted PDFs are refused; a real photo is accepted.
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("<html><script>alert(1)</script></html>") }, 415, "html receipt");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>") }, 415, "scripted pdf");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.alloc(6 * 1024 * 1024, 1) }, 413, "oversized receipt");
+  const acctReceiptPhoto = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
+  const acctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "receipt upload");
+  if (acctSubmitted.payload.data.payment.status !== "pending" || acctSubmitted.payload.data.payment.amount !== 15000) throw new Error("Payment request was not created as pending with the template price.");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 409, "secondPay receipt while pending");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "template change while pending");
+
+  // Admin sees it; the other couple cannot.
+  const pendingList = await expectStatus("/api/admin/payments?status=pending", {}, 200);
+  const payA = pendingList.data.payments.find((item) => item.couple?.email === signupA.email);
+  if (!payA || pendingList.data.pendingCount < 1) throw new Error("Admin payments list does not show the new receipt.");
+  const receiptRes = await fetch(`${baseUrl}${payA.receiptUrl}`, { headers: { cookie: sessionCookie } });
+  if (receiptRes.status !== 200 || receiptRes.headers.get("content-type") !== "image/jpeg" || !/sandbox/.test(receiptRes.headers.get("content-security-policy") ?? "")) throw new Error("Admin cannot view the receipt safely.");
+  const acctAnonReceipt = await fetch(`${baseUrl}${payA.receiptUrl}`);
+  if (acctAnonReceipt.status !== 401) throw new Error("Receipt is visible without signing in.");
+  const acctAdminReceipt = await fetch(`${baseUrl}${payA.receiptUrl}`, { headers: { cookie: acctB.cookie } });
+  if (acctAdminReceipt.status !== 401) throw new Error("A couple can read receipts through the admin route.");
+
+  // Reject needs a reason; then the couple can resubmit.
+  await expectStatus(`/api/admin/payments/${payA.id}/reject`, { method: "POST", data: { note: "" } }, 400);
+  await expectStatus(`/api/admin/payments/${payA.id}/reject`, { method: "POST", data: { note: "Amount does not match" } }, 200);
+  await expectStatus(`/api/admin/payments/${payA.id}/approve`, { method: "POST", data: {} }, 409);
+  acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account after reject")).payload.data;
+  if (acctViewA.payment.status !== "rejected" || acctViewA.payment.adminNote !== "Amount does not match" || acctViewA.wedding.accessStatus !== "draft") throw new Error("Rejection was not shown to the couple.");
+  const reacctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "resubmit");
+  if (!reacctSubmitted.payload.data.resubmitted) throw new Error("Resubmission was not marked.");
+  const secondPay = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === signupA.email);
+
+  // Approving twice at the same time approves once.
+  const acctApprovals = await Promise.all([1, 2].map(() => request(`/api/admin/payments/${secondPay.id}/approve`, { method: "POST", data: { note: "Thanks" } })));
+  if (acctApprovals.filter((item) => item.response.status === 200).length !== 1) throw new Error("A payment could be approved twice.");
+  acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account after approve")).payload.data;
+  if (acctViewA.wedding.accessStatus !== "active" || acctViewA.payment.status !== "approved") throw new Error("Approval did not unlock the wedding.");
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("An approved site is not public.");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "re-pick after approval");
+
+  // Tenant isolation: couple B sees only their own (empty) account and cannot read A's receipt.
+  const acctViewB = (await coupleExpect(acctB, "/api/account", {}, 200, "couple B account")).payload.data;
+  if (acctViewB.wedding || acctViewB.payment) throw new Error("Couple B can see another couple's wedding or payment.");
+  await coupleExpect(acctB, `/api/account/receipts/${randomBytes(16).toString("hex").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5")}`, {}, 404, "unknown receipt");
+
+  // A free template unlocks at once.
+  await expectStatus("/api/admin/templates/free-test", { method: "PUT", data: { name: "Free Test", description: "", theme: "rose", sections: ["hero"], price: 0 } }, 200);
+  await coupleExpect(acctB, "/api/account/wedding", { method: "POST", data: { templateId: "free-test" } }, 201, "free template");
+  if ((await coupleExpect(acctB, "/api/account", {}, 200, "free account")).payload.data.wedding.accessStatus !== "active") throw new Error("A free template did not unlock straight away.");
+
+  // Blocking signs the couple out and stops sign-in.
+  const accountList = await expectStatus("/api/admin/couples", {}, 200);
+  const listedAcctB = accountList.data.couples.find((item) => item.email === signupB.email);
+  await expectStatus(`/api/admin/couples/${listedAcctB.id}`, { method: "PATCH", data: { status: "blocked" } }, 200);
+  await coupleExpect(acctB, "/api/account", {}, 401, "blocked couple session");
+  await coupleExpect({ cookie: "" }, "/api/couple-auth/login", { method: "POST", data: { email: signupB.email, password: acctPassword } }, 403, "blocked sign-in");
+  await coupleExpect({ cookie: "" }, "/api/couple-auth/login", { method: "POST", data: { email: signupA.email, password: "wrong-password-1" } }, 401, "wrong couple password");
+  const acctRelogin = { cookie: "" };
+  await coupleExpect(acctRelogin, "/api/couple-auth/login", { method: "POST", data: { email: signupA.email, password: acctPassword } }, 200, "couple sign-in");
+  await coupleExpect(acctRelogin, "/api/couple-auth/logout", { method: "POST" }, 200, "couple sign-out");
+  await coupleExpect(acctRelogin, "/api/account", {}, 401, "after sign-out");
+
   const logout = await request("/api/auth/logout", { method: "POST" });
   if (logout.response.status !== 200) throw new Error("Admin logout failed.");
   sessionCookie = "";
@@ -704,7 +822,7 @@ try {
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;
