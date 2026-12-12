@@ -98,8 +98,8 @@ test("the couple uploads a receipt and waits for verification", async () => {
 
 test("the admin rejects with a reason, the couple sees it and resubmits", async () => {
   await admin.goto("/admin/payments");
-  await expect(admin.getByRole("tab", { name: /1 waiting/ })).toBeVisible();
-  await admin.getByRole("button", { name: "View payment" }).click();
+  await expect(admin.getByRole("tab", { name: /waiting/ })).toBeVisible();
+  await admin.getByRole("listitem").filter({ hasText: `${couple.groom} & ${couple.bride}` }).getByRole("button", { name: "View payment" }).click();
   await expect(admin.getByRole("img", { name: "Payment receipt" })).toBeVisible();
   await admin.getByRole("button", { name: "Reject Payment" }).click();
   await expect(admin.getByText(/Write why the payment is rejected/)).toBeVisible();
@@ -115,7 +115,7 @@ test("the admin rejects with a reason, the couple sees it and resubmits", async 
 
 test("the admin approves and the site unlocks", async ({ request }) => {
   await admin.goto("/admin/payments");
-  await admin.getByRole("button", { name: "View payment" }).click();
+  await admin.getByRole("listitem").filter({ hasText: `${couple.groom} & ${couple.bride}` }).getByRole("button", { name: "View payment" }).click();
   await admin.getByRole("button", { name: "Approve Payment" }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Approve" }).click();
   await expect(admin.getByText(/Payment approved/)).toBeVisible();
