@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_ENV, E2E_PORT } from "./e2e/env";
+import { E2E_ENV, E2E_PORT, REALTIME_ENV, REALTIME_PORT } from "./e2e/env";
 
 /**
  * Browser tests of the whole user journey, against a production build and an isolated database.
@@ -18,11 +18,20 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   use: { baseURL: `http://localhost:${E2E_PORT}`, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `node node_modules/next/dist/bin/next start -p ${E2E_PORT}`,
-    url: `http://localhost:${E2E_PORT}/api/health`,
-    env: E2E_ENV,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: "node realtime-server/server.mjs",
+      url: `http://localhost:${REALTIME_PORT}/health`,
+      env: REALTIME_ENV,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: `node node_modules/next/dist/bin/next start -p ${E2E_PORT}`,
+      url: `http://localhost:${E2E_PORT}/api/health`,
+      env: E2E_ENV,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });

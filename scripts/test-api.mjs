@@ -16,6 +16,8 @@ const email = `admin-${randomBytes(6).toString("hex")}@example.test`;
 let password = `Test-${randomBytes(18).toString("base64url")}!`;
 const secret = randomBytes(48).toString("base64url");
 let server;
+let realtimeServer;
+const realtimeSecret = randomBytes(36).toString("base64url");
 let sessionCookie = "";
 let serverOutput = "";
 
@@ -70,6 +72,7 @@ async function expectStatus(path, options, status) {
 }
 
 const port = await getFreePort();
+const realtimePort = await getFreePort();
 const baseUrl = `http://localhost:${port}`;
 const appEnv = {
   ...process.env,
@@ -88,9 +91,18 @@ const appEnv = {
   NODE_OPTIONS: "--import ./scripts/fake-senders.mjs",
   SEND_DAILY_CAP: "6",
   LOGIN_ATTEMPT_LIMIT: "60",
+  // Live notifications through our own WebSocket server.
+  REALTIME_PROVIDER: "ws",
+  REALTIME_SERVER_URL: `http://127.0.0.1:${realtimePort}`,
+  REALTIME_SERVER_SECRET: realtimeSecret,
 };
 
 try {
+  realtimeServer = spawn(process.execPath, ["realtime-server/server.mjs"], { env: { ...process.env, REALTIME_SERVER_SECRET: realtimeSecret, PORT: String(realtimePort) }, stdio: ["ignore", "pipe", "pipe"] });
+  await new Promise((resolve, reject) => {
+    realtimeServer.stdout.on("data", (chunk) => { if (String(chunk).includes("listening")) resolve(); });
+    realtimeServer.on("exit", (code) => reject(new Error(`Realtime server exited (${code}).`)));
+  });
   await run(process.execPath, ["scripts/create-admin.mjs"], appEnv);
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     env: appEnv,
@@ -749,6 +761,30 @@ try {
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("<html><script>alert(1)</script></html>") }, 415, "html receipt");
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>") }, 415, "scripted pdf");
   await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.alloc(6 * 1024 * 1024, 1) }, 413, "oversized receipt");
+  // Live notifications: the admin dashboard and the couple dashboard each listen on their own channel only.
+  async function listenWith(cookie, as = "") {
+    const ticket = await (await fetch(`${baseUrl}/api/realtime/token${as}`, { headers: { cookie } })).json();
+    if (ticket.data?.provider !== "ws") throw new Error(`Expected a WebSocket ticket, got ${JSON.stringify(ticket)}`);
+    return new Promise((resolve, reject) => {
+      const socket = new WebSocket(ticket.data.url);
+      const received = [];
+      socket.onmessage = (message) => { const parsed = JSON.parse(message.data); if (parsed.event === "ready") resolve({ socket, received, channel: ticket.data.channel }); else received.push(parsed); };
+      socket.onerror = () => reject(new Error("Realtime connection refused."));
+    });
+  }
+  const waitFor = async (listener, event) => {
+    for (let i = 0; i < 50 && !listener.received.some((item) => item.event === event); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const found = listener.received.find((item) => item.event === event);
+    if (!found) throw new Error(`Live event ${event} never arrived on ${listener.channel}.`);
+    return found;
+  };
+  if ((await fetch(`${baseUrl}/api/realtime/token`)).status !== 401) throw new Error("A live ticket was issued without signing in.");
+  const adminLive = await listenWith(sessionCookie);
+  const coupleLive = await listenWith(acctA.cookie, "?as=couple");
+  if (adminLive.channel !== "admin" || !/^couple-/.test(coupleLive.channel)) throw new Error("Live channels were not assigned by role.");
+  const coupleAsAdmin = await (await fetch(`${baseUrl}/api/realtime/token`, { headers: { cookie: acctA.cookie } })).json();
+  if (coupleAsAdmin.data.channel === "admin") throw new Error("A couple was given the admin channel.");
+
   const acctReceiptPhoto = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
   const acctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "receipt upload");
   if (acctSubmitted.payload.data.payment.status !== "pending" || acctSubmitted.payload.data.payment.amount !== 15000) throw new Error("Payment request was not created as pending with the template price.");
@@ -774,13 +810,23 @@ try {
   if (acctViewA.payment.status !== "rejected" || acctViewA.payment.adminNote !== "Amount does not match" || acctViewA.wedding.accessStatus !== "draft") throw new Error("Rejection was not shown to the couple.");
   const reacctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "resubmit");
   if (!reacctSubmitted.payload.data.resubmitted) throw new Error("Resubmission was not marked.");
+  const submittedEvent = await waitFor(adminLive, "payment.submitted");
+  if (submittedEvent.data.couple !== `${signupA.groomName} & ${signupA.brideName}` || submittedEvent.data.template !== "Royal Maroon") throw new Error("The admin's live payment event has the wrong details.");
+  await waitFor(coupleLive, "payment.rejected");
+  await waitFor(adminLive, "payment.resubmitted");
+  if (coupleLive.received.some((item) => item.event.startsWith("payment.submitted")) || adminLive.received.some((item) => item.event === "payment.rejected")) throw new Error("A live event reached the wrong channel.");
   const secondPay = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === signupA.email);
 
   // Approving twice at the same time approves once.
+  const approvalsLive = coupleLive.received.length;
   const acctApprovals = await Promise.all([1, 2].map(() => request(`/api/admin/payments/${secondPay.id}/approve`, { method: "POST", data: { note: "Thanks" } })));
   if (acctApprovals.filter((item) => item.response.status === 200).length !== 1) throw new Error("A payment could be approved twice.");
   acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account after approve")).payload.data;
   if (acctViewA.wedding.accessStatus !== "active" || acctViewA.payment.status !== "approved") throw new Error("Approval did not unlock the wedding.");
+  const approvedEvent = await waitFor(coupleLive, "payment.approved");
+  if (approvedEvent.data.template !== "Royal Maroon" || coupleLive.received.slice(approvalsLive).filter((item) => item.event === "payment.approved").length !== 1) throw new Error("The couple's approval event was wrong or sent twice.");
+  adminLive.socket.close();
+  coupleLive.socket.close();
   if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("An approved site is not public.");
   await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "re-pick after approval");
 
@@ -856,11 +902,12 @@ try {
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;
 } finally {
+  if (realtimeServer && realtimeServer.exitCode === null) realtimeServer.kill();
   if (server && server.exitCode === null) {
     server.kill("SIGTERM");
     await new Promise((resolve) => server.once("exit", resolve));

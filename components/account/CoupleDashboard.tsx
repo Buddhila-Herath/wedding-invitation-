@@ -7,6 +7,10 @@ import { CheckCircle2, Clock, ExternalLink, LogOut, Upload, XCircle } from "luci
 import { coupleRequest } from "@/lib/couple-client";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
+import SoundToggle from "@/components/realtime/SoundToggle";
+import { playChime } from "@/components/realtime/sound";
+import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
+import { coupleAlert } from "@/components/realtime/messages";
 import type { WeddingTemplateDefinition } from "@/lib/types";
 
 export type AccountData = {
@@ -41,6 +45,18 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
   const load = useCallback(() => {
     coupleRequest<AccountData>("/api/account").then(setAccount).catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Unable to load your account."));
   }, []);
+
+  const live = useLiveEvents({
+    as: "couple",
+    onEvent: (message: LiveEvent) => {
+      const alert = coupleAlert(message);
+      if (!alert) return;
+      toast[alert.tone](alert.text);
+      playChime();
+      load();
+    },
+    poll: load,
+  });
 
   useEffect(() => {
     load();
@@ -116,6 +132,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
           </div>
         </header>
 
+        <SoundToggle status={live} />
         <StatusBanner account={account} />
 
         {needsPayment && account.template && (

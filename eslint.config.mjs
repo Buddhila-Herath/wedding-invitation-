@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated test output and the realtime server's own dependencies.
+    "e2e-report/**",
+    "e2e-results/**",
+    "realtime-server/node_modules/**",
   ]),
 ]);
 

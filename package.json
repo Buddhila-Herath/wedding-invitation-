@@ -13,7 +13,8 @@
     "admin:init": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
     "wedding:seed:local": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-local-wedding.mjs",
     "db:local": "node scripts/local-db.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "realtime:local": "node --env-file-if-exists=.env.local realtime-server/server.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

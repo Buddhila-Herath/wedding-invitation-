@@ -6,6 +6,9 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 
 import { rsvpSchema } from "@/lib/validations/rsvp";
 import Guest from "@/models/Guest";
+import Wedding from "@/models/Wedding";
+import { createGreeting } from "@/lib/guests/greetings";
+import { notifyCouple } from "@/lib/server/notify";
 import { invalidMessage } from "@/lib/validations/plain-text";
 
 /** Public: the private invitation token is what authorises the reply. */
@@ -33,6 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       { returnDocument: "after", runValidators: true },
     ).lean();
     if (!guest) return jsonError("Invitation not found.", 404);
+    const owner = await Wedding.findById(guest.weddingId ?? "primary").select("coupleId").lean<{ coupleId?: string }>();
+    await notifyCouple(owner?.coupleId, "rsvp.received", { guest: createGreeting(guest).replace(/^Dear\s+|,$/g, ""), attending: parsed.data.attending, count: reply.rsvpCount });
     return NextResponse.json({ success: true, data: reply });
   } catch (error) {
     console.error("Saving RSVP failed:", error);

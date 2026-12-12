@@ -4,7 +4,7 @@ Snapshot of everything built so far: roles, flows, every form and its fields, da
 
 Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, MongoDB/Mongoose, zod, jose, bcryptjs, gsap. Tests: node test runner, API integration script, Playwright (browser).
 
-Last updated after **phase B** of the marketplace plan (couple accounts, paid templates, payment approval, couple dashboard). Realtime notifications and PWA are next (see section 14).
+Last updated after **phase C** of the marketplace plan (couple accounts, paid templates, payment approval, couple dashboard, live notifications). PWA and push are next (see section 14).
 
 ---
 
@@ -295,16 +295,29 @@ Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Weddin
 
 ---
 
+## 9.1 Live notifications (phase C)
+| Event | Who hears it | What they see |
+| --- | --- | --- |
+| Receipt sent / corrected receipt | Admin (`admin` channel) | Toast "New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”.", chime, Payments badge and list update |
+| Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, chime, dashboard updates |
+| Guest RSVP / wish | The owning couple | Toast "Sandun replied: coming (2)." / "… left you a wish." |
+
+- Provider chosen with `REALTIME_PROVIDER`: **ws** (own server, `realtime-server/`, Node + `ws`, deployable on Render/Railway/VPS), **ably** (Ably REST publish + server-signed token, browsers use Ably's SSE endpoint, no SDK), **none** (default). If the connection fails or is `none`, dashboards check every 30 s instead.
+- `/api/realtime/token` gives a signed-in admin or couple a 1-hour ticket for **its own channel only**. The WebSocket server checks the ticket, accepts publishes only with `REALTIME_SERVER_SECRET`, drops dead connections every 30 s. CSP `connect-src` allows only the configured service.
+- **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page and the couple dashboard. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
+
 ## 10. UI helpers
 In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, **TimePicker**, pointer cursors, venue suggestions, map picker.
 
 ---
 
 ## 11. Environment variables
-`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
+`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
 
 ## 12. Commands
-`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | admin:init | wedding:seed:local`
+`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | admin:init | wedding:seed:local`
+
+- `realtime:local` runs the WebSocket server on :4100 using `.env.local` (`cd realtime-server && npm install` once).
 
 - `db:local` runs a real MongoDB on 127.0.0.1:27017 without installing it (data in `.local-db/`).
 - `test:integration` and `test:e2e` need `db:local` running and a fresh `npm run build`. `test:e2e` drives Chromium through the full admin → couple → guest journey (`e2e/journey.spec.ts`).
@@ -318,5 +331,4 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 - No online payment gateway: couples pay by bank transfer and upload a receipt.
 
 ## 14. Next (planned)
-- **Phase C:** realtime notifications (new receipt → admin toast, sound and badge; approval/rejection → couple), pluggable provider: own WebSocket server or Ably (`REALTIME_PROVIDER`), with a polling fallback; notification sound setting and test button.
 - **Phase D:** installable PWA (manifest, icons, service worker, offline page) and web push notifications for admin and couples.

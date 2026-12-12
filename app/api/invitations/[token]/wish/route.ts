@@ -9,6 +9,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
+import { notifyCouple } from "@/lib/server/notify";
 import { invalidMessage } from "@/lib/validations/plain-text";
 
 const schema = z.object({ message: plainText(300).refine((value) => value.length > 0, "Write a message first") }).strict();
@@ -34,6 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
     const name = [guest.primaryGuestName, guest.secondaryGuestName].filter(Boolean).join(" & ") || guest.familyName || "A guest";
     await Wish.findOneAndUpdate({ guestId: guest._id }, { weddingId, name, message: parsed.data.message }, { upsert: true, runValidators: true });
+    const owner = await Wedding.findById(weddingId).select("coupleId").lean<{ coupleId?: string }>();
+    await notifyCouple(owner?.coupleId, "wish.received", { name });
     return NextResponse.json({ success: true, data: { name, message: parsed.data.message } });
   } catch (error) {
     console.error("Saving a wish failed:", error);

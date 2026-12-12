@@ -6,6 +6,10 @@ import { ArrowLeft, Check, FileText, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import SoundToggle from "@/components/realtime/SoundToggle";
+import { playChime } from "@/components/realtime/sound";
+import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
+import { paymentAlert } from "@/components/realtime/messages";
 
 type Payment = {
   id: string; status: "pending" | "approved" | "rejected"; templateName: string; amount: number; currency: string;
@@ -41,6 +45,17 @@ export default function PaymentsManager() {
   }, [toast]);
 
   useEffect(loadPayments, [loadPayments]);
+  const live = useLiveEvents({
+    as: "admin",
+    onEvent: (message: LiveEvent) => {
+      const text = paymentAlert(message);
+      if (!text) return;
+      toast.info(text);
+      playChime();
+      loadPayments();
+    },
+    poll: loadPayments,
+  });
   useEffect(() => { if (tab === "couples") loadCouples(); }, [tab, loadCouples]);
   useEffect(() => {
     if (tab === "bank" && !bank) request<{ settings: Bank }>("/api/admin/payment-settings").then((data) => setBank(data.settings)).catch(() => toast.error("Unable to load bank details."));
@@ -94,7 +109,10 @@ export default function PaymentsManager() {
     <main className="min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F] sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Link className="inline-flex items-center gap-2 text-sm text-[#70695D]" href="/admin/weddings"><ArrowLeft size={15} />Wedding sites</Link>
-        <h1 className="mt-3 font-serif text-3xl">Payments and couples</h1>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+          <h1 className="font-serif text-3xl">Payments and couples</h1>
+          <SoundToggle status={live} />
+        </div>
         <div className="mt-5 flex flex-wrap gap-2" role="tablist">
           {([["payments", `Payments${pendingCount ? ` (${pendingCount} waiting)` : ""}`], ["couples", "Couple accounts"], ["bank", "Bank details"]] as const).map(([key, label]) => (
             <button aria-selected={tab === key} className={`rounded-full border px-4 py-2 text-sm ${tab === key ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={key} onClick={() => setTab(key)} role="tab" type="button">{label}</button>

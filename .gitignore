@@ -48,3 +48,4 @@ next-env.d.ts
 /.playwright-mcp/
 /e2e-report/
 /e2e-results/
+/realtime-server/node_modules/

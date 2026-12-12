@@ -1,5 +1,8 @@
 /** Settings shared by the test server and the tests. The database is thrown away at the start of every run. */
 export const E2E_PORT = 3200;
+export const REALTIME_PORT = 4200;
+const REALTIME_SECRET = "e2e-only-realtime-secret-0123456789-abcdefghij";
+export const REALTIME_ENV: Record<string, string> = { REALTIME_SERVER_SECRET: REALTIME_SECRET, PORT: String(REALTIME_PORT) };
 const base = (process.env.E2E_MONGODB_URI ?? "mongodb://127.0.0.1:27017").replace(/\/+$/, "");
 export const E2E_DB_URI = `${base}/wi_e2e`;
 export const ADMIN = { email: "e2e-admin@example.test", password: "E2E-admin-password-1" };
@@ -12,4 +15,7 @@ export const E2E_ENV: Record<string, string> = {
   ADMIN_PASSWORD: ADMIN.password,
   LOGIN_ATTEMPT_LIMIT: "100",
   NODE_ENV: "production",
+  REALTIME_PROVIDER: "ws",
+  REALTIME_SERVER_URL: `http://localhost:${REALTIME_PORT}`,
+  REALTIME_SERVER_SECRET: REALTIME_SECRET,
 };

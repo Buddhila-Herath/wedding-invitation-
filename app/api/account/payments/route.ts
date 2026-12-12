@@ -9,6 +9,7 @@ import { allowRequest } from "@/lib/server/rate-limit";
 import { canSubmitPayment } from "@/lib/validations/couple";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
 import PaymentRequest from "@/models/PaymentRequest";
+import { notifyAdmin } from "@/lib/server/notify";
 import Wedding from "@/models/Wedding";
 
 /** The couple sends their bank receipt (raw file body) for the template on their wedding. */
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
       receiptFileId,
     });
     await Wedding.updateOne({ _id: wedding._id, coupleId: couple._id }, { $set: { accessStatus: "payment_pending" } });
+    await notifyAdmin(previous ? "payment.resubmitted" : "payment.submitted", { paymentId: payment.id, couple: `${couple.groomName} & ${couple.brideName}`, template: template.name });
     await audit({ action: "payment_submit", outcome: "success", actor: `account:${couple._id}`, weddingId: wedding._id, detail: previous ? "resubmitted" : "first receipt" });
     return NextResponse.json({ success: true, data: { payment: paymentView(payment.toObject()), resubmitted: Boolean(previous) } }, { status: 201 });
   } catch (error) {

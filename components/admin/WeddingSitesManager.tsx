@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, Copy, Plus } from "lucide-react";
@@ -8,7 +8,10 @@ import PhotoCleanup from "@/components/admin/PhotoCleanup";
 import { request } from "@/lib/api-client";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { useStatusToasts } from "@/components/ui/Toast";
+import { useStatusToasts, useToast } from "@/components/ui/Toast";
+import { playChime } from "@/components/realtime/sound";
+import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
+import { paymentAlert } from "@/components/realtime/messages";
 
 export default function WeddingSitesManager() {
   const router = useRouter();
@@ -30,9 +33,22 @@ export default function WeddingSitesManager() {
   const [notice, setNotice] = useState("");
   useStatusToasts(error, notice);
   const [pendingPayments, setPendingPayments] = useState(0);
-  useEffect(() => {
+  const toast = useToast();
+  const loadPending = useCallback(() => {
     request<{ pendingCount: number }>("/api/admin/payments?status=pending").then((data) => setPendingPayments(data.pendingCount)).catch(() => undefined);
   }, []);
+  useEffect(loadPending, [loadPending]);
+  useLiveEvents({
+    as: "admin",
+    onEvent: (message: LiveEvent) => {
+      const text = paymentAlert(message);
+      if (!text) return;
+      toast.info(`${text} Open Payments to review it.`);
+      playChime();
+      loadPending();
+    },
+    poll: loadPending,
+  });
 
   useEffect(() => {
     const controller = new AbortController();

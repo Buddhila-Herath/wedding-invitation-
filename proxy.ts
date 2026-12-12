@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://images.unsplash.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self' data:",
-    "connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io",
+    `connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io${realtimeSources()}`,
     "media-src 'self' blob:",
     "frame-src https://www.openstreetmap.org",
     "worker-src 'self' blob:",
@@ -37,6 +37,19 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   return response;
+}
+
+/** The live-notification service the dashboards may connect to (see lib/server/realtime). Kept inline: the proxy runs before the app. */
+function realtimeSources() {
+  const kind = (process.env.REALTIME_PROVIDER ?? "").trim().toLowerCase();
+  if (kind === "ably") return " https://realtime.ably.io";
+  if (kind !== "ws") return "";
+  const url = process.env.REALTIME_PUBLIC_URL?.trim() || process.env.REALTIME_SERVER_URL?.trim();
+  try {
+    return url ? ` ${new URL(url.replace(/^http/, "ws")).origin}` : "";
+  } catch {
+    return "";
+  }
 }
 
 export const config = {
