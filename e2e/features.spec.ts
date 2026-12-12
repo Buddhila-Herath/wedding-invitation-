@@ -128,23 +128,29 @@ test.describe("venue location: any one way is enough", () => {
     await couple.getByRole("button", { name: "Save wedding details" }).click();
     await expect(couple.getByText("Your website is saved.").last()).toBeVisible();
   }
-  async function siteMap() {
+  /** What the invitation's venue section shows once the wedding's own data has loaded. */
+  async function siteMap(expected: RegExp | string) {
     const site = (await (await api.get("/api/account")).json()).data.wedding.slug;
     const page = await couple.context().newPage();
     await page.goto(`/weddings/${site}`);
-    // The page loads its data and re-renders; wait for whichever the venue section ends up showing.
-    const either = page.locator('#location iframe, #location [data-testid="map-placeholder"]').first();
-    await either.waitFor({ state: "attached" });
-    const frame = page.locator("#location iframe");
-    const result = (await frame.count()) ? await frame.getAttribute("src") : "placeholder";
+    // The couple's names come from the saved wedding, so the data has arrived when they show.
+    await expect(page.getByText("Isuru").first()).toBeAttached();
+    const read = async () => {
+      const frame = page.locator("#location iframe");
+      if (await frame.count()) return (await frame.getAttribute("src")) ?? "";
+      return (await page.locator('#location [data-testid="map-placeholder"]').count()) ? "placeholder" : "";
+    };
+    await expect.poll(read, { timeout: 10_000 }).toMatch(expected);
+    // Still the same a moment later (not a loading state).
+    await page.waitForTimeout(500);
+    expect(await read()).toMatch(expected);
     await page.close();
-    return result;
   }
 
   test("nothing set: the invitation shows a 'to be announced' card, not a blank map", async () => {
     await openEditor();
     await save();
-    expect(await siteMap()).toBe("placeholder");
+    await siteMap(/^placeholder$/);
   });
 
   test("only typed coordinates: the map shows that point", async () => {
@@ -152,7 +158,7 @@ test.describe("venue location: any one way is enough", () => {
     await couple.getByRole("spinbutton", { name: "Latitude" }).fill("7.2906");
     await couple.getByRole("spinbutton", { name: "Longitude" }).fill("80.6337");
     await save();
-    expect(await siteMap()).toMatch(/openstreetmap\.org\/export\/embed\.html\?.*marker=7\.2906%2C80\.6337/);
+    await siteMap(/openstreetmap\.org\/export\/embed\.html\?.*marker=7\.2906%2C80\.6337/);
   });
 
   test("only a Google Maps link: the pin is placed for you", async () => {
@@ -161,7 +167,7 @@ test.describe("venue location: any one way is enough", () => {
     await expect(couple.getByText("Pin placed from your Google Maps link.")).toBeVisible();
     await expect(couple.getByRole("spinbutton", { name: "Latitude" })).toHaveValue("7.2716");
     await save();
-    expect(await siteMap()).toMatch(/marker=7\.2716%2C80\.6337/);
+    await siteMap(/marker=7\.2716%2C80\.6337/);
   });
 
   test("only the venue name and address: the map searches for it", async () => {
@@ -169,7 +175,7 @@ test.describe("venue location: any one way is enough", () => {
     await couple.getByRole("textbox", { name: "Venue name" }).fill("Grand Ballroom");
     await couple.getByRole("textbox", { name: "Venue address" }).fill("Kandy");
     await save();
-    expect(await siteMap()).toBe("https://www.google.com/maps?q=Grand%20Ballroom%20Kandy&output=embed");
+    await siteMap(/^https:\/\/www\.google\.com\/maps\?q=Grand%20Ballroom%20Kandy&output=embed$/);
   });
 });
 
