@@ -62,7 +62,7 @@ test("a visitor sees the price, selects the template and signs up", async () => 
   await couplePage.goto("/templates");
   await expect(couplePage.getByText("LKR 15,000").first()).toBeVisible();
   await couplePage.getByRole("button", { name: /Royal Maroon/ }).click();
-  await couplePage.getByRole("link", { name: "Select This Template" }).click();
+  await couplePage.getByRole("dialog").getByRole("link", { name: "Select This Template" }).click();
   await expect(couplePage).toHaveURL(/\/couple\/login/);
 
   await couplePage.getByRole("link", { name: "Create an account" }).click();

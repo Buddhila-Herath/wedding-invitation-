@@ -49,7 +49,16 @@ function features({ style = {}, sections }: WeddingTemplateDefinition) {
   ].filter((item): item is string => Boolean(item));
 }
 
-export default function TemplateGallery() {
+/** Picking a template remembers it through sign-up (see CoupleAuthForm / CoupleDashboard). */
+function remember(id: string) {
+  try { sessionStorage.setItem("chosenTemplate", id); } catch { /* storage may be blocked */ }
+}
+
+/**
+ * The template gallery. `variant="section"` is the short version for the home page:
+ * the first few templates and a link to all of them.
+ */
+export default function TemplateGallery({ variant = "page", limit }: { variant?: "page" | "section"; limit?: number } = {}) {
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
   const [category, setCategory] = useState("All");
   const [currency, setCurrency] = useState("LKR");
@@ -73,39 +82,52 @@ export default function TemplateGallery() {
   }, [selected]);
 
   const categories = ["All", ...new Set((templates ?? []).map((template) => template.category).filter((item): item is string => Boolean(item)))];
-  const shown = (templates ?? []).filter((template) => category === "All" || template.category === category);
+  const filtered = (templates ?? []).filter((template) => category === "All" || template.category === category);
+  const shown = limit ? filtered.slice(0, limit) : filtered;
+  const section = variant === "section";
+  const Frame = section ? "section" : "main";
 
   return (
-    <main className="min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6">
+    <Frame aria-labelledby={section ? "templates-heading" : undefined} className={section ? "bg-[#F7F4EE] px-4 py-16 text-[#29251F] sm:px-6" : "min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6"} id={section ? "templates" : undefined}>
       <div className="mx-auto max-w-6xl">
         <header className="text-center">
-          <h1 className="font-serif text-3xl sm:text-4xl">Wedding invitation templates</h1>
+          {section
+            ? <h2 className="font-serif text-3xl sm:text-4xl" id="templates-heading">Make your own wedding website</h2>
+            : <h1 className="font-serif text-3xl sm:text-4xl">Wedding invitation templates</h1>}
           <p className="mt-2 text-sm text-[#70695D]">Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed.</p>
         </header>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by style">
+        {!section && <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by style">
           {categories.map((item) => (
             <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item}</button>
           ))}
-        </div>
+        </div>}
 
         {error && <p className="mt-6 text-center text-sm text-red-700" role="alert">{error}</p>}
         {!templates && !error && <p className="mt-10 text-center text-sm text-[#81796C]">Loading templates...</p>}
 
         <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {shown.map((template) => (
-            <li key={template.id}>
-              <button className="group block w-full text-left" onClick={() => setSelected(template)} type="button">
+            <li className="flex flex-col" key={template.id}>
+              <button aria-label={`${template.name} details`} className="group block w-full text-left" onClick={() => setSelected(template)} type="button">
                 <span className="block overflow-hidden rounded-xl border border-[#E8E1D4] shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
                   <Art template={template} />
                 </span>
                 <span className="mt-2 block text-sm font-medium">{template.name}</span>
                 <span className="block text-xs text-[#81796C]">{template.category}</span>
+                {template.description && <span className="mt-1 line-clamp-2 block text-xs text-[#70695D]">{template.description}</span>}
                 <span className="block text-sm font-semibold">{template.price ? `${currency} ${template.price.toLocaleString()}` : "Free"}</span>
               </button>
+              <span className="mt-2 flex flex-wrap gap-1.5">
+                <Link className="inline-flex items-center gap-1 rounded-full border border-[#E6E0D4] bg-white px-2.5 py-1 text-xs" href={`/templates/${encodeURIComponent(template.id)}`} target="_blank"><Eye size={12} aria-hidden="true" />View Preview</Link>
+                <Link className="rounded-full bg-[#302B22] px-2.5 py-1 text-xs text-white" href={`/couple/dashboard?template=${encodeURIComponent(template.id)}`} onClick={() => remember(template.id)}>Select This Template</Link>
+              </span>
             </li>
           ))}
         </ul>
+        {section && templates && templates.length > shown.length && (
+          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href="/templates">See all {templates.length} templates</Link></p>
+        )}
       </div>
 
       {selected && (
@@ -123,7 +145,7 @@ export default function TemplateGallery() {
                 {features(selected).map((feature) => <li className="flex gap-2" key={feature}><Check className="mt-0.5 shrink-0 text-emerald-700" size={15} />{feature}</li>)}
               </ul>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/couple/dashboard?template=${encodeURIComponent(selected.id)}`} onClick={() => { try { sessionStorage.setItem("chosenTemplate", selected.id); } catch { /* storage may be blocked */ } }}>Select This Template</Link>
+                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/couple/dashboard?template=${encodeURIComponent(selected.id)}`} onClick={() => remember(selected.id)}>Select This Template</Link>
                 <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
               </div>
               <p className="mt-3 text-xs text-[#81796C]">You will be asked to sign in or create a free account. The preview is free; editing unlocks after payment is approved.</p>
@@ -131,6 +153,6 @@ export default function TemplateGallery() {
           </div>
         </dialog>
       )}
-    </main>
+    </Frame>
   );
 }

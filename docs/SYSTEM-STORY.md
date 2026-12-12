@@ -159,7 +159,7 @@ Twelve templates come built in (`lib/wedding/default-templates.ts`), including C
 
 ## 6. Chapter 2: A couple walks in and looks around
 
-**What the couple sees.** On `/templates` every template is a card showing a preview, name, category and **price** (for example "LKR 15,000" or "Free"). Clicking a card opens details with **Select This Template** and **Preview**. The preview (`/templates/<id>`) shows the full website design with sample content and can be shared.
+**What the couple sees.** The **home page** shows eight templates under "Make your own wedding website" with **See all templates**; `/templates` shows them all with category filters. Every card shows a preview, name, category, short description, **price** (for example "LKR 15,000" or "Free") and two buttons: **View Preview** and **Select This Template**. Clicking the card itself opens more details. The preview (`/templates/<id>`) shows the full website design with sample content and can be shared.
 
 **Behind the screen.** `app/api/templates` lists the built-in templates merged with the admin's saved ones, and adds the currency from the bank settings. Previews are public; using a template needs an account and an approved payment.
 
@@ -280,13 +280,13 @@ The template field is locked to the template they bought. **Save wedding details
 
 - Numbers at the top: **Invitations, People coming, Accepted, Not coming, No reply**.
 - **Add a guest**: invitation for one person, a couple or a family; guest name; partner's name (couple); family name (family); WhatsApp number (optional); email (optional).
-- **Import from a spreadsheet**: an Excel (.xlsx) or CSV file. Accepted headings in any order: `Name`/`Guest name`, `Second name`/`Family name`, `Type`, `Email`, `Phone`/`Mobile`. Names already on the list are skipped. **Example file** shows the layout.
+- **Import from a spreadsheet**: an Excel (.xlsx) or CSV file. Accepted headings in any order: `Name`/`Guest name`, `Second name`/`Family name`, `Type`, `Email`, `Phone`/`Mobile`. **Example file** shows the layout. Choosing a file first shows a **preview**: how many rows are ready, which rows have problems (with the row number and the reason, such as "A couple needs a second name" or "Email is not valid") and which are already on the list. Nothing is saved until **Import N guests** is pressed; rows with problems are left out and can be fixed and imported later. **Cancel** imports nothing.
 - **Download list for Excel**: an export with names, type, contact, invitation and reply status, number attending and message.
-- The list: search, filter by reply, and for each guest **Send again** (new link), **Edit** and **Remove**.
+- The list: search, filter by reply, and for each guest **Send again** (new link), **Switch off link** / **Switch on link**, **Edit** and **Remove**.
 - **Messages and wishes**: every RSVP message and wish, plus the switch for the public wishes wall.
 
 **Behind the screen.**
-- Import (`lib/server/import-guests.ts`) checks every row like a normal guest before saving anything.
+- Import has three modes (`lib/server/import-guests.ts`, rows checked by `lib/guests/import-check.ts`): `preview` checks and reports every row and saves nothing; `valid` adds only the good rows (used after the preview is confirmed); the default adds all rows or none if any row has a problem. Up to 300 rows per file.
 - The export (`lib/server/export-guests.ts`) adds a mark so Excel opens it correctly. Any cell starting with `=`, `+`, `-` or `@` gets an apostrophe so it cannot run as a formula ("CSV injection").
 - A list holds up to 1000 guests.
 
@@ -306,7 +306,7 @@ When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's s
 - The link is 43 random characters (256 bits). It contains **no name, no phone number and no database ID**, so it cannot be guessed or worked out.
 - The database stores only a **SHA-256 hash** of it. Even someone with a copy of the database cannot rebuild the links.
 - That is why a new guest's link is **shown once**. If it is lost, **Send again** makes a new one and the old one stops working.
-- The admin can also **revoke** a link (switch it off) and **reactivate** it.
+- The couple (and the admin) can **switch a link off** ("revoke": the guest sees "not found", their reply is kept) and **switch it on** again. `/api/couple/me/guests/<id>/revoke` and `/reactivate` look the guest up only inside the couple's own wedding.
 - The couple can copy the link, open WhatsApp with a ready message (`https://wa.me/<number>?text=…`), or send by email.
 
 ---
@@ -498,9 +498,9 @@ The `suspended` state is already respected everywhere (the site is hidden and th
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| **Unit tests** (43) | `npm test` | Validation rules, payment state rules, receipt checks, guest greetings, CSV safety, realtime channels and Ably signing, a real WebSocket server (only signed tickets connect, each hears only its own channel), push endpoint allowlist, manifest, service worker rules, and code-wide security rules (every changing route checks origin, every admin route checks the admin, no unsafe HTML, no secrets in browser code) |
+| **Unit tests** (46) | `npm test` | Validation rules, payment state rules, receipt checks, guest greetings, CSV safety, realtime channels and Ably signing, a real WebSocket server (only signed tickets connect, each hears only its own channel), push endpoint allowlist, manifest, service worker rules, and code-wide security rules (every changing route checks origin, every admin route checks the admin, no unsafe HTML, no secrets in browser code) |
 | **Integration** | `npm run test:integration` | Starts the real app against a fresh database, plus the realtime server and a fake HTTPS push service, and calls the API like an attacker and like real users: sign-in and lock-outs, two-step sign-in, headers, uploads, injection and XSS, sizes, audit, guests and links, couple accounts, receipts, reject → resubmit → approve, double approval, isolation between couples, blocking, the couple dashboard, live events on the right channels, signed and encrypted push, cleanup of gone devices |
-| **Browser (end to end)** (28) | `npm run test:e2e` | A real Chromium browser: the full journey (admin → couple sign-up → payment → reject → resubmit → approve → website edit → guest → guest reply → couple sees it → isolation → sign out, no console errors); both dashboards updating live without reloading and the sound setting; the installable app, offline behaviour and the notification switch; and the role-by-role access-control attack suite |
+| **Browser (end to end)** (32) | `npm run test:e2e` | A real Chromium browser: the full journey (admin → couple sign-up → payment → reject → resubmit → approve → website edit → guest → guest reply → couple sees it → isolation → sign out, no console errors); both dashboards updating live without reloading and the sound setting; the installable app, offline behaviour and the notification switch; the role-by-role access-control attack suite; and the home-page templates, the guest import preview and switching a guest's link off and on |
 
 Each browser run uses its own throwaway database (`wi_e2e`) and the production build. Before them run `npm run db:local` and `npm run build`.
 
@@ -582,9 +582,6 @@ From the original plan, these are still open:
 
 | Item | Today |
 | --- | --- |
-| Template cards also on the **home page** | Only on `/templates` |
-| Guest import **preview with errors**, then confirm | Imports straight away; one bad row stops the file |
-| Couple can **revoke** a single guest link | Only new link or remove (admin can revoke) |
 | **Sinhala greeting** ("ආදරණීය සඳුන්, …") | English greetings only |
 | **View Payment** button inside the admin's pop-up | Text only; the list updates on the Payments page |
 | Couple notification when **sending invitations finishes or fails**; admin **push** for security alerts | Not sent (security alerts go by email) |

@@ -25,7 +25,7 @@ Last updated after **phase D**, the last phase of the marketplace plan: couple a
 ### Pages
 | Route | Purpose |
 | --- | --- |
-| `/` | Primary wedding site (the wedding with `showOnHome`, or the legacy "primary" record) |
+| `/` | Primary wedding site (the wedding with `showOnHome`, or the legacy "primary" record), plus 8 template cards above the footer |
 | `/weddings/[slug]` | Public site of one couple |
 | `/invite/[token]` | Guest's personalised invitation |
 | `/couple/[token]` | Couple's guest dashboard via private link |
@@ -214,7 +214,8 @@ Couple page (`CoupleGuests`, `CoupleTemplates`):
 - **Add a guest / Edit guest form:** Invitation for (One person / A couple / A family), Guest name, Partner's name (couple), Family name optional (family), WhatsApp number optional, Email optional.
 - New guest link shown with Copy and WhatsApp share buttons.
 - Guest list: search, filter by reply (All / Accepted / Not coming / Waiting), per row: copy new link, Edit, Remove.
-- Import and export CSV/Excel, send by email / WhatsApp (same rules and caps as admin).
+- Import with **preview** (ready / problem rows with reasons / already on the list) then **Import N guests** (only good rows) or Cancel; export CSV/Excel; send by email / WhatsApp (same rules and caps as admin).
+- Per guest: **Switch off link** / **Switch on link** (revoke / reactivate), new link, edit, remove.
 - **Messages and wishes:** list of RSVP messages and wishes, wishes toggle.
 - **Template switcher:** expandable list, couple can pick another template for their site.
 - Every couple action is audited as `couple:<weddingId>`.

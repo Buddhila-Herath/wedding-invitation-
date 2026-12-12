@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Copy, Download, Link2, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { Copy, Download, Link2, Link2Off as LinkOff, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { guestName, type Guest } from "@/components/admin/guest-types";
 import { request } from "@/lib/api-client";
 import SendInvitations from "@/components/guests/SendInvitations";
@@ -116,6 +116,14 @@ export default function CoupleGuests({ token, embedded = false }: { token: strin
     void attempt(async () => {
       await request(`${api}/whatsapp`, { method: "POST", body: JSON.stringify({ link: url }) });
       setNotice("WhatsApp accepted the message.");
+    });
+  }
+
+  async function setLink(guest: Guest, on: boolean) {
+    if (!on && !(await confirm({ title: "Switch off this link?", message: `${guestName(guest)}'s invitation link will show “not found” until you switch it on again. Their reply so far is kept.`, confirmLabel: "Switch off", tone: "danger" }))) return;
+    void attempt(async () => {
+      await request(`${api}/guests/${guest.id}/${on ? "reactivate" : "revoke"}`, { method: "POST" });
+      setNotice(on ? "The link works again." : "The link is switched off.");
     });
   }
 
@@ -245,6 +253,9 @@ export default function CoupleGuests({ token, embedded = false }: { token: strin
                 <div className="mt-2 flex gap-2">
                   {guest.invitationStatus === "active" && <button className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => newLink(guest)} type="button"><Link2 size={13} /> Send again</button>}
                   <button aria-label={`Edit ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E0D4] px-3" disabled={saving} onClick={() => edit(guest)} type="button"><Pencil size={14} /></button>
+                  {guest.invitationStatus === "active"
+                    ? <button aria-label={`Switch off ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => void setLink(guest, false)} type="button"><LinkOff size={13} /> Switch off link</button>
+                    : <button aria-label={`Switch on ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-emerald-200 px-3 text-xs text-emerald-800" disabled={saving} onClick={() => void setLink(guest, true)} type="button"><Link2 size={13} /> Switch on link</button>}
                   <button aria-label={`Remove ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-red-100 px-3 text-red-700" disabled={saving} onClick={() => remove(guest)} type="button"><Trash2 size={14} /></button>
                 </div>
               </li>

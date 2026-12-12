@@ -24,7 +24,8 @@ export function proxy(request: NextRequest) {
     "font-src 'self' data:",
     `connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io${realtimeSources()}`,
     "media-src 'self' blob:",
-    "frame-src https://www.openstreetmap.org",
+    // Venue maps: OpenStreetMap when a pin is set, otherwise Google's map embed for the venue name.
+    "frame-src https://www.openstreetmap.org https://www.google.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

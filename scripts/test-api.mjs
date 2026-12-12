@@ -924,8 +924,31 @@ try {
   if (!/^\/invite\/[A-Za-z0-9_-]{43}$/.test(meInviteUrl.pathname)) throw new Error("Guest link has an unexpected form.");
   const meImported = await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: "Name,Type,Phone\nSamantha,individual,+94 77 111 2222\nPerera,family," } }, 201, "couple imports guests");
   if (meImported.payload.data.created.length !== 2) throw new Error(`Couple import added ${meImported.payload.data.created.length} guests instead of 2.`);
+  // Import preview: rows are checked and nothing is saved; then only the good rows are added.
+  const previewCsv = ["Name,Type,Email", "Kumari,individual,", "Ruwan,couple,", "Samantha,individual,", "Nadun,individual,bad-email"].join("\n");
+  const meBefore = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "count before preview")).payload.data.guests.length;
+  const mePreview = (await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv, mode: "preview" } }, 200, "import preview")).payload.data;
+  if (mePreview.ready !== 1 || mePreview.problems !== 2 || mePreview.duplicates !== 1) throw new Error(`Import preview counted wrong: ${JSON.stringify(mePreview)}`);
+  if (mePreview.rows.find((row) => row.row === 3)?.status !== "error" || mePreview.rows.find((row) => row.row === 4)?.status !== "duplicate") throw new Error("Import preview rows are wrong.");
+  if ((await coupleExpect(acctA, "/api/couple/me", {}, 200, "count after preview")).payload.data.guests.length !== meBefore) throw new Error("A preview saved guests.");
+  await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv } }, 400, "strict import with bad rows");
+  const meValid = (await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv, mode: "valid" } }, 201, "import valid rows")).payload.data;
+  if (meValid.created.length !== 1 || meValid.created[0].name !== "Kumari" || meValid.leftOut !== 2) throw new Error(`Valid-rows import was wrong: ${JSON.stringify(meValid)}`);
+
+  // A couple switches one guest's link off and on again; another couple cannot.
+  const kumari = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "find Kumari")).payload.data.guests.find((guest) => guest.primaryGuestName === "Kumari");
+  // (Whether the link itself opens is checked in the browser tests: this suite has used up the per-address invitation read limit.)
+  const kumariStatus = async () => (await coupleExpect(acctA, "/api/couple/me", {}, 200, "guest status")).payload.data.guests.find((guest) => guest.id === kumari.id).invitationStatus;
+  await coupleExpect(acctB, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 404, "blocked couple revoking another couple's guest");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST", origin: "https://evil.example" }, 403, "cross-site revoke");
+  await coupleExpect(acctA, `/api/couple/me/guests/ffffffffffffffffffffffff/revoke`, { method: "POST" }, 404, "unknown guest");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 200, "couple revokes a link");
+  if (await kumariStatus() !== "revoked") throw new Error("The link was not switched off.");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/reactivate`, { method: "POST" }, 200, "couple switches the link on");
+  if (await kumariStatus() !== "active") throw new Error("The link was not switched on again.");
+
   const meListed = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "couple lists guests")).payload.data;
-  if (meListed.guests.length !== 3) throw new Error("Couple guest list has the wrong number of guests.");
+  if (meListed.guests.length !== 4) throw new Error("Couple guest list has the wrong number of guests.");
   const meExported = await coupleCall(acctA, "/api/couple/me/export");
   if (meExported.status !== 200 || !(await meExported.response.text()).includes("Samantha")) throw new Error("Couple export failed.");
   // Another couple's session sees none of these guests.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Couple from "@/components/wedding/sections/Couple";
 import Countdown from "@/components/wedding/sections/Countdown";
@@ -26,7 +26,8 @@ const sections: Record<WeddingSectionId, React.ComponentType> = {
   invitation: Invitation,
 };
 
-export default function WeddingSections() {
+/** `beforeFooter` lets the home page add its template showcase above the footer. */
+export default function WeddingSections({ beforeFooter }: { beforeFooter?: ReactNode } = {}) {
   const content = useWeddingContent();
   const wedding = useWedding();
   const pageRef = useRef<HTMLElement>(null);
@@ -72,6 +73,7 @@ export default function WeddingSections() {
       {!scheduleAfter && schedule}
       <Gift gift={content.gift} />
       <Wishes wishes={content.wishes} weddingId={wedding?.id} />
+      {beforeFooter}
       <Footer />
     </main>
   );
