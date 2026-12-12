@@ -47,6 +47,11 @@ test("the admin sees a new receipt at once, without reloading", async () => {
   await expect(admin.getByText("New payment receipt received. Ravi & Dilini selected “Sage Leaf”.")).toBeVisible();
   await expect(admin.getByRole("tab", { name: /waiting/ })).toBeVisible();
   await expect(admin.getByRole("listitem").filter({ hasText: "Ravi & Dilini" })).toBeVisible();
+  // The pop-up's own "View Payment" button opens that payment's review straight away.
+  await admin.getByRole("status").filter({ hasText: "Ravi & Dilini" }).getByRole("link", { name: "View Payment" }).click();
+  await expect(admin.getByRole("dialog", { name: "Ravi & Dilini" })).toBeVisible();
+  await expect(admin.getByRole("dialog").getByRole("img", { name: "Payment receipt" })).toBeVisible();
+  await admin.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 });
 
 test("the couple sees the approval at once, without reloading", async () => {

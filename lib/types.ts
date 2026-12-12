@@ -174,6 +174,10 @@ export interface WeddingInfo {
   slug?: string;
   templateId?: string;
   showOnHome?: boolean;
+  /** draft / payment_pending / active / suspended (admin list only). */
+  accessStatus?: string;
+  /** Made by a signed-up couple rather than the admin (admin list only). */
+  ownedByCouple?: boolean;
   groomName: string;
   brideName: string;
   weddingDate: string;

@@ -105,7 +105,7 @@ Last updated after **phase D**, the last phase of the marketplace plan: couple a
 2. **Sign in** (`AdminLoginForm`): fields **Email**, **Password**, **Code** (6-digit app code or recovery code, when 2FA on). Limit: 5 attempts / 15 min per email and per IP. Access cookie 15 min, refresh cookie rotated each use (idle 8 h, max 7 days); reuse of a refresh token ends that session.
 3. **Wedding sites** (`/admin/weddings`, `WeddingSitesManager`):
    - **Start a wedding site** form: Groom name, Bride name, Template (dropdown of all templates).
-   - Existing sites list (paginated): open workspace, open public page, copy link, **Show on home page**, **Create/stop couple guest-list link**, **Delete** (type-to-confirm dialog).
+   - Existing sites list (paginated): status (Live / Suspended / Not paid yet / Payment waiting), **Suspend site** / **Reactivate site**, open workspace, open public page, copy link, **Show on home page**, **Create/stop couple guest-list link**, **Delete** (type-to-confirm dialog).
    - **Template previews to share:** preview link and copy link for each template.
 4. **Workspace** (`/admin/weddings/[id]`, `AdminDashboard`) has two tabs:
    - **Guests tab:** stats, Import, Send invitations panel, Guest list, Add/Edit guest dialog.
@@ -156,7 +156,7 @@ Accepted headings (any order, only Name required): `Name` / `Guest name`, `Secon
 | Venue name | text, with **venue suggestions** |
 | Venue address | text |
 | Google Maps link | https Google/maps.app.goo.gl only; coordinates auto-read from full links or "lat, lng" |
-| Venue location | **LocationPicker** map: click to place marker, drag to move; saves lat/lng |
+| Venue location | **LocationPicker** map: click to place marker, drag to move, or type lat/lng; a pasted Google Maps link (also short `maps.app.goo.gl`) places the pin automatically. Any one of link / pin / coordinates / name+address is enough for the invitation map; nothing set shows "Venue to be announced" |
 | Dress code | **DressCodeField**: style dropdown + custom text for "Other" + colour swatches |
 | Description | textarea, max 2000 |
 | Template | dropdown + "Manage template layouts" link |

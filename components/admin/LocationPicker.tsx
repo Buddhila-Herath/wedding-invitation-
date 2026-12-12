@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element -- map tiles are small remote images */
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { MapPin, Minus, Plus, Search } from "lucide-react";
-import { pointFromText, toPoint, type Point } from "@/lib/wedding/location";
+import { isGoogleMapsUrl, pointFromText, toPoint, type Point } from "@/lib/wedding/location";
+import { request } from "@/lib/api-client";
 
 const TILE = 256;
 const HEIGHT = 320;
@@ -54,6 +55,40 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
     onChange(next.lat, next.lng);
     setView({ center: next, zoom });
   }
+
+  // A pasted Google Maps link is enough on its own: when no pin is set yet, take the pin from the link.
+  // Full links carry coordinates; short maps.app.goo.gl links are opened by the server to find the place.
+  const hasPin = toPoint(latitude, longitude) !== null;
+  const latest = useRef({ choose, hasPin });
+  useEffect(() => { latest.current = { choose, hasPin }; });
+  useEffect(() => {
+    const link = mapsLink.trim();
+    if (!link || hasPin || !isGoogleMapsUrl(link)) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const direct = pointFromText(link);
+      if (direct) {
+        latest.current.choose(direct, 16);
+        setMessage("Pin placed from your Google Maps link.");
+        return;
+      }
+      try {
+        const found = await request<{ point: Point | null; place: string | null }>("/api/maps/resolve", { method: "POST", body: JSON.stringify({ url: link }) });
+        if (cancelled || latest.current.hasPin) return;
+        if (found.point) {
+          latest.current.choose(found.point, 16);
+          setMessage("Pin placed from your Google Maps link.");
+        } else if (found.place) {
+          setMessage(`Your link points to “${found.place}”. The invitation map will show it; click the map if you want an exact pin.`);
+        } else {
+          setMessage("Could not find a place in that link. Click the map or type the coordinates instead.");
+        }
+      } catch (error) {
+        if (!cancelled) setMessage(error instanceof Error ? error.message : "Could not read that link.");
+      }
+    }, 700);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [mapsLink, hasPin]);
 
   // Suggestions appear as you type (OpenStreetMap-based Photon, which allows this). The Search button asks Nominatim.
   useEffect(() => {
@@ -148,7 +183,7 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
   return (
     <fieldset className="rounded-2xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 text-sm">
       <legend className="px-1 font-serif text-xl">Venue location on the map</legend>
-      <p className="mb-3 text-xs text-[#81796C]">Start typing a place to see suggestions, click the map, or type the coordinates. Optional. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
+      <p className="mb-3 text-xs text-[#81796C]">Set the venue in any ONE way: paste a Google Maps link above (the pin is placed for you), search or click the map, or type the coordinates. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
 
       <div className="flex gap-2">
         <input

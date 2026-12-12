@@ -219,7 +219,7 @@ A free template (price 0) skips payment and unlocks at once.
 
 **What the admin sees.** If the admin has the dashboard open, without reloading:
 
-- a message pops up: *"New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”."*
+- a message pops up: *"New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”."* with a **View Payment** button that opens that payment's review straight away
 - a short chime plays
 - the **Payments** badge goes up and the list refreshes
 
@@ -261,6 +261,7 @@ If the dashboard is closed but the admin turned on notifications on their phone 
 **What the couple sees.** After approval the dashboard has two tabs: **Guests and invitations** and **Wedding website**. The website tab is the same full editor the admin uses (`components/account/CoupleWebsiteEditor.tsx` reusing `components/admin/WeddingDetailsForm.tsx`):
 
 - **Wedding information:** names, date, time (clock picker that understands "4:30 PM", "16:30", "4pm"), venue name with suggestions, address, Google Maps link, a map where they click to place the venue pin, dress code (style plus colour swatches), description.
+- **The venue, in any ONE way:** (1) paste a Google Maps link, full or short (`maps.app.goo.gl/…`), and the pin is placed for you; (2) search or click the map; or (3) type the latitude and longitude. Even just the venue name and address is enough. The invitation map then shows, in this order: the pin (exact, OpenStreetMap), the place named in the Google link, or a search for the name and address (Google map). With nothing set it shows a "Venue to be announced" card instead of an empty map. Short links are opened by the server (only ever to Google Maps addresses, at most 4 redirects) and, on save, a link without a pin fills in the pin (`lib/wedding/location.ts` `venueMap`, `lib/server/maps-link.ts`, `/api/maps/resolve`).
 - **Style:** colours, fonts, text size, first-screen layout, opening animation, decoration, falling effect, photo animation, scroll animations.
 - **Content:** page title and share text, menu labels, hero text and photo, bride and groom profiles, the love story timeline, countdown wording, invitation wording, gallery (up to 12 photos), background music (upload or built-in music box), day schedule, gift details with QR code, the wishes wall, footer links.
 
@@ -321,6 +322,7 @@ When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's s
 - Sending makes a **fresh link**. The old link is replaced only if at least one message was accepted, so a failed send never leaves a guest without a working link.
 - At most `SEND_DAILY_CAP` messages per wedding per channel per day (default 300).
 - Without the service keys a channel is simply switched off; copying and sharing by WhatsApp still work.
+- When a send finishes, the couple who owns the wedding is told (on the dashboard and by push): *"Invitations sent: all 5 went out."* or *"Invitations: 3 sent, 2 could not be sent. Open your guest list to see which and try again."*
 
 ---
 
@@ -399,7 +401,7 @@ Couple uploads receipt
 
 If the connection drops, the dashboard reconnects with growing waits (2 s, 4 s, 8 s … up to a minute) and checks every 30 seconds in the meantime, so nothing is lost, only delayed. The security policy (`proxy.ts`) allows connections only to the configured realtime address.
 
-**Events:** `payment.submitted`, `payment.resubmitted` → admin; `payment.approved`, `payment.rejected`, `rsvp.received`, `wish.received` → the couple. The wording lives in `lib/realtime/messages.ts`.
+**Events:** `payment.submitted`, `payment.resubmitted`, `security.alert` → admin; `payment.approved`, `payment.rejected`, `rsvp.received`, `wish.received`, `send.completed`, `send.failed`, `site.suspended`, `site.reactivated` → the couple. Security alerts are sent at most once per kind per hour (also by email when email is set up). The wording lives in `lib/realtime/messages.ts`.
 
 ---
 
@@ -421,6 +423,9 @@ If the connection drops, the dashboard reconnects with growing waits (2 s, 4 s, 
 | Payment approved | Couple | `/couple/dashboard` |
 | Receipt needs attention | Couple | `/couple/dashboard` |
 | New RSVP / New wish | Couple | `/couple/dashboard` |
+| Invitations sent / Some invitations failed | Couple | `/couple/dashboard` |
+| Site suspended / Site live again | Couple | `/couple/dashboard` |
+| Security alert (e.g. sign-in locked after failed attempts, old token reused, password or two-step sign-in changed) | Admin | `/admin/security` |
 
 ---
 
@@ -455,10 +460,11 @@ stateDiagram-v2
   draft --> payment_pending: receipt uploaded
   payment_pending --> active: admin approves
   payment_pending --> draft: admin rejects
-  active --> suspended: reserved (no button yet)
+  active --> suspended: admin "Suspend site"
+  suspended --> active: admin "Reactivate site"
 ```
 
-The `suspended` state is already respected everywhere (the site is hidden and the couple cannot edit), but there is no admin button to set it yet; today the admin blocks the couple's account instead. Only **active** weddings (and older ones made before accounts existed) are visible to the public and to guests.
+On **Wedding sites** each site shows its status (Live, Suspended, Not paid yet, Payment waiting) and live sites have **Suspend site** (with a confirm), suspended ones **Reactivate site** (`/api/admin/weddings/<id>/status`). A suspended site is hidden from the public and guests, its couple cannot manage it (neither through the account nor a private link) and is told. Reactivating never unlocks an unpaid site. Only **active** weddings (and older ones made before accounts existed) are visible to the public and to guests.
 
 ---
 
@@ -498,9 +504,9 @@ The `suspended` state is already respected everywhere (the site is hidden and th
 
 | Layer | Command | What it covers |
 | --- | --- | --- |
-| **Unit tests** (46) | `npm test` | Validation rules, payment state rules, receipt checks, guest greetings, CSV safety, realtime channels and Ably signing, a real WebSocket server (only signed tickets connect, each hears only its own channel), push endpoint allowlist, manifest, service worker rules, and code-wide security rules (every changing route checks origin, every admin route checks the admin, no unsafe HTML, no secrets in browser code) |
+| **Unit tests** (50) | `npm test` | Validation rules, payment state rules, receipt checks, guest greetings, CSV safety, realtime channels and Ably signing, a real WebSocket server (only signed tickets connect, each hears only its own channel), push endpoint allowlist, manifest, service worker rules, and code-wide security rules (every changing route checks origin, every admin route checks the admin, no unsafe HTML, no secrets in browser code) |
 | **Integration** | `npm run test:integration` | Starts the real app against a fresh database, plus the realtime server and a fake HTTPS push service, and calls the API like an attacker and like real users: sign-in and lock-outs, two-step sign-in, headers, uploads, injection and XSS, sizes, audit, guests and links, couple accounts, receipts, reject → resubmit → approve, double approval, isolation between couples, blocking, the couple dashboard, live events on the right channels, signed and encrypted push, cleanup of gone devices |
-| **Browser (end to end)** (32) | `npm run test:e2e` | A real Chromium browser: the full journey (admin → couple sign-up → payment → reject → resubmit → approve → website edit → guest → guest reply → couple sees it → isolation → sign out, no console errors); both dashboards updating live without reloading and the sound setting; the installable app, offline behaviour and the notification switch; the role-by-role access-control attack suite; and the home-page templates, the guest import preview and switching a guest's link off and on |
+| **Browser (end to end)** (37) | `npm run test:e2e` | A real Chromium browser: the full journey (admin → couple sign-up → payment → reject → resubmit → approve → website edit → guest → guest reply → couple sees it → isolation → sign out, no console errors); both dashboards updating live without reloading and the sound setting; the installable app, offline behaviour and the notification switch; the role-by-role access-control attack suite; and the home-page templates, the guest import preview switching a guest's link off and on; the venue set in each of the ways; suspending a site; and the View Payment button |
 
 Each browser run uses its own throwaway database (`wi_e2e`) and the production build. Before them run `npm run db:local` and `npm run build`.
 
@@ -583,10 +589,7 @@ From the original plan, these are still open:
 | Item | Today |
 | --- | --- |
 | **Sinhala greeting** ("ආදරණීය සඳුන්, …") | English greetings only |
-| **View Payment** button inside the admin's pop-up | Text only; the list updates on the Payments page |
-| Couple notification when **sending invitations finishes or fails**; admin **push** for security alerts | Not sent (security alerts go by email) |
 | Online card payments | Bank transfer and receipt only, by design for now |
-| Admin button to **suspend** a wedding site | The state exists; admin blocks the couple account instead |
 
 Also still to try on real devices: Ably with a real key, and push on a real Android phone and iPhone.
 

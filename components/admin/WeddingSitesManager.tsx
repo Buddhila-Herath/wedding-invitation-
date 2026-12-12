@@ -11,7 +11,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useStatusToasts, useToast } from "@/components/ui/Toast";
 import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert } from "@/lib/realtime/messages";
+import { paymentAlert, securityAlert } from "@/lib/realtime/messages";
 
 export default function WeddingSitesManager() {
   const router = useRouter();
@@ -41,9 +41,15 @@ export default function WeddingSitesManager() {
   useLiveEvents({
     as: "admin",
     onEvent: (message: LiveEvent) => {
+      const alarm = securityAlert(message);
+      if (alarm) {
+        toast.error(alarm, { label: "Open Security", href: "/admin/security" });
+        playChime();
+        return;
+      }
       const text = paymentAlert(message);
       if (!text) return;
-      toast.info(`${text} Open Payments to review it.`);
+      toast.info(text, { label: "View Payment", href: `/admin/payments${typeof message.data.paymentId === "string" ? `?open=${encodeURIComponent(message.data.paymentId)}` : ""}` });
       playChime();
       loadPending();
     },
@@ -117,6 +123,18 @@ export default function WeddingSitesManager() {
       setNotice("The home page now shows this couple.");
     } catch (homeError) {
       setError(homeError instanceof Error ? homeError.message : "Unable to set the home page.");
+    }
+  }
+
+  async function setSiteStatus(wedding: WeddingInfo, status: "suspended" | "active") {
+    if (status === "suspended" && !await confirm({ title: "Suspend this site?", message: `${wedding.groomName} & ${wedding.brideName}'s site and guest invitations will be hidden, and the couple cannot edit it, until you reactivate it.`, confirmLabel: "Suspend", tone: "danger" })) return;
+    setError("");
+    try {
+      await request(`/api/admin/weddings/${encodeURIComponent(wedding.id!)}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      setWeddings((current) => current.map((item) => (item.id === wedding.id ? { ...item, accessStatus: status } : item)));
+      setNotice(status === "suspended" ? "The site is suspended." : "The site is live again.");
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : "Unable to change the site.");
     }
   }
 
@@ -254,6 +272,14 @@ export default function WeddingSitesManager() {
                   <p className="font-serif text-xl">{wedding.groomName} & {wedding.brideName}</p>
                   <p className="mt-1 text-sm text-[#81796C]">
                     {templates.find((template) => template.id === wedding.templateId)?.name ?? "Template unavailable"}
+                  </p>
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <span className={`rounded-full px-2.5 py-0.5 ${wedding.accessStatus === "active" ? "bg-emerald-50 text-emerald-700" : wedding.accessStatus === "suspended" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`} data-testid="site-status">
+                      {{ active: "Live", suspended: "Suspended", draft: "Not paid yet", payment_pending: "Payment waiting" }[wedding.accessStatus ?? "active"] ?? wedding.accessStatus}
+                    </span>
+                    {wedding.ownedByCouple && <span className="text-[#81796C]">Couple account</span>}
+                    {wedding.accessStatus === "active" && <button className="text-red-700 underline" onClick={() => void setSiteStatus(wedding, "suspended")} type="button">Suspend site</button>}
+                    {wedding.accessStatus === "suspended" && <button className="text-emerald-700 underline" onClick={() => void setSiteStatus(wedding, "active")} type="button">Reactivate site</button>}
                   </p>
                   <p className="mt-3 text-xs text-[#81796C]">Open the site to preview it, or copy its link to share.</p>
                   {wedding.showOnHome

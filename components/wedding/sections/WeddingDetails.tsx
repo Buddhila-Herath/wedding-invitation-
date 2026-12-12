@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import gsap from "gsap";
-import { googleDirectionsUrl, osmEmbedUrl, toPoint } from "@/lib/wedding/location";
+import { venueMap } from "@/lib/wedding/location";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
@@ -56,12 +56,8 @@ export default function WeddingDetails() {
       icon: Shirt,
     },
   ];
-  const venueQuery = encodeURIComponent(`${wedding?.venueName ?? ""} ${wedding?.venueAddress ?? ""}`.trim());
-  // A chosen map point wins; otherwise the venue name and address are searched.
-  const point = toPoint(wedding?.venueLatitude, wedding?.venueLongitude);
-  const directionsUrl = wedding?.googleMapsUrl
-    || (point ? googleDirectionsUrl(`${point.lat},${point.lng}`) : `https://www.google.com/maps/search/?api=1&query=${venueQuery}`);
-  const embeddedMapUrl = point ? osmEmbedUrl(point) : `https://www.google.com/maps?q=${venueQuery}&output=embed`;
+  // Any one of: map pin / coordinates, Google Maps link, or venue name and address (see venueMap).
+  const { embedUrl: embeddedMapUrl, directionsUrl } = venueMap(wedding);
 
   useGSAP(
     () => {
@@ -243,14 +239,21 @@ export default function WeddingDetails() {
             {/* Clip-path reveal wrapper */}
             <div className="wedding-map-wrapper relative aspect-[4/3] w-full overflow-hidden rounded-2xl border-4 border-white bg-[color:var(--w-bg-alt,#EDE8DF)] shadow-2xl">
 
-              <iframe
-                src={embeddedMapUrl}
-                className="absolute inset-0 h-full w-full rounded-xl border-0"
-                allowFullScreen={true}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title={content.details.mapTitle}
-              ></iframe>
+              {embeddedMapUrl ? (
+                <iframe
+                  src={embeddedMapUrl}
+                  className="absolute inset-0 h-full w-full rounded-xl border-0"
+                  allowFullScreen={true}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  title={content.details.mapTitle}
+                ></iframe>
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center" data-testid="map-placeholder">
+                  <span className="font-(family-name:--font-cormorant) text-2xl text-[color:var(--w-text,#222222)]">{content.details.venueFallback}</span>
+                  {directionsUrl && <span className="text-xs text-[color:var(--w-muted,#555555)]">Use Directions to open the location.</span>}
+                </div>
+              )}
 
               {/* Floating Glass Badge over Map */}
               <div className="pointer-events-none absolute right-3 top-3 flex max-w-[48%] items-center gap-2 rounded-full border border-white/50 bg-white/80 px-4 py-2 shadow-lg backdrop-blur-md">
@@ -297,7 +300,7 @@ export default function WeddingDetails() {
             </div>
 
             {/* Directions Button */}
-            <a
+            {directionsUrl && <a
               href={directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -310,7 +313,7 @@ export default function WeddingDetails() {
               />
               {/* Shine Sweep */}
               <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
-            </a>
+            </a>}
           </div>
         </div>
 

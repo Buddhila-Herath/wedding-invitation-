@@ -3,6 +3,7 @@ import { allowFor, clientAddress } from "@/lib/server/rate-limit";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import Admin from "@/models/Admin";
 import AuditEvent from "@/models/AuditEvent";
+import { notifyAdmin } from "@/lib/server/notify";
 
 export type AuditAction =
   | "login" | "login_code" | "login_locked" | "logout" | "session_reuse" | "password_change"
@@ -10,7 +11,7 @@ export type AuditAction =
   | "couple_link_create" | "couple_link_revoke" | "wedding_delete" | "invitations_send"
   | "couple_register" | "couple_login" | "couple_logout" | "couple_block" | "couple_unblock" | "wedding_start"
   | "payment_submit" | "payment_approve" | "payment_reject" | "payment_settings"
-  | "guest_revoke" | "guest_reactivate";
+  | "guest_revoke" | "guest_reactivate" | "wedding_suspend" | "wedding_reactivate";
 
 type AuditInput = { action: AuditAction; outcome: "success" | "failure" | "blocked"; actor: string; weddingId?: string; detail?: string };
 
@@ -27,8 +28,11 @@ const ALERTS: Partial<Record<AuditAction, { when: AuditInput["outcome"][]; text:
 export const emailActor = (email: string) => `email:${createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 12)}`;
 
 async function alertAdmin(action: AuditAction, text: string, ip: string) {
-  // At most one email per kind of event per hour, so an attack cannot flood the inbox.
-  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM || !await allowFor("alert", action, 1, 60 * 60_000)) return;
+  // At most one alert per kind of event per hour, so an attack cannot flood the inbox or the phone.
+  if (!await allowFor("alert", action, 1, 60 * 60_000)) return;
+  // Phone / desktop notification and the open admin dashboard (when set up).
+  await notifyAdmin("security.alert", { action, text });
+  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) return;
   const admin = await Admin.findOne().select("email").lean<{ email: string }>();
   const to = process.env.SECURITY_ALERT_EMAIL?.trim() || admin?.email;
   if (!to) return;

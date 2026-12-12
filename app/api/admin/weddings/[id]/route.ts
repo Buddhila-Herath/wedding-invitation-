@@ -1,3 +1,4 @@
+import { fillPinFromLink } from "@/lib/server/maps-link";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/server/audit";
 import { revalidateTag } from "next/cache";
@@ -52,7 +53,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     await connectToDatabase();
     const wedding = await Wedding.findByIdAndUpdate(
       id,
-      { ...parsed.data, templateId },
+      { ...await fillPinFromLink(parsed.data), templateId },
       { returnDocument: "after", runValidators: true },
     ).lean();
     if (!wedding) return jsonError("Wedding site not found.", 404);

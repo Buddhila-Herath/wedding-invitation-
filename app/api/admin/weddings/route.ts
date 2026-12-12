@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     await connectToDatabase();
     const [weddings, total] = await Promise.all([
       Wedding.find()
-        .select("slug templateId groomName brideName showOnHome")
+        .select("slug templateId groomName brideName showOnHome accessStatus coupleId")
         .sort({ updatedAt: -1 })
         .skip((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
@@ -30,7 +30,9 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
-        weddings: weddings.map(({ _id, slug, templateId, groomName, brideName }) => ({
+        weddings: weddings.map(({ _id, slug, templateId, groomName, brideName, accessStatus, coupleId }) => ({
+          accessStatus: accessStatus ?? "active",
+          ownedByCouple: Boolean(coupleId),
           showOnHome: String(_id) === homeId,
           id: String(_id),
           slug: slug ?? (String(_id) === "primary" ? "main" : undefined),

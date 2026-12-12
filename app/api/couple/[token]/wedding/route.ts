@@ -1,3 +1,4 @@
+import { fillPinFromLink } from "@/lib/server/maps-link";
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { findCoupleWedding } from "@/lib/server/couple";
@@ -46,7 +47,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     const design = { ...parsed.data.content.design, template: current?.content?.design?.template ?? parsed.data.content.design.template, sections: current?.content?.design?.sections ?? parsed.data.content.design.sections };
     const wedding = await Wedding.findOneAndUpdate(
       { _id: found._id, accessStatus: "active" },
-      { ...parsed.data, content: { ...parsed.data.content, design } },
+      { ...await fillPinFromLink(parsed.data), content: { ...parsed.data.content, design } },
       { returnDocument: "after", runValidators: true },
     ).lean();
     if (!wedding) return denied();

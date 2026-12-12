@@ -1,3 +1,4 @@
+import { fillPinFromLink } from "@/lib/server/maps-link";
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { connectToDatabase } from "@/lib/server/mongodb";
@@ -38,18 +39,20 @@ async function saveWedding(request: Request, update: boolean) {
     const parsed = weddingInputSchema.safeParse(body.data);
     if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Wedding information is invalid."), 400);
 
+    // A Google Maps link alone is enough: its location becomes the map pin.
+    const data = await fillPinFromLink(parsed.data);
     await connectToDatabase();
     if (update) {
       const wedding = await Wedding.findByIdAndUpdate(
         "primary",
-        parsed.data,
+        data,
         { returnDocument: "after", runValidators: true, upsert: true, setDefaultsOnInsert: true },
       ).lean();
       revalidateTag("wedding-metadata", { expire: 0 });
       return NextResponse.json({ success: true, data: { wedding: safeWedding(wedding) } });
     }
 
-    const wedding = await Wedding.create({ _id: "primary", ...parsed.data });
+    const wedding = await Wedding.create({ _id: "primary", ...data });
     revalidateTag("wedding-metadata", { expire: 0 });
     return NextResponse.json({ success: true, data: { wedding: safeWedding(wedding.toObject()) } }, { status: 201 });
   } catch (error) {

@@ -1,5 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { NextResponse } from "next/server";
+import { notifyCouple } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 import { guestWeddingFilter } from "@/lib/guests/scope";
@@ -87,5 +88,9 @@ export async function sendInvitations(request: Request, weddingId: string, actor
   }
   const tally = (channel: "email" | "whatsapp") => results.filter((result) => result[channel] === "sent").length;
   await audit({ action: "invitations_send", outcome: "success", actor, weddingId, detail: `email ${tally("email")} sent, whatsapp ${tally("whatsapp")} sent of ${results.length}` });
+  // Tell the couple who owns this wedding how it went (on their dashboard and as a push), whoever sent it.
+  const delivered = results.filter((result) => result.email === "sent" || result.whatsapp === "sent").length;
+  const owner = await Wedding.findById(weddingId).select("coupleId").lean<{ coupleId?: string }>();
+  await notifyCouple(owner?.coupleId, delivered === results.length ? "send.completed" : "send.failed", { sent: delivered, failed: results.length - delivered, total: results.length });
   return NextResponse.json({ success: true, data: { results } });
 }

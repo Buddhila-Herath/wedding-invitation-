@@ -29,6 +29,7 @@ export async function findCoupleWedding(token: string): Promise<CoupleWedding | 
   // Per address; a couple's own use stays far below this.
   if (!await allowRequest("couple", 300, 60_000)) return null;
   await connectToDatabase();
-  const wedding = await Wedding.findOne({ coupleAccessHash: hashInvitationToken(token) }).select(fields).lean<Omit<CoupleWedding, "viaAccount">>();
+  // A suspended site cannot be managed through its private link either.
+  const wedding = await Wedding.findOne({ coupleAccessHash: hashInvitationToken(token), accessStatus: { $ne: "suspended" } }).select(fields).lean<Omit<CoupleWedding, "viaAccount">>();
   return wedding ? { ...wedding, viaAccount: false } : null;
 }

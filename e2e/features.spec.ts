@@ -111,3 +111,89 @@ test("the couple switches a guest's link off and on, and the guest sees the diff
   await expect(guest.getByText("Dear Kumari,").first()).toBeVisible();
   await guest.context().close();
 });
+
+test.describe("venue location: any one way is enough", () => {
+  async function openEditor() {
+    await couple.goto("/couple/dashboard");
+    await couple.getByRole("tab", { name: "Wedding website" }).click();
+    await expect(couple.getByRole("textbox", { name: "Venue name" })).toBeVisible();
+    // Start empty: no name, address, link or pin.
+    await couple.getByRole("textbox", { name: "Venue name" }).fill("");
+    await couple.getByRole("textbox", { name: "Venue address" }).fill("");
+    await couple.getByRole("textbox", { name: "Google Maps link" }).fill("");
+    const remove = couple.getByRole("button", { name: "Remove map location" });
+    if (await remove.isVisible()) await remove.click();
+  }
+  async function save() {
+    await couple.getByRole("button", { name: "Save wedding details" }).click();
+    await expect(couple.getByText("Your website is saved.").last()).toBeVisible();
+  }
+  async function siteMap() {
+    const site = (await (await api.get("/api/account")).json()).data.wedding.slug;
+    const page = await couple.context().newPage();
+    await page.goto(`/weddings/${site}`);
+    // The page loads its data and re-renders; wait for whichever the venue section ends up showing.
+    const either = page.locator('#location iframe, #location [data-testid="map-placeholder"]').first();
+    await either.waitFor({ state: "attached" });
+    const frame = page.locator("#location iframe");
+    const result = (await frame.count()) ? await frame.getAttribute("src") : "placeholder";
+    await page.close();
+    return result;
+  }
+
+  test("nothing set: the invitation shows a 'to be announced' card, not a blank map", async () => {
+    await openEditor();
+    await save();
+    expect(await siteMap()).toBe("placeholder");
+  });
+
+  test("only typed coordinates: the map shows that point", async () => {
+    await openEditor();
+    await couple.getByRole("spinbutton", { name: "Latitude" }).fill("7.2906");
+    await couple.getByRole("spinbutton", { name: "Longitude" }).fill("80.6337");
+    await save();
+    expect(await siteMap()).toMatch(/openstreetmap\.org\/export\/embed\.html\?.*marker=7\.2906%2C80\.6337/);
+  });
+
+  test("only a Google Maps link: the pin is placed for you", async () => {
+    await openEditor();
+    await couple.getByRole("textbox", { name: "Google Maps link" }).fill("https://www.google.com/maps/place/Earl's+Regency+Hotel/@7.2716,80.6337,17z");
+    await expect(couple.getByText("Pin placed from your Google Maps link.")).toBeVisible();
+    await expect(couple.getByRole("spinbutton", { name: "Latitude" })).toHaveValue("7.2716");
+    await save();
+    expect(await siteMap()).toMatch(/marker=7\.2716%2C80\.6337/);
+  });
+
+  test("only the venue name and address: the map searches for it", async () => {
+    await openEditor();
+    await couple.getByRole("textbox", { name: "Venue name" }).fill("Grand Ballroom");
+    await couple.getByRole("textbox", { name: "Venue address" }).fill("Kandy");
+    await save();
+    expect(await siteMap()).toBe("https://www.google.com/maps?q=Grand%20Ballroom%20Kandy&output=embed");
+  });
+});
+
+test("the admin suspends a site and reactivates it", async ({ browser }) => {
+  const admin = await (await browser.newContext()).newPage();
+  await admin.goto("/admin/login");
+  await admin.locator("#admin-email").fill(ADMIN.email);
+  await admin.locator("#admin-password").fill(ADMIN.password);
+  await admin.getByRole("button", { name: "Sign in" }).click();
+  const card = admin.getByRole("article").filter({ hasText: "Isuru & Ishara" });
+  await expect(card.getByTestId("site-status")).toHaveText("Live");
+  await card.getByRole("button", { name: "Suspend site" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Suspend" }).click();
+  await expect(card.getByTestId("site-status")).toHaveText("Suspended");
+
+  await couple.goto("/couple/dashboard");
+  await expect(couple.getByText("Your site is suspended. Please contact us.")).toBeVisible();
+  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toHaveCount(0);
+  const slug = (await (await api.get("/api/account")).json()).data.wedding.slug;
+  expect((await api.get(`/api/wedding/${slug}`)).status()).toBe(404);
+
+  await card.getByRole("button", { name: "Reactivate site" }).click();
+  await expect(card.getByTestId("site-status")).toHaveText("Live");
+  await couple.reload();
+  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toBeVisible();
+  await admin.context().close();
+});

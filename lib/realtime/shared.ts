@@ -17,7 +17,10 @@ export const isValidChannel = (value: string) => value === ADMIN_CHANNEL || /^co
 export type RealtimeEvent =
   | "payment.submitted" | "payment.resubmitted"
   | "payment.approved" | "payment.rejected"
-  | "rsvp.received" | "wish.received";
+  | "rsvp.received" | "wish.received"
+  | "send.completed" | "send.failed"
+  | "security.alert"
+  | "site.suspended" | "site.reactivated";
 
 /**
  * A signed Ably token request (https://ably.com/docs/api/rest-api#request-token), made without the Ably SDK.

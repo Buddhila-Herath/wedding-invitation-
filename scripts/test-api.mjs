@@ -954,6 +954,40 @@ try {
   // Another couple's session sees none of these guests.
   await coupleExpect({ cookie: acctB.cookie }, "/api/couple/me", {}, 404, "blocked couple guest list");
 
+  // ---- Venue from a Google Maps link, suspend / reactivate, sending results (round 3) ----
+  const fullLink = "https://www.google.com/maps/place/Earl's+Regency+Hotel/@7.2906,80.6337,17z";
+  await coupleExpect({ cookie: "" }, "/api/maps/resolve", { method: "POST", data: { url: fullLink } }, 401, "map link check without signing in");
+  await coupleExpect(acctA, "/api/maps/resolve", { method: "POST", data: { url: "https://evil.example/maps" } }, 400, "non-Google link");
+  const resolved = (await coupleExpect(acctA, "/api/maps/resolve", { method: "POST", data: { url: fullLink } }, 200, "Google link")).payload.data;
+  if (resolved.point?.lat !== 7.2906 || resolved.place !== "Earl's Regency Hotel") throw new Error(`Map link read wrongly: ${JSON.stringify(resolved)}`);
+  const current = (await coupleExpect(acctA, "/api/couple/me/wedding", {}, 200, "wedding for map")).payload.data.wedding;
+  const withLink = (await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: { ...current, googleMapsUrl: fullLink, venueLatitude: null, venueLongitude: null } }, 200, "save with only a link")).payload.data.wedding;
+  if (withLink.venueLatitude !== 7.2906 || withLink.venueLongitude !== 80.6337) throw new Error("Saving only a Google Maps link did not set the map pin.");
+
+  // Sending invitations tells the couple how it went (push to their device here).
+  const pushesBeforeSend = pushed.filter((item) => item.path === "/couple-device").length;
+  const sandun = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "guests for send")).payload.data.guests.find((guest) => guest.phone);
+  await coupleExpect(acctA, "/api/couple/me/send", { method: "POST", data: { ids: [sandun.id], channels: ["whatsapp"] } }, 200, "couple sends an invitation");
+  for (let i = 0; i < 50 && pushed.filter((item) => item.path === "/couple-device").length === pushesBeforeSend; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (pushed.filter((item) => item.path === "/couple-device").length === pushesBeforeSend) throw new Error("The couple was not told that sending finished.");
+
+  // The admin suspends a live site: hidden from everyone, the couple cannot manage it, until reactivated.
+  const weddingIdA = acctViewA.wedding.id;
+  await coupleExpect(acctA, `/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 401, "couple suspending");
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "deleted" } }, 400);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "active" } }, 409);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 200);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 409);
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 404) throw new Error("A suspended site is still public.");
+  await coupleExpect(acctA, "/api/couple/me", {}, 404, "suspended couple guest list");
+  await coupleExpect(acctA, "/api/couple/me/wedding", {}, 403, "suspended couple editor");
+  if ((await coupleExpect(acctA, "/api/account", {}, 200, "suspended account")).payload.data.wedding.accessStatus !== "suspended") throw new Error("The couple does not see that the site is suspended.");
+  const listedSites = (await expectStatus("/api/admin/weddings", {}, 200)).data.weddings;
+  if (listedSites.find((item) => item.id === weddingIdA)?.accessStatus !== "suspended") throw new Error("The admin list does not show the suspended site.");
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "active" } }, 200);
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("A reactivated site is not public.");
+  await coupleExpect(acctA, "/api/couple/me", {}, 200, "reactivated couple guest list");
+
   // A free template unlocks at once.
   await expectStatus("/api/admin/templates/free-test", { method: "PUT", data: { name: "Free Test", description: "", theme: "rose", sections: ["hero"], price: 0 } }, 200);
   await coupleExpect(acctB, "/api/account/wedding", { method: "POST", data: { templateId: "free-test" } }, 201, "free template");
@@ -976,6 +1010,7 @@ try {
   sessionCookie = "";
   await expectStatus("/api/auth/me", { authenticated: false }, 401);
 
+  const adminPushesBeforeLockout = pushed.filter((item) => item.path === "/admin-device").length;
   // Repeated wrong passwords lock the account for 15 minutes, and a right password no longer works while locked.
   let locked = false;
   for (let attempt = 0; attempt < 80 && !locked; attempt += 1) {
@@ -984,10 +1019,13 @@ try {
     if (!locked && result.response.status !== 401) throw new Error(`Unexpected login status ${result.response.status}.`);
   }
   if (!locked) throw new Error("Repeated wrong passwords were never locked out.");
+  // Security alerts also reach the admin's devices as a push notification.
+  for (let i = 0; i < 50 && pushed.filter((item) => item.path === "/admin-device").length === adminPushesBeforeLockout; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (pushed.filter((item) => item.path === "/admin-device").length !== adminPushesBeforeLockout + 1) throw new Error("The lock-out alert was not pushed to the admin's device exactly once.");
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push, venue links, suspending sites, sending results, security alert push).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;

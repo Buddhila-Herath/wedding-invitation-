@@ -1,11 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 
 type Tone = "success" | "error" | "info";
-type Toast = { id: number; tone: Tone; message: string };
-type Notify = { success: (message: string) => void; error: (message: string) => void; info: (message: string) => void };
+/** An optional button inside the toast, such as "View Payment". Only links within this site. */
+export type ToastAction = { label: string; href: string };
+type Toast = { id: number; tone: Tone; message: string; action?: ToastAction };
+type Notify = { success: (message: string, action?: ToastAction) => void; error: (message: string, action?: ToastAction) => void; info: (message: string, action?: ToastAction) => void };
 
 const ToastContext = createContext<Notify | null>(null);
 const LIFETIME: Record<Tone, number> = { success: 5000, info: 5000, error: 8000 };
@@ -29,20 +32,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const next = useRef(1);
 
   const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
-  const push = useCallback((tone: Tone, message: string) => {
+  const push = useCallback((tone: Tone, message: string, action?: ToastAction) => {
     const text = message.trim();
     if (!text) return;
     setToasts((current) => {
       // The same message shown twice in a row is shown once.
       if (current.some((toast) => toast.tone === tone && toast.message === text)) return current;
-      return [...current, { id: next.current++, tone, message: text }].slice(-MAX_VISIBLE);
+      return [...current, { id: next.current++, tone, message: text, action: action && action.href.startsWith("/") && !action.href.startsWith("//") ? action : undefined }].slice(-MAX_VISIBLE);
     });
   }, []);
 
   const notify = useMemo<Notify>(() => ({
-    success: (message) => push("success", message),
-    error: (message) => push("error", message),
-    info: (message) => push("info", message),
+    success: (message, action) => push("success", message, action),
+    error: (message, action) => push("error", message, action),
+    info: (message, action) => push("info", message, action),
   }), [push]);
 
   return (
@@ -80,7 +83,10 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       role={toast.tone === "error" ? "alert" : "status"}
     >
       {style.icon}
-      <p className="min-w-0 flex-1 break-words leading-5">{toast.message}</p>
+      <div className="min-w-0 flex-1">
+        <p className="break-words leading-5">{toast.message}</p>
+        {toast.action && <Link className="mt-2 inline-block rounded-full bg-[#302B22] px-3 py-1 text-xs font-medium text-white" href={toast.action.href} onClick={() => onDismiss(toast.id)}>{toast.action.label}</Link>}
+      </div>
       <button aria-label="Dismiss message" className="shrink-0 rounded-full p-0.5 opacity-60 hover:opacity-100" onClick={() => onDismiss(toast.id)} type="button"><X aria-hidden="true" size={15} /></button>
     </div>
   );

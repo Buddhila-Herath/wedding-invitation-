@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, FileText, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
@@ -11,7 +12,7 @@ import EnableNotifications from "@/components/pwa/EnableNotifications";
 import InstallApp from "@/components/pwa/InstallApp";
 import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert } from "@/lib/realtime/messages";
+import { paymentAlert, securityAlert } from "@/lib/realtime/messages";
 
 type Payment = {
   id: string; status: "pending" | "approved" | "rejected"; templateName: string; amount: number; currency: string;
@@ -47,12 +48,30 @@ export default function PaymentsManager() {
   }, [toast]);
 
   useEffect(loadPayments, [loadPayments]);
+
+  // "View Payment" in a notification links here with ?open=<payment id>: open that payment's review.
+  const router = useRouter();
+  const wanted = useSearchParams().get("open");
+  useEffect(() => {
+    if (!wanted || !payments) return;
+    const found = payments.find((payment) => payment.id === wanted);
+    queueMicrotask(() => {
+      if (found) { setOpen(found); setNote(""); }
+      router.replace("/admin/payments", { scroll: false });
+    });
+  }, [wanted, payments, router]);
   const live = useLiveEvents({
     as: "admin",
     onEvent: (message: LiveEvent) => {
+      const alarm = securityAlert(message);
+      if (alarm) {
+        toast.error(alarm, { label: "Open Security", href: "/admin/security" });
+        playChime();
+        return;
+      }
       const text = paymentAlert(message);
       if (!text) return;
-      toast.info(text);
+      toast.info(text, { label: "View Payment", href: `/admin/payments${typeof message.data.paymentId === "string" ? `?open=${encodeURIComponent(message.data.paymentId)}` : ""}` });
       playChime();
       loadPayments();
     },
