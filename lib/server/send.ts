@@ -1,3 +1,4 @@
+import { guestDisplayName } from "@/lib/guests/greetings";
 import { isValidObjectId } from "mongoose";
 import { NextResponse } from "next/server";
 import { notifyCouple } from "@/lib/server/notify";
@@ -37,9 +38,7 @@ export async function listRecipients(weddingId: string) {
       whatsAppEnabled: whatsAppEnabled(),
       guests: guests.map((guest) => {
         const { id, emailStatus, whatsAppStatus, rsvpStatus } = safeGuest(guest);
-        const name = guest.secondaryGuestName
-          ? `${guest.primaryGuestName} & ${guest.secondaryGuestName}`
-          : [guest.primaryGuestName, guest.familyName].filter(Boolean).join(" ");
+        const name = guestDisplayName(guest);
         const phone = guest.phone && internationalNumber(guest.phone) ? guest.phone : "";
         return { id, name, email: guest.email ?? "", phone, emailStatus, whatsAppStatus, rsvpStatus };
       }),

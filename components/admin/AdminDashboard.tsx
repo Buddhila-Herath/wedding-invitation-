@@ -315,7 +315,7 @@ export default function AdminDashboard({
               <Heart size={19} aria-hidden="true" />
             </span>
             <span>
-              <span className="block font-serif text-lg leading-tight">Wedding dashboard</span>
+              <span className="block font-serif text-lg leading-tight">Invitation site dashboard</span>
               <span className="text-xs text-[#81796C]">Private admin area</span>
             </span>
           </Link>
@@ -324,7 +324,7 @@ export default function AdminDashboard({
               className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white"
               href="/admin/weddings"
             >
-              Wedding sites
+              Invitation sites
             </Link>
             <Link
               className="hidden items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white sm:inline-flex"

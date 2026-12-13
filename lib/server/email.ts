@@ -1,3 +1,4 @@
+import { guestDisplayName } from "@/lib/guests/greetings";
 import { invitationEmail } from "@/lib/guests/invitation-email";
 import { takeSendSlot } from "@/lib/server/rate-limit";
 import Guest from "@/models/Guest";
@@ -30,9 +31,7 @@ export async function emailInvitation(guest: Recipient, weddingId: string, link:
       content?: { design?: { style?: { accentColor?: string } } };
     }>();
     if (!wedding) return undefined;
-    const name = guest.guestType === "couple"
-      ? `${guest.primaryGuestName} & ${guest.secondaryGuestName}`
-      : [guest.primaryGuestName, guest.familyName].filter(Boolean).join(" ");
+    const name = guestDisplayName(guest);
     const { content, weddingDate: _weddingDate, eventDate: _eventDate, ...site } = wedding;
     void _weddingDate; void _eventDate;
     const message = invitationEmail({ ...site, guestName: name, date: siteDate(wedding), link, accentColor: content?.design?.style?.accentColor });

@@ -163,6 +163,12 @@ Wedding input fields include `groomName`, `brideName`, `weddingDate` (`YYYY-MM-D
 
 Invitation tokens are generated using a cryptographically secure random source. MongoDB stores only the SHA-256 token hash and a unique index prevents collisions. Revoked or unknown tokens return the same not-found response. The public invitation endpoint excludes IDs, contact details, token hashes, and admin data.
 
+### Templates and pricing
+
+Built in: 12 wedding templates (LKR 8,000 each), Golden Birthday and 35 event templates (LKR 8,000; premium LKR 12,000), many with their own opening animation. The admin can edit any price; a template is free only when its price is saved as 0. Choosing a paid template never unlocks a site before the admin approves the payment. See [docs/FEATURES.md](docs/FEATURES.md).
+
+Optional setting: `COUPLE_REGISTER_LIMIT` (sign-ups per hour per address, default 10, maximum 100).
+
 ## Security notes
 
 - Admin sessions are short-lived signed jose tokens in HTTP-only, `SameSite=Lax` cookies; `Secure` is enabled in production.

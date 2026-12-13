@@ -86,8 +86,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: site.pageTitle,
     description: site.pageDescription,
     openGraph,
-    applicationName: "Wedding Invitations",
-    appleWebApp: { capable: true, title: "Weddings", statusBarStyle: "default" },
+    applicationName: "Invitation Sites",
+    appleWebApp: { capable: true, title: "Invitations", statusBarStyle: "default" },
     icons: { apple: "/icons/apple-touch-icon.png", icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
   };
 }

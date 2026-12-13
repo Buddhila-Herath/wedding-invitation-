@@ -37,6 +37,11 @@ export function proxy(request: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
+  // A signed-in admin or account may see hidden template previews: never keep those in a browser or offline cache.
+  if (request.nextUrl.pathname.startsWith("/templates/") && request.cookies.getAll().some(({ name }) => /wedding_(admin|couple)_(access|refresh)$/.test(name))) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Offline-Cache", "no");
+  }
   return response;
 }
 

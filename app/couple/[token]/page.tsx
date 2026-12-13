@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import CoupleGuests from "@/components/couple/CoupleGuests";
 
-export const metadata: Metadata = { title: "Your wedding guests", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your guests", robots: { index: false, follow: false } };
 
 export default function CouplePage({ params }: { params: Promise<{ token: string }> }) {
   return (

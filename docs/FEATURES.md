@@ -197,7 +197,7 @@ Built-in templates (13): Golden Birthday (Celebration / Birthday, LKR 8,000), Cl
 1. Visitor opens `/templates` (tabs All, Wedding, Celebration, Party, Corporate, Religious, Seasonal, Social; `?category=` and `?template=` kept in the address), sees category · event type and price on each card, clicks **Select Template** (choice kept through sign-up).
 2. **Register form** (`CoupleAuthForm`): "I am a" **Wedding Couple** (Groom name, Bride name) or **Event Organizer** (Your name or organization), defaulted from the chosen template; Email, Password (12+, letters and a number), Confirm password, Phone (optional). 10 sign-ups / hour per address. Sign-in limit 5 tries / 15 min per email and address.
 3. Dashboard shows the next step: choose template → **Pay for your template** card (template, category, event type, amount, account name, bank, account number, branch, reference = couple or organizer name, admin instructions). Choosing a wedding template without both names opens **Complete your wedding details** (Groom, Bride) first; the server answers `409 profile_incomplete` until they are set (`PATCH /api/account`). → **Upload payment receipt** (JPG/PNG/WebP/PDF, 5 MB; photos re-encoded, PDFs with scripts or attachments refused). Status becomes *Pending verification*; the site is not public.
-4. Free templates (price 0) unlock straight away.
+4. Every built-in template has a price; all 12 wedding templates default to LKR 8,000 and the admin can change each one. A wedding template is free only if the admin saves its price as 0, and only free templates unlock straight away. A receipt alone never unlocks a site: it stays locked (`payment_pending`) until approval. An admin's saved edit without a price keeps the built-in price.
 5. After approval: tabs **Guests & Invitations** (same tools as the private-link page) and **My Invitation Site** (the full admin editor). The template and section layout stay as purchased; colours, fonts, effects, wording, photos and music can change. Switching to another paid template needs a matching approved payment.
 6. Sign out ends the session on the server. Blocked accounts are signed out everywhere.
 
@@ -303,7 +303,7 @@ Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Weddin
 | --- | --- | --- |
 | Receipt sent / corrected receipt | Admin (`admin` channel) | Toast "New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”.", chime, Payments badge and list update |
 | Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, chime, dashboard updates |
-| Guest RSVP / wish | The owning couple | Toast "Sandun replied: coming (2)." / "… left you a wish." |
+| Guest RSVP / wish | The owning couple | Toast "Sandun replied: coming (2)." / "… left you a wish."; counts, guest rows, messages and wishes reload by themselves (events close together cause one reload) |
 
 - Provider chosen with `REALTIME_PROVIDER`: **ws** (own server, `realtime-server/`, Node + `ws`, deployable on Render/Railway/VPS), **ably** (Ably REST publish + server-signed token, browsers use Ably's SSE endpoint, no SDK), **none** (default). If the connection fails or is `none`, dashboards check every 30 s instead.
 - `/api/realtime/token` gives a signed-in admin or couple a 1-hour ticket for **its own channel only**. The WebSocket server checks the ticket, accepts publishes only with `REALTIME_SERVER_SECRET`, drops dead connections every 30 s. CSP `connect-src` allows only the configured service.
@@ -359,7 +359,7 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 
 **Wording placeholders:** `{guestName}` `{groomName}` `{brideName}` `{hostName}` `{eventTitle}` `{organizationName}`. `{guestName}` is the guest's name only: "Sandun", "Sandun & Samantha", "Perera Family". Empty wording keeps the classic wedding layout.
 
-**Hidden templates:** absent from the public lists and not selectable for new purchases. People already on one keep editing, previewing, publishing and resubmitting receipts; the admin can still approve.
+**Hidden templates:** absent from the public lists and not selectable for new purchases. People already on one keep editing, previewing, publishing and resubmitting receipts; the admin can still approve. `/templates/<id>` and its API answer 404 for unknown templates, and for hidden ones unless you are the admin or the owner of a site on it; signed-in previews are never cached.
 
 **Ownership:** `Wedding.coupleId` decides who owns a site; `CoupleAccount.weddingId` is only the current-site pointer. One site per account for now (`MAX_SITES_PER_ACCOUNT`).
 
@@ -375,6 +375,12 @@ You are invited to {{2}}.
 View your personal invitation here:
 {{3}}
 ```
+
+**Family names:** one helper (`guestDisplayName`) is used by invitation text, import preview, dashboard rows, live notifications, email and WhatsApp ("Silva Family"). The invitation greeting says "Dear Silva Family,"; a family without a family name keeps the classic "Dear X and Family,".
+
+**Names in the interface:** shared screens say Invitation Site, Event Dashboard and Organizer; the installed app is "Invitation Sites". Wedding sites and invitations keep their wedding wording.
+
+**Admin-made event templates** preview with a sample host that suits the category (for example "ABC Holdings" for Corporate) and show the event title in the hero.
 
 **Old template categories** ("Floral", "Modern", …) become `styleTag` with category Wedding, on read and before every save. Optional one-off clean-up: `npm run templates:migrate` (safe to run again; a second run converts 0).
 

@@ -17,6 +17,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Classic",
     "style": {
       "ornament": "deco",
@@ -40,6 +41,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Floral",
     "style": {
       "ornament": "floral",
@@ -63,6 +65,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Minimal",
     "style": {
       "ornament": "leaves",
@@ -82,6 +85,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Minimal",
     "style": {
       "accentColor": "#9a7b3f",
@@ -109,6 +113,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Traditional",
     "style": {
       "accentColor": "#c2681b",
@@ -137,6 +142,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Traditional",
     "style": {
       "accentColor": "#8a1c2b",
@@ -165,6 +171,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Romantic",
     "style": {
       "accentColor": "#c4567a",
@@ -192,6 +199,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Nature",
     "style": {
       "accentColor": "#5f7d5a",
@@ -219,6 +227,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Modern",
     "style": {
       "accentColor": "#1f3a6e",
@@ -247,6 +256,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Modern",
     "style": {
       "accentColor": "#5b7488",
@@ -274,6 +284,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Floral",
     "style": {
       "accentColor": "#7a5ea8",
@@ -303,6 +314,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     ],
     "category": "wedding",
     "eventType": "wedding",
+    "price": 8000,
     "styleTag": "Nature",
     "style": {
       "accentColor": "#a8553a",

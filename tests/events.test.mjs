@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   accountRoleLabel, defaultInviteMessage, detailsHeading, eventHeadline, eventTypeName, eventTypeOf, fillWording,
-  invitePhrase, isWedding, normalizeTemplate, organizerName, templatePreviewTitle,
+  invitePhrase, isWedding, normalizeTemplate, organizerName, sampleEvent, templatePreviewTitle,
 } from "../lib/wedding/events.ts";
-import { createGreeting, invitationGuestName } from "../lib/guests/greetings.ts";
+import { createGreeting, guestDisplayName, invitationGuestName } from "../lib/guests/greetings.ts";
 import { createSiteSlug, siteSlugBase } from "../lib/wedding/slug.ts";
 import { defaultContentFor, DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
 import { siteDetailsProblem, weddingInputSchema, weddingPageContentSchema } from "../lib/validations/wedding.ts";
@@ -176,4 +176,30 @@ test("template preview tab titles follow the event, never the wedding default", 
   assert.equal(templatePreviewTitle({ name: "Gala Night", eventType: "other" }), "Gala Night Invitation Template");
   assert.equal(templatePreviewTitle(null), "Invitation Template");
   for (const title of [templatePreviewTitle({ name: "Golden Birthday", eventType: "birthday" })]) assert.doesNotMatch(title, /Celebration of Love/);
+});
+
+test("one display name for a guest everywhere: rows, notifications, emails and the import preview", () => {
+  const family = { guestType: "family", primaryGuestName: "Chathura", familyName: "Silva" };
+  assert.equal(guestDisplayName(family), "Silva Family");
+  assert.equal(guestDisplayName(family), invitationGuestName(family));
+  assert.equal(guestDisplayName({ guestType: "family", primaryGuestName: "Ruwan", familyName: "Perera Family" }), "Perera Family");
+  assert.equal(guestDisplayName({ guestType: "couple", primaryGuestName: "Dilan", secondaryGuestName: "Sachini" }), "Dilan & Sachini");
+  assert.equal(guestDisplayName({ guestType: "individual", primaryGuestName: "Amal" }), "Amal");
+  assert.equal(guestDisplayName({ primaryGuestName: "" }), "A guest");
+  for (const name of [guestDisplayName(family)]) assert.doesNotMatch(name, /and Family|&\s*Silva/);
+  // The import preview shows exactly the same name the list will.
+  const preview = checkGuestCsv("Type,Name,Second name / family\nfamily,Chathura,Silva\ncouple,Dilan,Sachini\n");
+  assert.deepEqual(preview.rows.map((row) => row.name), ["Silva Family", "Dilan & Sachini"]);
+  // The invitation greeting uses the same family name; without one, the classic wording stays.
+  assert.equal(createGreeting(family), "Dear Silva Family,");
+  assert.equal(createGreeting({ guestType: "family", primaryGuestName: "Chathura" }), "Dear Chathura and Family,");
+});
+
+test("custom event previews use a host that suits their category, never a couple or a generic community centre", () => {
+  assert.deepEqual(sampleEvent({ eventType: "other", eventLabel: "Client Appreciation Dinner", category: "corporate" }), { eventTitle: "Client Appreciation Dinner 2027", hostName: "ABC Holdings" });
+  assert.equal(sampleEvent({ eventType: "other", eventLabel: "Pirith Ceremony", category: "religious" }).hostName, "The Perera Family");
+  assert.equal(sampleEvent({ eventType: "other", category: "other" }).hostName, "Your Organization");
+  for (const category of ["celebration", "party", "corporate", "religious", "seasonal", "social", "other"]) {
+    assert.doesNotMatch(sampleEvent({ eventType: "other", eventLabel: "X", category }).hostName, /Community Centre|Groom|Bride/);
+  }
 });

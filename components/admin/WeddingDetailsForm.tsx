@@ -162,7 +162,7 @@ export default function WeddingDetailsForm({
               />
               <p className="mt-2 text-xs text-[#81796C]">{templatesLocked ? "Save, then reload your site to see the change." : "These apply to this site only. Save, then reload it to see the change."}</p>
             </div>
-            <WeddingContentEditor weddingId={wedding.id}
+            <WeddingContentEditor eventType={wedding.eventType} weddingId={wedding.id}
               value={wedding.content}
               onChange={(content) => setWedding({ ...wedding, content })}
             />

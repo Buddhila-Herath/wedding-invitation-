@@ -38,7 +38,8 @@ export async function listWeddingTemplates(): Promise<WeddingTemplateDefinition[
       previewImageUrl: text(template.previewImageUrl),
       // A saved built-in without its own wording keeps the built-in's.
       inviteMessage: text(template.inviteMessage) || builtIn?.inviteMessage || "",
-      price: typeof template.price === "number" ? template.price : 0,
+      // A deliberate price (0 included) wins; a saved record without one keeps the built-in price.
+      price: typeof template.price === "number" ? template.price : builtIn?.price ?? 0,
     });
   }
 

@@ -50,7 +50,7 @@ export default function AdminLoginForm() {
           className="mb-10 inline-flex items-center gap-2 text-sm text-[#70695D] transition hover:text-[#8A6B25]"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to the wedding site
+          Back to the home page
         </Link>
 
         <div className="mb-8 flex h-12 w-12 items-center justify-center rounded-full bg-[#F7F1E2] text-[#A88739]">
@@ -61,7 +61,7 @@ export default function AdminLoginForm() {
         </p>
         <h1 className="font-serif text-3xl">Admin sign in</h1>
         <p className="mt-3 text-sm leading-6 text-[#70695D]">
-          Sign in to manage guests and wedding details. There is no public sign-up.
+          Sign in to manage templates, payments, invitation sites and guests. There is no public sign-up.
         </p>
 
         {/* method="post" keeps the password out of the URL if scripts have not loaded yet. */}

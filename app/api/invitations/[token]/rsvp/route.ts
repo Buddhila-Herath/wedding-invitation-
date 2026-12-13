@@ -7,7 +7,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import { rsvpSchema } from "@/lib/validations/rsvp";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
-import { createGreeting } from "@/lib/guests/greetings";
+import { guestDisplayName } from "@/lib/guests/greetings";
 import { notifyCouple } from "@/lib/server/notify";
 import { invalidMessage } from "@/lib/validations/plain-text";
 
@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     ).lean();
     if (!guest) return jsonError("Invitation not found.", 404);
     const owner = await Wedding.findById(guest.weddingId ?? "primary").select("coupleId").lean<{ coupleId?: string }>();
-    await notifyCouple(owner?.coupleId, "rsvp.received", { guest: createGreeting(guest).replace(/^Dear\s+|,$/g, ""), attending: parsed.data.attending, count: reply.rsvpCount });
+    await notifyCouple(owner?.coupleId, "rsvp.received", { guest: guestDisplayName(guest), attending: parsed.data.attending, count: reply.rsvpCount });
     return NextResponse.json({ success: true, data: reply });
   } catch (error) {
     console.error("Saving RSVP failed:", error);

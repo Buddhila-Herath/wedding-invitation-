@@ -153,7 +153,7 @@ export default function WeddingSitesManager() {
     try {
       await request(`/api/admin/weddings/${encodeURIComponent(deleting.id)}`, { method: "DELETE", body: JSON.stringify({ confirm: deleting.typed }) });
       setDeleting(null);
-      setNotice("Wedding site deleted.");
+      setNotice("Invitation site deleted.");
       // Deleting the only card on a later page steps back one page.
       if (weddings.length === 1 && page > 1) setPage(page - 1);
       else setReload((current) => current + 1);
@@ -198,7 +198,7 @@ export default function WeddingSitesManager() {
   async function copySite(slug: string) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/weddings/${encodeURIComponent(slug)}`);
-      setNotice("Wedding site link copied.");
+      setNotice("Invitation site link copied.");
     } catch {
       setError("Could not copy the site link. Open and copy it manually.");
     }
@@ -326,7 +326,7 @@ export default function WeddingSitesManager() {
                       <p>Send this only to the couple. It is shown once.</p>
                       <input aria-label="Couple guest-list link" className="mt-2 w-full rounded-lg border border-[#E6E0D4] bg-white px-3 py-2" onFocus={(event) => event.currentTarget.select()} readOnly value={coupleLink!.url} />
                       <div className="mt-2 flex flex-wrap gap-3">
-                        <a className="rounded-full bg-[#1F7A4D] px-4 py-2 text-white" href={`https://wa.me/?text=${encodeURIComponent(`Add your wedding guests and send their invitations here (keep this private): ${coupleLink!.url}`)}`} rel="noreferrer" target="_blank">Send on WhatsApp</a>
+                        <a className="rounded-full bg-[#1F7A4D] px-4 py-2 text-white" href={`https://wa.me/?text=${encodeURIComponent(`Add your guests and send their invitations here (keep this private): ${coupleLink!.url}`)}`} rel="noreferrer" target="_blank">Send on WhatsApp</a>
                         <button className="underline" onClick={() => void stopCoupleAccess(wedding.id!)} type="button">Switch off</button>
                       </div>
                     </div>
@@ -353,7 +353,7 @@ export default function WeddingSitesManager() {
         </section>
 
         {pageCount > 1 && (
-          <nav aria-label="Wedding site pages" className="flex items-center justify-center gap-3 text-sm">
+          <nav aria-label="Invitation site pages" className="flex items-center justify-center gap-3 text-sm">
             <button className="rounded-full border border-[#E6E0D4] bg-white px-4 py-2 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)} type="button">Previous</button>
             <span>Page {page} of {pageCount}</span>
             <button className="rounded-full border border-[#E6E0D4] bg-white px-4 py-2 disabled:opacity-40" disabled={page >= pageCount} onClick={() => setPage(page + 1)} type="button">Next</button>

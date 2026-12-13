@@ -18,6 +18,8 @@ Automated tests: `npm test` (unit + static scans, `tests/`), `npm run test:integ
 | Security headers | ✅ | HSTS, CSP (`frame-ancestors`, `object-src`, `base-uri`, `form-action`), nosniff, Referrer-Policy (`no-referrer` on private links), Permissions-Policy, COOP, no `X-Powered-By`; `no-store` on private pages and APIs |
 | CORS | ✅ | No CORS headers at all (same-origin only); tested with hostile origins and preflight |
 
+| Template previews | ✅ | Unknown, and hidden-to-this-viewer, templates return 404; signed-in previews are `private, no-store` and the service worker never keeps them; a template's opening is chosen from a fixed list of IDs |
+
 ## 2. Backend and API
 
 | Control | Status | Where / notes |

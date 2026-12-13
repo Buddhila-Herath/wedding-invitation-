@@ -112,12 +112,13 @@ test("the catalog: six templates in every non-wedding category, all valid", () =
   }
 });
 
-test("the 12 wedding templates and Golden Birthday are unchanged", () => {
+test("the 12 wedding templates keep their designs, cost LKR 8,000, and Golden Birthday is unchanged", () => {
   const weddings = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.category === "wedding");
   assert.equal(weddings.length, 12);
   for (const template of weddings) {
     assert.equal(template.style?.opening, undefined, template.id);
-    assert.equal(template.price, undefined, template.id);
+    // Sold at LKR 8,000 by default; never free unless the admin deliberately saves 0.
+    assert.equal(template.price, 8000, template.id);
   }
   const golden = DEFAULT_WEDDING_TEMPLATES.find((template) => template.id === "golden-birthday");
   assert.deepEqual(golden.style, { accentColor: "#c8942c", backgroundColor: "#fffaf0", textColor: "#3a2c14", ornament: "deco", cover: "lift", particles: "sparkles", heroLayout: "frame" });

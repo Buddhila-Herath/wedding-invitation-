@@ -5,7 +5,7 @@ import LoginForm from "@/components/admin/AdminLoginForm";
 import { getAuthenticatedAdmin } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
-  title: "Admin sign in | A Celebration of Love",
+  title: "Admin sign in | Invitation Sites Admin",
   robots: { index: false, follow: false },
 };
 

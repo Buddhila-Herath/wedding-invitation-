@@ -6,7 +6,7 @@ test("the app can be installed: manifest and icons are served", async ({ request
   const response = await request.get("/manifest.webmanifest");
   expect(response.ok()).toBeTruthy();
   const manifest = await response.json();
-  expect(manifest).toMatchObject({ display: "standalone", short_name: "Weddings", theme_color: "#302B22" });
+  expect(manifest).toMatchObject({ display: "standalone", name: "Invitation Sites", short_name: "Invitations", theme_color: "#302B22" });
   for (const icon of manifest.icons) expect((await request.get(icon.src)).ok(), icon.src).toBeTruthy();
   const sw = await request.get("/sw.js");
   expect(sw.headers()["cache-control"]).toContain("no-cache");

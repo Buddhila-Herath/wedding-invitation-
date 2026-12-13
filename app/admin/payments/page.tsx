@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import PaymentsManager from "@/components/admin/PaymentsManager";
 import { requireAdminPage } from "@/lib/server/admin-page";
 
-export const metadata: Metadata = { title: "Payments | A Celebration of Love", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Payments | Invitation Sites Admin", robots: { index: false, follow: false } };
 
 export default function PaymentsPage() {
   return (

@@ -1,3 +1,5 @@
+import { guestDisplayName } from "@/lib/guests/greetings";
+
 export type GuestType = "individual" | "couple" | "family";
 export type InvitationStatus = "active" | "revoked";
 
@@ -28,14 +30,9 @@ export type GuestFormValues = {
   phone: string;
 };
 
+/** The guest's name in lists and messages: the same helper as invitations and notifications use. */
 export function guestName(guest: Guest) {
-  if (guest.guestType === "couple") {
-    return `${guest.primaryGuestName} & ${guest.secondaryGuestName}`;
-  }
-  if (guest.guestType === "family" && guest.familyName) {
-    return `${guest.primaryGuestName} ${guest.familyName}`;
-  }
-  return guest.primaryGuestName;
+  return guestDisplayName(guest);
 }
 
 export function formatType(type: GuestType) {

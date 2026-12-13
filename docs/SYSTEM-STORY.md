@@ -144,7 +144,7 @@ flowchart LR
 **Building templates** (`/admin/templates`, `components/admin/WeddingTemplateManager.tsx`). For each template the admin sets:
 
 - name, id (made from the name), description, gallery category
-- **price for couples** (0 means free)
+- **price for couples** (every built-in wedding template starts at LKR 8,000; 0 means free, and only if the admin chooses it)
 - visual style (classic, rose, garden)
 - colours, fonts and text size
 - first screen (hero) layout, opening animation (card, curtains, lifting card), decoration, falling effect, photo animation, scroll animations
@@ -304,7 +304,7 @@ The template field is locked to the template they bought. **Save wedding details
 https://yourdomain.com/invite/LzWR1xCiL7Z1LThz_aaKTioc-VOD836KL5aGuO5vdIs
 ```
 
-When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's says **"Dear Samantha,"**. A couple guest sees "Dear A & B,", a family sees "Dear Perera and Family,".
+When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's says **"Dear Samantha,"**. A couple guest sees "Dear A & B,", a named family sees "Dear Perera Family,".
 
 **Behind the screen** (`lib/guests/token.ts`):
 - The link is 43 random characters (256 bits). It contains **no name, no phone number and no database ID**, so it cannot be guessed or worked out.
@@ -608,6 +608,10 @@ Admin creates templates (category + event type, price, wording, public or hidden
 5. **The editor** shows the right fields: groom and bride for weddings; event title, host, date, time, contact and description for everything else. The public contact number is shown to guests only if filled in.
 6. **The guest** reads one personal line, e.g. "Dear Sandun, you are invited to Nadeesha's Birthday Celebration." `{guestName}` is only the name ("Sandun & Samantha", "Perera Family"), never "Dear …".
 7. **Messages** follow the event: the admin sees "New Payment Received. Nadeesha selected Golden Birthday Template."; emails, WhatsApp text and calendar entries use the event's title. Automatic WhatsApp for events needs the generic Meta template (`WHATSAPP_TEMPLATE_STYLE=generic`).
+
+**Opening experiences.** Beyond the wedding templates and Golden Birthday, 35 event templates come built in, and a template can choose one of 24 opening animations (envelope, candle, balloon, gift and more) that plays when the guest taps. Guests who ask for reduced motion get a simple fade. See FEATURES.md, section 16.
+
+**Previews and live updates.** An unknown template preview, or a hidden one seen by the public, is a "not found" page. When a guest replies or sends a wish, the organizer's counts, rows and messages refresh without reloading.
 
 Old sites, links and templates keep working unchanged: anything without an event type is a wedding, and old style categories ("Floral") become the template's style label.
 

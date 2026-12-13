@@ -14,7 +14,7 @@ import { useStatusToasts } from "@/components/ui/Toast";
 
 const weddingSectionLabels: Record<WeddingSectionId, string> = {
   hero: "Hero",
-  couple: "Couple profiles",
+  couple: "Couple / host profiles",
   story: "Our story",
   countdown: "Countdown",
   details: "Wedding details",

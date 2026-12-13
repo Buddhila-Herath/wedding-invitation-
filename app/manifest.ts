@@ -4,9 +4,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Wedding Invitations",
-    short_name: "Weddings",
-    description: "Make your wedding website, invite your guests and follow their replies.",
+    name: "Invitation Sites",
+    short_name: "Invitations",
+    description: "Make your wedding or event website, invite your guests and follow their replies.",
     start_url: "/couple/dashboard?source=app",
     scope: "/",
     display: "standalone",
@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "My wedding", url: "/couple/dashboard", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "My invitation site", url: "/couple/dashboard", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "Admin payments", url: "/admin/payments", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

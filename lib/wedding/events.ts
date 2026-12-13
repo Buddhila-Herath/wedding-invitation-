@@ -90,13 +90,27 @@ const SAMPLES: Partial<Record<EventType, { eventTitle: string; hostName: string 
 };
 
 /** A sample title and host for previewing a non-wedding template. Uses the admin's label when set. */
-export function sampleEvent(value: Typed) {
+export function sampleEvent(value: Typed & { category?: unknown }) {
   const type = eventTypeOf(value);
   const label = text(value?.eventLabel);
   const known = SAMPLES[type];
   if (known && !label) return known;
-  return { eventTitle: label ? `${label} 2027` : `Sample ${EVENT_TYPE_INFO[type].label} 2027`, hostName: known?.hostName ?? "Community Centre" };
+  // A custom ("other") event borrows a host that suits its category: a company for corporate, a family for religious, …
+  const category = isEventCategory(value?.category) ? value.category : EVENT_TYPE_INFO[type].category;
+  return { eventTitle: label ? `${label} 2027` : `Sample ${EVENT_TYPE_INFO[type].label} 2027`, hostName: known?.hostName ?? CATEGORY_SAMPLE_HOSTS[category] };
 }
+
+/** Sample hosts by category, for custom event types with no sample of their own. */
+const CATEGORY_SAMPLE_HOSTS: Record<EventCategory, string> = {
+  wedding: "Kasun & Nadeesha",
+  celebration: "Nadeesha",
+  party: "Dilan & Friends",
+  corporate: "ABC Holdings",
+  religious: "The Perera Family",
+  seasonal: "The Jayasinghe Family",
+  social: "Hope Foundation",
+  other: "Your Organization",
+};
 
 /** First release: one invitation site per account. Ownership is Wedding.coupleId, so this can rise later. */
 export const MAX_SITES_PER_ACCOUNT = 1;

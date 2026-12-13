@@ -36,7 +36,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The couple's own area. Shows the next step: choose a template, pay, wait for approval, then manage the site. */
-export default function CoupleDashboard({ children }: { children?: (account: AccountData, reload: () => void) => ReactNode }) {
+export default function CoupleDashboard({ children }: { children?: (account: AccountData, liveVersion: number) => ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const [account, setAccount] = useState<AccountData | null>(null);
@@ -47,13 +47,32 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
   const [needsNames, setNeedsNames] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
+  /** Only the newest request may update the page: a slow older reply must not put "pending" back over "approved". */
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
-    coupleRequest<AccountData>("/api/account").then(setAccount).catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Unable to load your account."));
+    const sequence = ++latestLoad.current;
+    coupleRequest<AccountData>("/api/account")
+      .then((data) => { if (sequence === latestLoad.current) setAccount(data); })
+      .catch((loadError: unknown) => { if (sequence === latestLoad.current) setError(loadError instanceof Error ? loadError.message : "Unable to load your account."); });
   }, []);
+
+  /** Goes up when guests reply or leave a wish, so the guest list, counts, messages and wishes reload without a page refresh. */
+  const [liveVersion, setLiveVersion] = useState(0);
+  const pendingRefresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshGuests = useCallback(() => {
+    // Several replies arriving together cause one reload, not one each.
+    if (pendingRefresh.current) return;
+    pendingRefresh.current = setTimeout(() => {
+      pendingRefresh.current = null;
+      setLiveVersion((current) => current + 1);
+    }, 400);
+  }, []);
+  useEffect(() => () => { if (pendingRefresh.current) clearTimeout(pendingRefresh.current); }, []);
 
   const live = useLiveEvents({
     as: "couple",
     onEvent: (message: LiveEvent) => {
+      if (message.event === "rsvp.received" || message.event === "wish.received") refreshGuests();
       const alert = coupleAlert(message);
       if (!alert) return;
       toast[alert.tone](alert.text);
@@ -175,7 +194,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
           </Card>
         )}
 
-        {status === "active" && children?.(account, load)}
+        {status === "active" && children?.(account, liveVersion)}
 
         {canChoose && (
           <Card title={account.wedding ? "Change your template" : "Choose your template"}>

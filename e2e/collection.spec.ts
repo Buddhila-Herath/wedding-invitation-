@@ -213,6 +213,53 @@ test("template previews carry an event-aware tab title", async ({ page }) => {
   }
 });
 
+test("built-in wedding templates are paid: choosing one asks for payment and keeps the site locked", async ({ browser }) => {
+  const couple = await (await browser.newContext(PHONE)).newPage();
+  await couple.goto("/couple/register");
+  await couple.getByText("Wedding Couple", { exact: true }).click();
+  await couple.locator("input[name=groomName]").fill("Price");
+  await couple.locator("input[name=brideName]").fill("Check");
+  await couple.locator("input[name=email]").fill(`price-${Date.now()}@example.test`);
+  await couple.locator("input[name=password]").fill(PASSWORD);
+  await couple.locator("input[name=confirmPassword]").fill(PASSWORD);
+  await couple.getByRole("button", { name: "Create account" }).click();
+  const choice = couple.getByRole("listitem").filter({ hasText: "Winter Silver" });
+  await expect(choice.getByText(/LKR\s?8,000/)).toBeVisible();
+  await expect(couple.getByText(/^Free$/)).toHaveCount(0);
+  await choice.getByRole("button", { name: "Select" }).click();
+  await expect(couple.getByRole("heading", { name: "Pay for your template" })).toBeVisible();
+  await expect(couple.getByText(/LKR\s?8,000/).first()).toBeVisible();
+  await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toHaveCount(0);
+  await couple.reload();
+  await expect(couple).toHaveTitle("Wedding Dashboard");
+  await couple.context().close();
+});
+
+test("unknown and hidden template previews are not found for the public; the admin still sees a hidden one", async ({ browser }) => {
+  const visitor = await (await browser.newContext()).newPage();
+  const unknown = await visitor.goto("/templates/no-such-template");
+  expect(unknown?.status()).toBe(404);
+  await expect(visitor.getByText(/G&B|Wedding date to be announced/)).toHaveCount(0);
+
+  const origin = new URL(admin.url()).origin;
+  const current = (await (await admin.request.get("/api/admin/templates")).json()).data.templates.find((item: { id: string }) => item.id === "time-capsule");
+  const hide = await admin.request.put("/api/admin/templates/time-capsule", { headers: { origin }, data: { ...current, isPublic: false } });
+  expect(hide.ok()).toBeTruthy();
+  try {
+    const hidden = await visitor.goto("/templates/time-capsule");
+    expect(hidden?.status()).toBe(404);
+    await expect(visitor.getByText("Time Capsule")).toHaveCount(0);
+    const seen = await admin.goto("/templates/time-capsule");
+    expect(seen?.status()).toBe(200);
+    expect(seen?.headers()["cache-control"]).toMatch(/no-store/);
+    await expect(admin).toHaveTitle(/Time Capsule/);
+  } finally {
+    await admin.request.put("/api/admin/templates/time-capsule", { headers: { origin }, data: { ...current, isPublic: true } });
+  }
+  expect((await visitor.goto("/templates/time-capsule"))?.status()).toBe(200);
+  await visitor.context().close();
+});
+
 test("no browser errors were logged along the way", () => {
   const unexpected = consoleErrors.filter((line) => !/status of (401|403|404)/.test(line));
   expect(unexpected).toEqual([]);

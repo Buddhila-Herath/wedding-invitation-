@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import SecurityPanel from "@/components/admin/SecurityPanel";
 import { requireAdminPage } from "@/lib/server/admin-page";
 
-export const metadata: Metadata = { title: "Security | A Celebration of Love", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Security | Invitation Sites Admin", robots: { index: false, follow: false } };
 
 export default function SecurityPage() {
   return (

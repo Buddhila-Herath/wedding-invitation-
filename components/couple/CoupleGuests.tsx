@@ -18,7 +18,7 @@ const control = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py
 const empty = { guestType: "individual", primaryGuestName: "", secondaryGuestName: "", familyName: "", phone: "", email: "" };
 
 /** The couple's guest list. `embedded` drops the page frame for use inside the account dashboard. */
-export default function CoupleGuests({ token, embedded = false }: { token: string; embedded?: boolean }) {
+export default function CoupleGuests({ token, embedded = false, liveVersion = 0 }: { token: string; embedded?: boolean; liveVersion?: number }) {
   const confirm = useConfirm();
   const [wedding, setWedding] = useState<Wedding | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -52,7 +52,8 @@ export default function CoupleGuests({ token, embedded = false }: { token: strin
         setError(loadError instanceof Error ? loadError.message : "Unable to load your guests.");
       });
     return () => controller.abort();
-  }, [api, version]);
+  // liveVersion: a guest replied or left a wish (see CoupleDashboard); reload so counts and rows stay current.
+  }, [api, version, liveVersion]);
 
   async function attempt(action: () => Promise<void>) {
     setError("");
@@ -159,7 +160,7 @@ export default function CoupleGuests({ token, embedded = false }: { token: strin
   const Frame = embedded ? "div" : "main";
   const attending = guests.reduce((sum, guest) => sum + (guest.rsvpStatus === "accepted" ? guest.rsvpCount ?? 0 : 0), 0);
   const replied = (status: string) => guests.filter((guest) => (guest.rsvpStatus ?? "pending") === status).length;
-  const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && guestName(guest).toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && [guestName(guest), guest.primaryGuestName, guest.secondaryGuestName ?? ""].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const messages = [
     ...wishes.map((wish) => ({ ...wish, kind: "Wish" })),
     ...guests.filter((guest) => guest.rsvpMessage).map((guest) => ({ id: `reply-${guest.id}`, name: guestName(guest), message: guest.rsvpMessage!, kind: "With reply" })),

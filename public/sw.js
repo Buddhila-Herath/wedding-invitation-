@@ -48,7 +48,8 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     try {
       const response = await fetch(request);
-      if (response.ok) (await caches.open(PAGES)).put(request, response.clone());
+      // A page the server marks private (for example a hidden template seen while signed in) is never kept offline.
+      if (response.ok && response.headers.get("X-Offline-Cache") !== "no") (await caches.open(PAGES)).put(request, response.clone());
       return response;
     } catch {
       return (await caches.match(request)) ?? (await caches.match("/offline")) ?? Response.error();
@@ -61,10 +62,10 @@ self.addEventListener("push", (event) => {
   try {
     message = event.data ? event.data.json() : {};
   } catch {
-    message = { title: "Wedding Invitations", body: event.data ? event.data.text() : "" };
+    message = { title: "Invitation Sites", body: event.data ? event.data.text() : "" };
   }
   const url = typeof message.url === "string" && message.url.startsWith("/") ? message.url : "/";
-  event.waitUntil(self.registration.showNotification(message.title || "Wedding Invitations", {
+  event.waitUntil(self.registration.showNotification(message.title || "Invitation Sites", {
     body: message.body || "",
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-72.png",

@@ -64,7 +64,7 @@ export default function SecurityPanel() {
   return (
     <main className="min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F]">
       <div className="mx-auto max-w-xl space-y-5">
-        <Link className="text-sm underline" href="/admin/weddings">← Wedding sites</Link>
+        <Link className="text-sm underline" href="/admin/weddings">← Invitation sites</Link>
         <h1 className="font-serif text-3xl">Security</h1>
 
         <section className={box}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { isWedding } from "@/lib/wedding/events";
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import ExtrasFields from "@/components/admin/ExtrasFields";
@@ -9,6 +10,8 @@ import type { StoryEvent, WeddingPageContent } from "@/lib/types";
 
 type Props = {
   weddingId?: string;
+  /** The site's event type: weddings keep every couple and wedding label; other events see host and event labels. */
+  eventType?: string;
   value: WeddingPageContent;
   onChange: (content: WeddingPageContent) => void;
 };
@@ -94,7 +97,8 @@ function Section({
   );
 }
 
-export default function WeddingContentEditor({ value, onChange, weddingId }: Props) {
+export default function WeddingContentEditor({ value, onChange, weddingId, eventType }: Props) {
+  const weddingSite = isWedding({ eventType });
   function updateSection<K extends keyof WeddingPageContent>(
     section: K,
     patch: Partial<WeddingPageContent[K]>,
@@ -214,7 +218,7 @@ export default function WeddingContentEditor({ value, onChange, weddingId }: Pro
         {input("navigation", "brandScript", "Logo script line", value.navigation.brandScript)}
         {input("navigation", "home", "Home navigation label", value.navigation.home)}
         {input("navigation", "story", "Story navigation label", value.navigation.story)}
-        {input("navigation", "wedding", "Wedding navigation label", value.navigation.wedding)}
+        {input("navigation", "wedding", weddingSite ? "Wedding navigation label" : "Event navigation label", value.navigation.wedding)}
         {input("navigation", "countdown", "Countdown navigation label", value.navigation.countdown)}
         {input("navigation", "location", "Location navigation label", value.navigation.location)}
         {input("navigation", "invitation", "Invitation navigation label", value.navigation.invitation)}
@@ -229,10 +233,13 @@ export default function WeddingContentEditor({ value, onChange, weddingId }: Pro
       <MediaFields value={value} onChange={onChange} />
       <ExtrasFields value={value} onChange={onChange} weddingId={weddingId} />
 
-      <Section title="Couple profiles">
+      <Section title={weddingSite ? "Couple profiles" : "Host section"}>
         {input("couple", "eyebrow", "Section eyebrow", value.couple.eyebrow)}
         {input("couple", "title", "Section title", value.couple.title)}
         {input("couple", "description", "Section description", value.couple.description, true)}
+        {!weddingSite && input("couple", "groomImageUrl", "Host photo URL", value.couple.groomImageUrl)}
+        {!weddingSite && input("couple", "groomImageAlt", "Host photo description", value.couple.groomImageAlt)}
+        {weddingSite && <>
         {input("couple", "groomRole", "Groom label", value.couple.groomRole)}
         {input("couple", "groomSubtitle", "Groom subtitle", value.couple.groomSubtitle)}
         {input("couple", "groomBio", "Groom biography", value.couple.groomBio, true)}
@@ -245,9 +252,10 @@ export default function WeddingContentEditor({ value, onChange, weddingId }: Pro
         {input("couple", "brideImageAlt", "Bride image description", value.couple.brideImageAlt)}
         {input("couple", "quote", "Closing quote", value.couple.quote, true)}
         {input("couple", "attribution", "Quote attribution", value.couple.attribution)}
+        </>}
       </Section>
 
-      <Section title="Our story and timeline">
+      <Section title={weddingSite ? "Our story and timeline" : "About and timeline"}>
         {input("story", "eyebrow", "Section eyebrow", value.story.eyebrow)}
         {input("story", "titleLineOne", "Title line one", value.story.titleLineOne)}
         {input("story", "titleLineTwo", "Title line two", value.story.titleLineTwo)}
@@ -358,12 +366,12 @@ export default function WeddingContentEditor({ value, onChange, weddingId }: Pro
         {input("countdown", "hoursLabel", "Hours unit", value.countdown.hoursLabel)}
         {input("countdown", "minutesLabel", "Minutes unit", value.countdown.minutesLabel)}
         {input("countdown", "secondsLabel", "Seconds unit", value.countdown.secondsLabel)}
-        {input("countdown", "weddingDayMessage", "Wedding day message", value.countdown.weddingDayMessage)}
-        {input("countdown", "weddingDayCaption", "Wedding day caption", value.countdown.weddingDayCaption)}
+        {input("countdown", "weddingDayMessage", weddingSite ? "Wedding day message" : "Event day message", value.countdown.weddingDayMessage)}
+        {input("countdown", "weddingDayCaption", weddingSite ? "Wedding day caption" : "Event day caption", value.countdown.weddingDayCaption)}
         {input("countdown", "closingMessage", "Closing message", value.countdown.closingMessage)}
       </Section>
 
-      <Section title="Wedding details and location">
+      <Section title={weddingSite ? "Wedding details and location" : "Event details and location"}>
         {input("details", "eyebrow", "Section eyebrow", value.details.eyebrow)}
         {input("details", "titleLineOne", "Title line one", value.details.titleLineOne)}
         {input("details", "titleLineTwo", "Title line two", value.details.titleLineTwo)}

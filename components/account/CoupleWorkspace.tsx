@@ -13,14 +13,14 @@ export default function CoupleWorkspace() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("guests");
   return (
     <CoupleDashboard>
-      {() => (
+      {(_account, liveVersion) => (
         <section>
           <div className="mb-5 flex flex-wrap gap-2" role="tablist">
             {TABS.map(([key, label]) => (
               <button aria-selected={tab === key} className={`rounded-full border px-4 py-2 text-sm ${tab === key ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={key} onClick={() => setTab(key)} role="tab" type="button">{label}</button>
             ))}
           </div>
-          {tab === "guests" ? <CoupleGuests embedded token={ACCOUNT_TOKEN} /> : <CoupleWebsiteEditor />}
+          {tab === "guests" ? <CoupleGuests embedded liveVersion={liveVersion} token={ACCOUNT_TOKEN} /> : <CoupleWebsiteEditor />}
         </section>
       )}
     </CoupleDashboard>

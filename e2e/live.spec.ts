@@ -72,3 +72,43 @@ test("the sound setting is remembered and the test button works", async () => {
   await couple.getByRole("button", { name: "Test sound" }).click();
   await expect(couple.getByText(/blocked the sound/)).toHaveCount(0);
 });
+
+test("guest replies and wishes appear on the open dashboard at once, with one reload each", async ({ browser }) => {
+  // Wishes on, a guest added; from here the couple's page is never reloaded.
+  const wall = couple.getByRole("checkbox", { name: /Show a wishes wall/ });
+  if (!await wall.isChecked()) await wall.click();
+  await expect(wall).toBeChecked();
+  await couple.getByRole("textbox", { name: "Guest name" }).fill("Live Guest");
+  await couple.getByRole("button", { name: "Add and create invitation" }).click();
+  const link = await couple.getByRole("textbox", { name: "Invitation link" }).inputValue();
+  await expect(couple.getByRole("button", { name: "Coming (0)", exact: true })).toBeVisible();
+
+  let reloads = 0;
+  couple.on("request", (request) => { if (request.method() === "GET" && new URL(request.url()).pathname === "/api/couple/me") reloads += 1; });
+
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(link);
+  const open = guest.getByRole("button", { name: /open/i }).first();
+  if (await open.isVisible().catch(() => false)) await open.click();
+  const form = guest.locator("form").filter({ has: guest.getByRole("button", { name: "Send reply" }) });
+  await form.getByRole("button", { name: "Joyfully accept" }).click();
+  await form.getByLabel(/Message for the couple/).fill("See you there!");
+  await form.getByRole("button", { name: "Send reply" }).click();
+  await expect(guest.getByText(/Your reply is saved/)).toBeVisible();
+
+  // Counts, the guest's row and the message update without a reload.
+  await expect(couple.getByRole("button", { name: "Coming (1)", exact: true })).toBeVisible();
+  await expect(couple.getByRole("button", { name: "No reply (0)", exact: true })).toBeVisible();
+  await expect(couple.getByText("“See you there!”")).toHaveCount(2);
+  await expect.poll(() => reloads).toBe(1);
+
+  const wish = guest.getByRole("textbox", { name: /wish/i }).first();
+  await wish.fill("Wishing you both every happiness!");
+  await guest.getByRole("button", { name: /wish/i }).last().click();
+  await expect(couple.getByText("“Wishing you both every happiness!”")).toBeVisible();
+  await expect.poll(() => reloads).toBe(2);
+  // No loop: nothing else reloads afterwards.
+  await couple.waitForTimeout(1500);
+  expect(reloads).toBe(2);
+  await guest.context().close();
+});

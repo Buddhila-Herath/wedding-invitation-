@@ -45,6 +45,8 @@ export default function Navbar() {
 
   const navRef = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
+  // The bottom bar sits outside the header, so it is animated by reference, never by a class lookup.
+  const bottomNavRef = useRef<HTMLElement>(null);
 
   /* ----------------------------------------------------------------
      ENTRANCE ANIMATION (Top Bar + Bottom Nav)
@@ -76,14 +78,16 @@ export default function Navbar() {
           { scale: 0.9, opacity: 0 },
           { scale: 1, opacity: 1, duration: 0.5 },
           "-=0.35"
-        )
-        // Bottom Nav Slide Up
-        .fromTo(
-          ".mobile-bottom-nav",
+        );
+      // Bottom Nav Slide Up, only when the bar is on the page.
+      if (bottomNavRef.current) {
+        tl.fromTo(
+          bottomNavRef.current,
           { y: 100, opacity: 0 },
           { y: 0, opacity: 1, duration: 0.8, ease: "back.out(1.2)" },
           "-=0.6"
         );
+      }
     },
     { scope: navRef, dependencies: [animationsEnabled], revertOnUpdate: true }
   );
@@ -265,6 +269,7 @@ export default function Navbar() {
       {/* ================= APP-LIKE BOTTOM NAVIGATION (Mobile Only) ================= */}
       <nav
         aria-label="Mobile Navigation"
+        ref={bottomNavRef}
         className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-50 border-t border-[color:var(--w-accent,#D4AF37)]/20 bg-[color:var(--w-bg,#FAF9F6)]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.08)] backdrop-blur-xl lg:hidden"
       >
         <div className="flex h-[70px] items-center justify-around px-2">

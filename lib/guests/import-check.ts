@@ -1,5 +1,6 @@
 import { guestInputSchema, type GuestInput } from "../validations/guest.ts";
 import { parseCsv, rowsToGuests } from "./import.ts";
+import { guestDisplayName } from "./greetings.ts";
 
 export const MAX_IMPORT_ROWS = 300;
 
@@ -34,7 +35,8 @@ export function checkGuestCsv(csv: string, existingKeys: Iterable<string> = []):
   const seen = new Set(existingKeys);
   const rows = parsed.map((raw, index): CheckedRow => {
     const row = index + 2;
-    const name = [raw.primaryGuestName, "secondaryGuestName" in raw ? raw.secondaryGuestName : "familyName" in raw ? raw.familyName : ""].filter(Boolean).join(" & ").slice(0, 120) || "(no name)";
+    // The same name the guest list, invitation and notifications will show ("Silva Family", "Dilan & Sachini").
+    const name = raw.primaryGuestName ? guestDisplayName(raw as Parameters<typeof guestDisplayName>[0]).slice(0, 120) : "(no name)";
     const result = guestInputSchema.safeParse(raw);
     if (!result.success) {
       const field = String(result.error.issues[0]?.path[0] ?? "guestType");

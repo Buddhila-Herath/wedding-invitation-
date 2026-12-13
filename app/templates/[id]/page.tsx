@@ -1,35 +1,32 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { listPublicTemplates } from "@/lib/wedding/templates";
-import { templatePreviewTitle } from "@/lib/wedding/events";
 import WeddingProvider from "@/components/wedding/WeddingProvider";
 import WeddingSections from "@/components/wedding/WeddingSections";
+import { findViewableTemplate } from "@/lib/server/template-access";
+import { templatePreviewTitle } from "@/lib/wedding/events";
 
-/** Event-aware tab title from the template itself; hidden or unknown templates get a generic one. */
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+type Params = { params: Promise<{ id: string }> };
+
+/** Event-aware tab title from the template itself; a template this visitor may not see gets no name. */
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const template = (await listPublicTemplates().catch(() => [])).find((item) => item.id === id);
-  return { title: templatePreviewTitle(template) };
+  const template = await findViewableTemplate(id).catch(() => null);
+  return template ? { title: templatePreviewTitle(template) } : { title: "Template not found", robots: { index: false, follow: false } };
 }
 
-export default async function WeddingTemplatePreviewPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function WeddingTemplatePreviewPage({ params }: Params) {
+  const { id } = await params;
+  // Checked before anything streams, so the answer is a real 404: unknown templates, and hidden ones
+  // for anyone but the admin or an account whose site already uses it.
+  const template = await findViewableTemplate(id);
+  if (!template) notFound();
   return (
     <Suspense fallback={<TemplatePreviewLoading />}>
-      <TemplatePreviewRoute params={params} />
+      <WeddingProvider templateSlug={template.id}>
+        <WeddingSections />
+      </WeddingProvider>
     </Suspense>
-  );
-}
-
-async function TemplatePreviewRoute({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  return (
-    <WeddingProvider templateSlug={id}>
-      <WeddingSections />
-    </WeddingProvider>
   );
 }
 

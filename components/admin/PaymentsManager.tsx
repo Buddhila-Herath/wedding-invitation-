@@ -130,7 +130,7 @@ export default function PaymentsManager() {
   return (
     <main className="min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F] sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <Link className="inline-flex items-center gap-2 text-sm text-[#70695D]" href="/admin/weddings"><ArrowLeft size={15} />Wedding sites</Link>
+        <Link className="inline-flex items-center gap-2 text-sm text-[#70695D]" href="/admin/weddings"><ArrowLeft size={15} />Invitation sites</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-serif text-3xl">Payments and organizers</h1>
           <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="admin" /><InstallApp /></div>

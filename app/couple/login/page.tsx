@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import CoupleAuthForm from "@/components/account/CoupleAuthForm";
 import { getAuthenticatedCouple } from "@/lib/server/couple-auth";
 
-export const metadata: Metadata = { title: "Couple sign in", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Couple & Organizer Sign In", robots: { index: false, follow: false } };
 
 export default function Page() {
   return (

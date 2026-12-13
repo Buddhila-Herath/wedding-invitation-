@@ -252,7 +252,7 @@ try {
   }
   const familyInvitation = await expectStatus(`/api/invitations/${familyToken}`, { authenticated: false }, 200);
   const individualInvitation = await expectStatus(`/api/invitations/${individualToken}`, { authenticated: false }, 200);
-  if (familyInvitation.data.guest.greeting !== "Dear Mahesh and Family," ||
+  if (familyInvitation.data.guest.greeting !== "Dear Perera Family," ||
       individualInvitation.data.guest.greeting !== "Dear Nina,") {
     throw new Error("Family or individual invitation greeting failed.");
   }
@@ -776,6 +776,10 @@ try {
   const acctCrossRole = await fetch(`${baseUrl}/api/admin/payments`, { headers: { cookie: acctA.cookie } });
   if (acctCrossRole.status !== 401) throw new Error("A couple session was accepted by an admin route.");
 
+  // Every built-in wedding template is sold at LKR 8,000 until the admin changes it; none is free by default.
+  const builtInWeddings = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.filter((item) => item.category === "wedding");
+  if (builtInWeddings.length !== 12 || builtInWeddings.some((item) => item.price !== 8000)) throw new Error(`Built-in wedding prices: ${JSON.stringify(builtInWeddings.map((item) => [item.id, item.price]))}`);
+
   // Price the template, then pick it.
   const acctPriced = await expectStatus("/api/admin/templates/royal-maroon", { method: "PUT", data: { name: "Royal Maroon", description: "Paid", theme: "classic", sections: ["hero", "details", "invitation"], category: "Traditional", price: 15000 } }, 200);
   if (acctPriced.data.template.price !== 15000) throw new Error("Template price was not saved.");
@@ -909,10 +913,14 @@ try {
   if (meSaved.content.design.sections.join() !== meWedding.content.design.sections.join() || meSaved.content.design.template !== meWedding.content.design.template) throw new Error("Couple changed the admin's section layout.");
   if (meSaved.content.design.style.accentColor !== "#123456") throw new Error("Couple style change was not meSaved.");
   await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: { ...meEdited, groomName: "<script>alert(1)</script>" } }, 400, "markup in couple save");
-  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "lotus-saffron" } }, 200, "switch to a free template");
+  // Built-in wedding templates cost LKR 8,000, so a paid site cannot hop to another one for free.
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "lotus-saffron" } }, 402, "switch to another paid wedding template");
+  // Only a price the admin deliberately sets to zero makes a template free.
+  await expectStatus("/api/admin/templates/midnight-blue", { method: "PUT", data: { name: "Midnight Blue", description: "", theme: "classic", sections: ["hero"], price: 0 } }, 200);
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "midnight-blue" } }, 200, "switch to a template the admin made free");
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "royal-maroon" } }, 200, "switch back to the purchased template");
   await expectStatus("/api/admin/templates/midnight-blue", { method: "PUT", data: { name: "Midnight Blue", description: "", theme: "classic", sections: ["hero"], price: 9000 } }, 200);
   await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "midnight-blue" } }, 402, "switch to an unpaid template");
-  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "royal-maroon" } }, 200, "switch back to the purchased template");
 
   const mePhoto = await coupleExpect(acctA, "/api/couple/me/images", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "couple photo upload");
   if (!/^\/api\/images\/[a-f0-9]{24}$/.test(mePhoto.payload.data.url)) throw new Error("Couple photo upload returned an unexpected URL.");
@@ -1093,6 +1101,17 @@ try {
   await coupleExpect(acctC, "/api/templates/golden-birthday", {}, 200, "owner previews a hidden template");
   await coupleExpect(acctE, "/api/templates/golden-birthday", {}, 404, "another account previews a hidden template");
   await coupleExpect(acctE, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday" } }, 404, "buying a hidden template");
+  // The preview page itself: a real 404 for unknown and (to the public) hidden templates; admin and owner still see it, never cached.
+  const previewPage = async (path, cookie) => { const response = await fetch(`${baseUrl}${path}`, { headers: cookie ? { cookie } : {} }); return { status: response.status, cache: response.headers.get("cache-control") ?? "", html: await response.text() }; };
+  if ((await previewPage("/templates/no-such-template")).status !== 404) throw new Error("An unknown template preview is not a 404.");
+  const hiddenPublic = await previewPage("/templates/golden-birthday");
+  if (hiddenPublic.status !== 404 || /Golden Birthday/.test(hiddenPublic.html)) throw new Error("A hidden template preview is open to the public.");
+  if ((await previewPage("/templates/golden-birthday", acctE.cookie)).status !== 404) throw new Error("Another account can open a hidden template preview.");
+  const hiddenAdmin = await previewPage("/templates/golden-birthday", sessionCookie);
+  if (hiddenAdmin.status !== 200 || !/no-store/.test(hiddenAdmin.cache)) throw new Error(`The admin's hidden preview is missing or cacheable: ${hiddenAdmin.status} ${hiddenAdmin.cache}`);
+  const hiddenOwner = await previewPage("/templates/golden-birthday", acctC.cookie);
+  if (hiddenOwner.status !== 200 || !/no-store/.test(hiddenOwner.cache)) throw new Error(`The owner's hidden preview is missing or cacheable: ${hiddenOwner.status} ${hiddenOwner.cache}`);
+  if ((await previewPage("/templates/candle-wish")).status !== 200) throw new Error("A public template preview is not served.");
   await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventDescription: "Still editable." } }, 200, "owner edits after hiding");
   if ((await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`)).status !== 200) throw new Error("Hiding a template took down a live site.");
   await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
@@ -1107,6 +1126,20 @@ try {
   await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 201, "wedding template after completing names");
   const siteD = (await coupleExpect(acctD, "/api/account", {}, 200, "organizer D draft")).payload.data;
   if (siteD.wedding.eventType !== "wedding" || !/^ruwan-dilini-[a-f0-9]{8}$/.test(siteD.wedding.slug)) throw new Error("The wedding draft was not made from the names.");
+  // A paid wedding template never unlocks without an approved payment, whatever the client sends.
+  if (siteD.wedding.accessStatus !== "draft" || !(siteD.template.price > 0)) throw new Error(`A paid wedding template unlocked without payment: ${JSON.stringify(siteD.wedding)}`);
+  await coupleExpect(acctD, "/api/couple/me", {}, 404, "guests before payment");
+  await coupleExpect(acctD, "/api/couple/me/wedding", {}, 403, "editor before payment");
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon", accessStatus: "active", price: 0 } }, 400, "forged unlock on selection");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { accessStatus: "active" } }, 400, "forged unlock on profile");
+  await coupleExpect(acctD, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "wedding receipt");
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "wedding receipt pending")).payload.data.wedding.accessStatus !== "payment_pending") throw new Error("A receipt alone unlocked the wedding site.");
+  const payD = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === siteD.couple.email);
+  if (payD?.amount !== siteD.template.price || payD.eventType !== "wedding") throw new Error(`The wedding payment request is wrong: ${JSON.stringify(payD)}`);
+  // Rejecting keeps it locked (approval unlocking a paid site is covered by the receipt flows above and below).
+  await expectStatus(`/api/admin/payments/${payD.id}/reject`, { method: "POST", data: { note: "Amount does not match" } }, 200);
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "wedding rejected")).payload.data.wedding.accessStatus !== "draft") throw new Error("A rejected wedding payment unlocked the site.");
+  await coupleExpect(acctD, "/api/couple/me/wedding", {}, 403, "editor after a rejected payment");
 
   // D2: a new kind of event with no code change: Corporate / Other / "Client Appreciation Dinner".
   await expectStatus("/api/admin/templates/client-dinner", { method: "PUT", data: { name: "Client Night", description: "", theme: "classic", sections: ["hero", "details", "invitation"], category: "corporate", eventType: "other", eventLabel: "Client Appreciation Dinner", price: 0 } }, 200);
