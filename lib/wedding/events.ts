@@ -180,6 +180,13 @@ export function inviteTitle(site: Site) {
   return headline || eventTypeName(site);
 }
 
+/** The name a guest's calendar entry is saved under: "Saman & Anjali's Wedding". */
+export function calendarTitle(site: Site) {
+  if (!isWedding(site)) return inviteTitle(site);
+  const names = eventHeadline(site);
+  return names ? `${names}'s Wedding` : "Wedding";
+}
+
 /** "You're invited to …" sentence for the manual WhatsApp share and plain-text messages. */
 export function shareSentence(site: Site, link: string) {
   if (isWedding(site)) return `You're invited to the wedding of ${eventHeadline(site)}! Open your invitation and let us know if you can come: ${link}`;

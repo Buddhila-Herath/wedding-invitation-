@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarPlus, Check, MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { googleCalendarUrl, icsFile } from "@/lib/wedding/calendar";
 import { googleDirectionsUrl, toPoint } from "@/lib/wedding/location";
 import type { PublicInvitation } from "@/lib/types";
 import { useToast } from "@/components/ui/Toast";
-import { inviteTitle, isWedding, siteDate, siteTime } from "@/lib/wedding/events";
+import SaveTheDate from "@/components/invitation/SaveTheDate";
+import { isWedding } from "@/lib/wedding/events";
 
 const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--w-accent,#B89546)] px-5 py-3 text-sm";
 const field = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-[#222222]";
@@ -22,13 +22,6 @@ export default function GuestActions({ token, invitation }: { token: string; inv
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const toast = useToast();
-
-  const event = {
-    title: inviteTitle(wedding),
-    date: siteDate(wedding),
-    time: siteTime(wedding),
-    location: [wedding.venueName, wedding.venueAddress].filter(Boolean).join(", "),
-  };
 
   const point = toPoint(wedding.venueLatitude, wedding.venueLongitude);
   const directionsUrl = wedding.googleMapsUrl || (point ? googleDirectionsUrl(`${point.lat},${point.lng}`) : "");
@@ -50,15 +43,6 @@ export default function GuestActions({ token, invitation }: { token: string; inv
     } finally {
       setSaving(false);
     }
-  }
-
-  function downloadCalendar() {
-    const url = URL.createObjectURL(new Blob([icsFile(event)], { type: "text/calendar" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = isWedding(wedding) ? "wedding.ics" : "event.ics";
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   return (
@@ -105,18 +89,11 @@ export default function GuestActions({ token, invitation }: { token: string; inv
           </form>
         )}
 
-        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-          {event.date && (
-            <>
-              <a className={outline} href={googleCalendarUrl(event)} rel="noreferrer" target="_blank"><CalendarPlus size={16} aria-hidden="true" /> Google Calendar</a>
-              <button className={outline} onClick={downloadCalendar} type="button"><CalendarPlus size={16} aria-hidden="true" /> Apple / Outlook</button>
-            </>
-          )}
-          {directionsUrl && (
-            <a className={outline} href={directionsUrl} rel="noreferrer" target="_blank"><MapPin size={16} aria-hidden="true" /> Directions</a>
-          )}
-        </div>
+        {directionsUrl && (
+          <a className={`mt-7 ${outline}`} href={directionsUrl} rel="noreferrer" target="_blank"><MapPin size={16} aria-hidden="true" /> Directions</a>
+        )}
       </div>
+      <SaveTheDate wedding={wedding} />
     </section>
   );
 }

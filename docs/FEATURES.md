@@ -229,7 +229,7 @@ Couple page (`CoupleGuests`, `CoupleTemplates`):
 1. Link resolves only if token hash exists and invitation is `active`. Revoked/unknown tokens return the same not-found page (custom messages editable, see below).
 2. Personalised greeting (individual / "A & B" / family) on the template's sections, opening cover, music, countdown, details, map, schedule, gift, gallery, wishes.
 3. **RSVP form:** Attending yes/no, **Number of guests** (1-20, defaults 2 for couples), **Message** (max 500). Can change reply later. Thank-you text shown after.
-4. **Calendar buttons:** Google, Apple / Outlook (.ics), and directions (Google Maps).
+4. **Save the Date card:** date, names and venue with "Add to Google Calendar" and Apple / Outlook (.ics). A wedding is saved as "Groom & Bride's Wedding". Directions (Google Maps) sits under the RSVP.
 5. **Wish form** (when enabled): name + message (max 300), one wish per guest.
 6. WhatsApp share button.
 
