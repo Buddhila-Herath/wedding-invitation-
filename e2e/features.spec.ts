@@ -30,11 +30,11 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => { await api?.dispose(); });
 
-test("the home page shows template cards with price, View Preview and Select This Template", async ({ browser }) => {
+test("the home page shows template cards with price, View Preview and Select Template", async ({ browser }) => {
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/");
   const section = visitor.locator("#templates");
-  await expect(section.getByRole("heading", { name: "Make your own wedding website" })).toBeVisible();
+  await expect(section.getByRole("heading", { name: "Make your own invitation website" })).toBeVisible();
   const cards = section.getByRole("listitem");
   await expect(cards).toHaveCount(8);
   const card = cards.first();
@@ -43,20 +43,20 @@ test("the home page shows template cards with price, View Preview and Select Thi
   expect(preview).toMatch(/^\/templates\/[a-z0-9-]+$/);
   await expect(section.getByRole("link", { name: /See all \d+ templates/ })).toBeVisible();
   // Select goes through sign-in and keeps the choice.
-  await card.getByRole("link", { name: "Select This Template" }).click();
+  await card.getByRole("link", { name: "Select Template" }).click();
   await expect(visitor).toHaveURL(/\/couple\/login/);
   expect(await visitor.evaluate(() => sessionStorage.getItem("chosenTemplate"))).toBe(preview!.split("/").pop());
   // The full gallery cards have the same buttons.
   await visitor.goto("/templates");
   const priced = visitor.getByRole("listitem").filter({ hasText: "Features Test" });
   await expect(priced.getByText("LKR 5,000")).toBeVisible();
-  await expect(priced.getByRole("link", { name: "Select This Template" })).toBeVisible();
+  await expect(priced.getByRole("link", { name: "Select Template" })).toBeVisible();
   await visitor.context().close();
 });
 
 test("importing a spreadsheet shows a preview with problem rows, then imports only the good rows", async () => {
   await couple.goto("/couple/dashboard");
-  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toBeVisible();
+  await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toBeVisible();
   const csv = ["Name,Second name / family,Type,Email,Phone", "Kumari,,individual,,+94 77 111 2222", "Ruwan,,couple,,", "Amal,,individual,not-an-email,", "Kumari,,individual,,"].join("\n");
   await couple.getByLabel("Import guests from Excel or CSV").setInputFiles({ name: "guests.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
 
@@ -115,7 +115,7 @@ test("the couple switches a guest's link off and on, and the guest sees the diff
 test.describe("venue location: any one way is enough", () => {
   async function openEditor() {
     await couple.goto("/couple/dashboard");
-    await couple.getByRole("tab", { name: "Wedding website" }).click();
+    await couple.getByRole("tab", { name: "My Invitation Site" }).click();
     await expect(couple.getByRole("textbox", { name: "Venue name" })).toBeVisible();
     // Start empty: no name, address, link or pin.
     await couple.getByRole("textbox", { name: "Venue name" }).fill("");
@@ -193,13 +193,13 @@ test("the admin suspends a site and reactivates it", async ({ browser }) => {
 
   await couple.goto("/couple/dashboard");
   await expect(couple.getByText("Your site is suspended. Please contact us.")).toBeVisible();
-  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toHaveCount(0);
+  await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toHaveCount(0);
   const slug = (await (await api.get("/api/account")).json()).data.wedding.slug;
   expect((await api.get(`/api/wedding/${slug}`)).status()).toBe(404);
 
   await card.getByRole("button", { name: "Reactivate site" }).click();
   await expect(card.getByTestId("site-status")).toHaveText("Live");
   await couple.reload();
-  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toBeVisible();
+  await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toBeVisible();
   await admin.context().close();
 });

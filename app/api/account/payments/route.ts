@@ -11,6 +11,7 @@ import { findWeddingTemplate } from "@/lib/wedding/templates";
 import PaymentRequest from "@/models/PaymentRequest";
 import { notifyAdmin } from "@/lib/server/notify";
 import Wedding from "@/models/Wedding";
+import { eventTypeName, hasCoupleNames, isWedding, organizerName } from "@/lib/wedding/events";
 
 /** The couple sends their bank receipt (raw file body) for the template on their wedding. */
 export async function POST(request: Request) {
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
     if (!canSubmitPayment(previous)) return jsonError("Your receipt is already being checked.", 409);
     const template = await findWeddingTemplate(wedding.templateId);
     if (!template) return jsonError("That template no longer exists. Please choose another.", 400);
+    // The site is already on this template, so a hidden one may still be paid for. A wedding needs both names.
+    if (isWedding(template) && !hasCoupleNames(couple)) {
+      return NextResponse.json({ success: false, error: "Add the groom's and bride's names before paying for a wedding template.", code: "profile_incomplete", needs: ["groomName", "brideName"] }, { status: 409 });
+    }
 
     const upload = await readBodyLimited(request, RECEIPT_MAX_BYTES);
     if (!upload) return jsonError("Choose a receipt smaller than 5 MB.", 413);
@@ -42,12 +47,15 @@ export async function POST(request: Request) {
       weddingId: wedding._id,
       templateId: template.id,
       templateNameSnapshot: template.name,
+      categorySnapshot: template.category ?? "wedding",
+      eventTypeSnapshot: template.eventType ?? "wedding",
+      eventLabelSnapshot: template.eventLabel ?? "",
       amount: template.price ?? 0,
       currency: settings.currency,
       receiptFileId,
     });
     await Wedding.updateOne({ _id: wedding._id, coupleId: couple._id }, { $set: { accessStatus: "payment_pending" } });
-    await notifyAdmin(previous ? "payment.resubmitted" : "payment.submitted", { paymentId: payment.id, couple: `${couple.groomName} & ${couple.brideName}`, template: template.name });
+    await notifyAdmin(previous ? "payment.resubmitted" : "payment.submitted", { paymentId: payment.id, couple: organizerName(couple), template: template.name, eventType: eventTypeName(template) });
     await audit({ action: "payment_submit", outcome: "success", actor: `account:${couple._id}`, weddingId: wedding._id, detail: previous ? "resubmitted" : "first receipt" });
     return NextResponse.json({ success: true, data: { payment: paymentView(payment.toObject()), resubmitted: Boolean(previous) } }, { status: 201 });
   } catch (error) {

@@ -6,7 +6,7 @@ import CoupleWebsiteEditor from "@/components/account/CoupleWebsiteEditor";
 import CoupleGuests from "@/components/couple/CoupleGuests";
 import { ACCOUNT_TOKEN } from "@/lib/couple-token";
 
-const TABS = [["guests", "Guests and invitations"], ["website", "Wedding website"]] as const;
+const TABS = [["guests", "Guests & Invitations"], ["website", "My Invitation Site"]] as const;
 
 /** The account dashboard; once the payment is approved it shows the guest list and the website editor. */
 export default function CoupleWorkspace() {

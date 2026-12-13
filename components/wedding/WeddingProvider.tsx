@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ApiResult } from "@/lib/api-client";
-import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
+import { DEFAULT_WEDDING_CONTENT, defaultContentFor } from "@/lib/wedding/default-content";
+import { forDisplay, isWedding, sampleEvent } from "@/lib/wedding/events";
 import { BUILT_IN_MUSIC } from "@/lib/wedding/music";
 import { designAttributes } from "@/lib/wedding/style";
 import type { WeddingInfo, WeddingPageContent, WeddingTemplateDefinition } from "@/lib/types";
@@ -26,7 +27,27 @@ export function useWeddingAnimationsEnabled() {
 
 /** For pages that already have the wedding, such as a private invitation. */
 export function LoadedWeddingProvider({ wedding, children }: { wedding: WeddingInfo; children: ReactNode }) {
-  return <WeddingContext.Provider value={wedding}>{children}</WeddingContext.Provider>;
+  return <WeddingContext.Provider value={forDisplay(wedding)}>{children}</WeddingContext.Provider>;
+}
+
+/** Sample details a template preview shows: a couple for weddings, a birthday-style event otherwise. */
+function previewSample(template: WeddingTemplateDefinition) {
+  if (isWedding(template)) {
+    return { groomName: "Alex", brideName: "Jordan", weddingDate: "2027-06-15", weddingTime: "4:00 PM", venueName: "The Garden Pavilion", venueAddress: "Sample venue for preview" };
+  }
+  return {
+    eventType: template.eventType,
+    groomName: "",
+    brideName: "",
+    // Each event type has its own believable sample, never a wedding couple.
+    ...sampleEvent(template),
+    weddingDate: "",
+    weddingTime: "",
+    eventDate: "2027-06-15",
+    eventTime: "7:00 PM",
+    venueName: "The Grand Hall",
+    venueAddress: "Sample venue for preview",
+  };
 }
 
 export default function WeddingProvider({
@@ -83,26 +104,24 @@ export default function WeddingProvider({
 
   const content = template
     ? {
-      ...(wedding?.content ?? DEFAULT_WEDDING_CONTENT),
+      ...(wedding?.content ?? defaultContentFor(template, template.inviteMessage ?? "")),
       design: { template: template.theme, sections: template.sections, style: template.style },
       // Previews show off the gallery and music with sample media.
       gallery: { title: "Photo Gallery", photos: SAMPLE_PHOTOS },
       music: { url: BUILT_IN_MUSIC },
-      schedule: { title: "The Day's Schedule", items: [{ time: "3:30 PM", label: "Guests arrive" }, { time: "4:00 PM", label: "Ceremony" }, { time: "5:30 PM", label: "Photos and drinks" }, { time: "7:00 PM", label: "Dinner and dancing" }] },
+      schedule: isWedding(template)
+        ? { title: "The Day's Schedule", items: [{ time: "3:30 PM", label: "Guests arrive" }, { time: "4:00 PM", label: "Ceremony" }, { time: "5:30 PM", label: "Photos and drinks" }, { time: "7:00 PM", label: "Dinner and dancing" }] }
+        : { title: "Programme", items: [{ time: "7:00 PM", label: "Guests arrive" }, { time: "7:30 PM", label: "Welcome" }, { time: "8:00 PM", label: "Dinner" }, { time: "9:00 PM", label: "Celebration" }] },
     }
     : wedding?.content ?? DEFAULT_WEDDING_CONTENT;
-  const value = wedding ?? (template ? {
-    groomName: "Alex",
-    brideName: "Jordan",
-    weddingDate: "2027-06-15",
-    weddingTime: "4:00 PM",
-    venueName: "The Garden Pavilion",
-    venueAddress: "Sample venue for preview",
+  const loaded = wedding ?? (template ? {
+    ...previewSample(template),
     googleMapsUrl: "",
     dressCode: "",
     weddingDescription: "",
     content,
-  } : null);
+  } as WeddingInfo : null);
+  const value = loaded ? forDisplay(loaded) : null;
 
   return (
     <WeddingContext.Provider value={value}>

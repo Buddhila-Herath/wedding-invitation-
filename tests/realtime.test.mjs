@@ -33,7 +33,9 @@ test("Ably token requests are signed as Ably documents and only allow subscribin
 });
 
 test("dashboard alerts read well and ignore unknown events", () => {
-  assert.equal(paymentAlert({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", template: "Royal Maroon" } }), "New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”.");
+  assert.equal(paymentAlert({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", template: "Royal Maroon" } }), "New Payment Received. Kasun & Nadeesha selected Royal Maroon Template.");
+  assert.equal(paymentAlert({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", template: "Royal Maroon", eventType: "Wedding" } }), "New Payment Received. Kasun & Nadeesha selected Royal Maroon Wedding Template.");
+  assert.equal(paymentAlert({ event: "payment.submitted", data: { couple: "Nadeesha", template: "Golden Birthday", eventType: "Birthday" } }), "New Payment Received. Nadeesha selected Golden Birthday Template.");
   assert.match(coupleAlert({ event: "payment.approved", data: { template: "Royal Maroon" } }).text, /approved.*Royal Maroon.*unlocked/);
   assert.equal(coupleAlert({ event: "payment.rejected", data: { note: "Unclear" } }).tone, "error");
   assert.match(coupleAlert({ event: "rsvp.received", data: { guest: "Sandun", attending: true, count: 2 } }).text, /Sandun replied: coming \(2\)/);

@@ -7,6 +7,7 @@ import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/co
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { isWedding } from "@/lib/wedding/events";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -29,7 +30,7 @@ function PortraitPlaceholder({ label, variant }: { label: string; variant: "groo
   );
 }
 
-export default function Couple() {
+function CoupleSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const wedding = useWedding();
   const content = useWeddingContent();
@@ -306,10 +307,47 @@ export default function Couple() {
             &ldquo;{content.couple.quote}&rdquo;
           </p>
           <p className="mt-6 font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.5em] text-[color:var(--w-accent,#B79A50)]">
-            {content.couple.attribution || (wedding ? `${wedding.groomName} & ${wedding.brideName}` : "")}
+            {content.couple.attribution || (wedding ? [wedding.groomName, wedding.brideName].filter(Boolean).join(" & ") : "")}
           </p>
         </div>
 
+      </div>
+    </section>
+  );
+}
+
+/** Weddings show the couple; other events show who is hosting, what it is and how to reach them. */
+export default function Couple() {
+  const wedding = useWedding();
+  return isWedding(wedding) ? <CoupleSection /> : <HostSection />;
+}
+
+function HostSection() {
+  const wedding = useWedding();
+  const content = useWeddingContent();
+  const description = wedding?.eventDescription || wedding?.weddingDescription || content.couple.description;
+  return (
+    <section id="couple" className="bg-[color:var(--w-bg,#FAF9F6)] px-5 py-24 text-center text-[color:var(--w-text,#222222)]">
+      <div className="mx-auto max-w-2xl">
+        {content.couple.eyebrow && (
+          <p className="font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#B79A50)]">{content.couple.eyebrow}</p>
+        )}
+        {content.couple.groomImageUrl && (
+          <div className="relative mx-auto mt-8 aspect-square w-40 overflow-hidden rounded-full border-4 border-white shadow-lg">
+            <Image alt={content.couple.groomImageAlt} className="object-cover" fill sizes="160px" src={content.couple.groomImageUrl} unoptimized={content.couple.groomImageUrl.startsWith("https://")} />
+          </div>
+        )}
+        <h2 className="mt-6 font-(family-name:--font-cormorant) text-4xl md:text-5xl">{wedding?.hostName || content.couple.title}</h2>
+        {wedding?.eventTitle && (
+          <p className="mt-3 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em] text-[color:var(--w-accent,#B79A50)]">{wedding.eventTitle}</p>
+        )}
+        {description && <p className="mx-auto mt-6 max-w-xl whitespace-pre-line font-(family-name:--font-montserrat) text-sm leading-7 text-[color:var(--w-muted,#666666)]">{description}</p>}
+        {(wedding?.contactName || wedding?.contactPhone) && (
+          <p className="mt-8 font-(family-name:--font-montserrat) text-xs tracking-wide text-[color:var(--w-muted,#666666)]">
+            Questions? {wedding?.contactName}
+            {wedding?.contactPhone && <> · <a className="underline underline-offset-4" href={`tel:${wedding.contactPhone.replace(/[^\d+]/g, "")}`}>{wedding.contactPhone}</a></>}
+          </p>
+        )}
       </div>
     </section>
   );

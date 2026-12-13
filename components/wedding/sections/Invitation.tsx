@@ -8,25 +8,45 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import type { WeddingInfo } from "@/lib/types";
+import { defaultInviteMessage, displayNames, fillWording, forDisplay, isWedding, monogram } from "@/lib/wedding/events";
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface InvitationProps {
   greeting?: string;
+  /** The guest's name only ("Sandun & Samantha"), for {guestName} in the wording. Never the greeting. */
+  guestName?: string;
   wedding?: WeddingInfo;
   personalized?: boolean;
 }
 
 export default function Invitation({
   greeting,
+  guestName,
   wedding: invitationWedding,
   personalized = false,
 }: InvitationProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const homepageWedding = useWedding();
   const homepageContent = useWeddingContent();
-  const wedding = invitationWedding ?? homepageWedding;
+  const shown = invitationWedding ?? homepageWedding;
+  const wedding = shown ? forDisplay(shown) : null;
   const content = wedding?.content ?? homepageContent;
+  const weddingSite = isWedding(wedding);
+  const names = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
+  const letters = monogram(wedding);
+  // Organizer's sentence ("Dear {guestName}, you are invited to …"). Weddings without one keep the classic wording.
+  const wording = content.invitation.inviteMessage?.trim() || (weddingSite ? "" : defaultInviteMessage(wedding));
+  const personalLine = personalized && wording && guestName
+    ? fillWording(wording, {
+      guestName,
+      groomName: wedding?.groomName ?? "",
+      brideName: wedding?.brideName ?? "",
+      hostName: wedding?.hostName ?? "",
+      eventTitle: wedding?.eventTitle ?? "",
+      organizationName: wedding?.hostName ?? "",
+    })
+    : "";
   const animationsEnabled = content.design.template !== "garden";
   const weddingDate = wedding?.weddingDate ? new Date(`${wedding.weddingDate}T00:00:00`) : null;
 
@@ -190,13 +210,12 @@ export default function Invitation({
               </svg>
 
               <div className="flex items-center gap-3">
-                <span className="font-(family-name:--font-cormorant) text-4xl font-medium tracking-widest">
-                  {wedding?.groomName.charAt(0) || "G"}
-                </span>
-                <span className="h-8 w-px bg-[color:var(--w-accent,#B79A50)]"></span>
-                <span className="font-(family-name:--font-cormorant) text-4xl font-medium tracking-widest">
-                  {wedding?.brideName.charAt(0) || "B"}
-                </span>
+                {letters.map((letter, index) => (
+                  <span className="contents" key={`${letter}-${index}`}>
+                    {index > 0 && <span className="h-8 w-px bg-[color:var(--w-accent,#B79A50)]"></span>}
+                    <span className="font-(family-name:--font-cormorant) text-4xl font-medium tracking-widest">{letter}</span>
+                  </span>
+                ))}
               </div>
 
               {/* Ornate Bottom Flourish */}
@@ -206,40 +225,56 @@ export default function Invitation({
               </svg>
             </div>
 
-            {personalized && greeting && (
+            {personalLine ? (
+              <p className="invitation-text mb-5 max-w-md font-(family-name:--font-cormorant) text-2xl italic leading-snug text-[color:var(--w-text,#4A4036)] md:text-3xl" data-testid="invite-message">
+                {personalLine}
+              </p>
+            ) : personalized && greeting && (
               <p className="invitation-text mb-5 font-(family-name:--font-cormorant) text-2xl italic text-[color:var(--w-text,#4A4036)] md:text-3xl">
                 {greeting}
               </p>
             )}
 
             {/* Together with families */}
-            <p className="invitation-text font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8A7A56)]">
-              {content.invitation.familyLine}
-            </p>
+            {!personalLine && content.invitation.familyLine && (
+              <p className="invitation-text font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8A7A56)]">
+                {content.invitation.familyLine}
+              </p>
+            )}
 
-            {/* Couple Names */}
+            {/* Couple names, or the event title */}
             <div className="invitation-text mt-6 flex flex-col items-center text-[color:var(--w-text,#4A4036)]">
-              <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
-                {wedding?.groomName || content.couple.groomRole}
-              </h3>
+              {names.length === 2 ? (
+                <>
+                  <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
+                    {names[0]}
+                  </h3>
 
-              <div className="my-2 flex items-center gap-4">
-                <span className="h-px w-8 bg-[color:var(--w-accent,#D4AF37)]/50" />
-                <span className="font-(family-name:--font-great-vibes) text-3xl text-[color:var(--w-accent,#B79A50)]">
-                  {content.invitation.joiner}
-                </span>
-                <span className="h-px w-8 bg-[color:var(--w-accent,#D4AF37)]/50" />
-              </div>
+                  <div className="my-2 flex items-center gap-4">
+                    <span className="h-px w-8 bg-[color:var(--w-accent,#D4AF37)]/50" />
+                    <span className="font-(family-name:--font-great-vibes) text-3xl text-[color:var(--w-accent,#B79A50)]">
+                      {content.invitation.joiner}
+                    </span>
+                    <span className="h-px w-8 bg-[color:var(--w-accent,#D4AF37)]/50" />
+                  </div>
 
-              <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
-                {wedding?.brideName || content.couple.brideRole}
-              </h3>
+                  <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
+                    {names[1]}
+                  </h3>
+                </>
+              ) : (
+                <h3 className="font-(family-name:--font-cormorant) text-4xl tracking-[0.08em] sm:text-5xl md:text-6xl">
+                  {names[0]}
+                </h3>
+              )}
             </div>
 
             {/* Invite Text */}
-            <p className="invitation-text mt-6 font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8A7A56)]">
-              {content.invitation.inviteLine}
-            </p>
+            {!personalLine && content.invitation.inviteLine && (
+              <p className="invitation-text mt-6 font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8A7A56)]">
+                {content.invitation.inviteLine}
+              </p>
+            )}
 
             {/* Date Block */}
             <div className="invitation-text mt-8 flex w-full max-w-sm flex-col items-center">

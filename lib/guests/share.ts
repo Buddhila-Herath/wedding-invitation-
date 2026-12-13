@@ -1,3 +1,5 @@
+import { shareSentence } from "../wedding/events.ts";
+
 /** Digits of a number written internationally (+94… or 0094…), otherwise "". */
 export function internationalNumber(phone: string) {
   const trimmed = phone.trim();
@@ -9,8 +11,8 @@ export function internationalNumber(phone: string) {
  * A number is used only when written internationally (+94… or 0094…).
  * Otherwise WhatsApp asks which contact to send to, so no country code is assumed.
  */
-export function whatsAppUrl(phone: string, wedding: { groomName: string; brideName: string }, link: string) {
+export function whatsAppUrl(phone: string, site: Parameters<typeof shareSentence>[0], link: string) {
   const number = internationalNumber(phone);
-  const message = `You're invited to the wedding of ${wedding.groomName} & ${wedding.brideName}! Open your invitation and let us know if you can come: ${link}`;
+  const message = shareSentence(site, link);
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }

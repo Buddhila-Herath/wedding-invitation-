@@ -7,6 +7,7 @@ import { googleCalendarUrl, icsFile } from "@/lib/wedding/calendar";
 import { googleDirectionsUrl, toPoint } from "@/lib/wedding/location";
 import type { PublicInvitation } from "@/lib/types";
 import { useToast } from "@/components/ui/Toast";
+import { inviteTitle, isWedding, siteDate, siteTime } from "@/lib/wedding/events";
 
 const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--w-accent,#B89546)] px-5 py-3 text-sm";
 const field = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-[#222222]";
@@ -23,9 +24,9 @@ export default function GuestActions({ token, invitation }: { token: string; inv
   const toast = useToast();
 
   const event = {
-    title: `${wedding.groomName} & ${wedding.brideName} — Wedding`,
-    date: wedding.weddingDate,
-    time: wedding.weddingTime,
+    title: inviteTitle(wedding),
+    date: siteDate(wedding),
+    time: siteTime(wedding),
     location: [wedding.venueName, wedding.venueAddress].filter(Boolean).join(", "),
   };
 
@@ -55,7 +56,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
     const url = URL.createObjectURL(new Blob([icsFile(event)], { type: "text/calendar" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "wedding.ics";
+    link.download = isWedding(wedding) ? "wedding.ics" : "event.ics";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -94,7 +95,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
               </label>
             )}
             <label className="block">
-              Message for the couple (optional)
+              {isWedding(wedding) ? "Message for the couple" : "Message for the host"} (optional)
               <textarea className={field} maxLength={500} onChange={(e) => setMessage(e.target.value)} rows={3} value={message} />
             </label>
             {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-red-700" role="alert">{error}</p>}
@@ -105,7 +106,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
         )}
 
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-          {wedding.weddingDate && (
+          {event.date && (
             <>
               <a className={outline} href={googleCalendarUrl(event)} rel="noreferrer" target="_blank"><CalendarPlus size={16} aria-hidden="true" /> Google Calendar</a>
               <button className={outline} onClick={downloadCalendar} type="button"><CalendarPlus size={16} aria-hidden="true" /> Apple / Outlook</button>

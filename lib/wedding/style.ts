@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { z } from "zod";
+import { OPENING_IDS, type OpeningId } from "./openings.ts";
 
 export const FONT_OPTIONS = {
   cormorant: { label: "Cormorant (elegant serif)", css: "var(--face-cormorant)" },
@@ -17,8 +18,8 @@ export type TextSize = keyof typeof TEXT_SIZES;
 
 export const HERO_OPTIONS = { classic: "Save the date with one photo", frame: "Names inside a frame", photos: "Two tilted photos", envelope: "Photo in an envelope" } as const;
 export const COVER_OPTIONS = { none: "No opening screen", card: "Card that fades away", curtain: "Curtains that part", lift: "Card that lifts up" } as const;
-export const PARTICLE_OPTIONS = { none: "Nothing", petals: "Petals", hearts: "Hearts", leaves: "Leaves", sparkles: "Sparkles", snow: "Snow" } as const;
-export const ORNAMENT_OPTIONS = { none: "No decoration", floral: "Corner flowers", leaves: "Leaf branches", arch: "Golden arch", lotus: "Lotus border", deco: "Art deco lines" } as const;
+export const PARTICLE_OPTIONS = { none: "Nothing", petals: "Petals", hearts: "Hearts", leaves: "Leaves", sparkles: "Sparkles", snow: "Snow", confetti: "Confetti", bubbles: "Rising bubbles", embers: "Rising embers", rain: "Gentle rain" } as const;
+export const ORNAMENT_OPTIONS = { none: "No decoration", floral: "Corner flowers", leaves: "Leaf branches", arch: "Golden arch", lotus: "Lotus border", deco: "Art deco lines", stars: "Stars", frame: "Fine frame" } as const;
 export const PHOTO_MOTION_OPTIONS = { none: "Still", zoom: "Slow zoom", float: "Gentle float", reveal: "Soft focus in" } as const;
 export const SCROLL_MOTION_OPTIONS = { on: "Animate while scrolling", off: "No scroll animations" } as const;
 
@@ -37,6 +38,8 @@ export interface WeddingStyle {
   ornament?: keyof typeof ORNAMENT_OPTIONS;
   photoMotion?: keyof typeof PHOTO_MOTION_OPTIONS;
   scrollMotion?: keyof typeof SCROLL_MOTION_OPTIONS;
+  /** A registered opening experience (lib/wedding/openings.ts). Replaces `cover` when set. */
+  opening?: OpeningId;
 }
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -57,6 +60,7 @@ export const weddingStyleSchema = z.object({
   ornament: choice(ORNAMENT_OPTIONS),
   photoMotion: choice(PHOTO_MOTION_OPTIONS),
   scrollMotion: choice(SCROLL_MOTION_OPTIONS),
+  opening: z.enum(OPENING_IDS).optional(),
 }).strict();
 
 /** Attributes for the element that wraps a wedding page or invitation. */

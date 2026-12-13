@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import InvitationPage from "@/components/invitation/InvitationPage";
 import { toShareImageUrl } from "@/lib/server/app-url";
 import { getInvitationPreview } from "@/lib/wedding/invitation-metadata";
+import { eventHeadline, isWedding } from "@/lib/wedding/events";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     console.error("Building the invitation preview failed:", error);
     return null;
   });
-  const title = wedding ? `${wedding.groomName} & ${wedding.brideName} — Wedding Invitation` : "Wedding invitation";
+  const title = !wedding ? "Invitation" : isWedding(wedding) ? `${eventHeadline(wedding)} — Wedding Invitation` : `${eventHeadline(wedding)} — Invitation`;
   const description = wedding ? "You are invited! Open your invitation and let us know if you can come." : "";
   const image = toShareImageUrl(wedding?.content?.site?.shareImageUrl || wedding?.content?.hero?.imageUrl || "");
   return {

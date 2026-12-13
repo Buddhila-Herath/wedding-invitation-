@@ -1,4 +1,7 @@
 import { internationalNumber } from "@/lib/guests/share";
+import { invitationGuestName } from "@/lib/guests/greetings";
+import { eventHeadline, invitePhrase, isWedding } from "@/lib/wedding/events";
+import type { GuestType } from "@/models/Guest";
 import { hashInvitationToken } from "@/lib/guests/token";
 import { guestWeddingFilter } from "@/lib/guests/scope";
 import { getAppUrl } from "@/lib/server/app-url";
@@ -13,18 +16,40 @@ export function whatsAppEnabled() {
   return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
-type Recipient = { _id: unknown; primaryGuestName: string; secondaryGuestName?: string; familyName?: string; phone?: string };
-type Couple = { groomName: string; brideName: string };
+type Recipient = { _id: unknown; guestType?: string; primaryGuestName: string; secondaryGuestName?: string; familyName?: string; phone?: string };
+type Site = { eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string };
 
-/** Sends the approved template and records the result. Returns the reason if it failed. */
-export async function deliverWhatsApp(guest: Recipient, wedding: Couple, link: string, weddingId: string): Promise<string | null> {
-  const to = internationalNumber(guest.phone ?? "");
-  if (!to) return "Add the guest's number starting with + and the country code.";
-  if (!await takeSendSlot(weddingId, "whatsapp")) return "Today's WhatsApp limit for this wedding is used up. Try again tomorrow.";
+/**
+ * "couple" (default): the original approved template, {{2}} = "Kasun & Nadeesha"; weddings only.
+ * "generic": one template for every event — "Hello {{1}}, You are invited to {{2}}. ... {{3}}" —
+ * with {{2}} = "the wedding of Kasun & Nadeesha" or "Nadeesha's Birthday Celebration".
+ */
+export function whatsAppTemplateStyle(): "couple" | "generic" {
+  return process.env.WHATSAPP_TEMPLATE_STYLE?.trim().toLowerCase() === "generic" ? "generic" : "couple";
+}
+
+export const EVENTS_NEED_GENERIC_TEMPLATE = "Automatic WhatsApp for events needs the generic template. Share the link yourself, or ask the platform to switch it on.";
+
+/** The three template values, or the reason this site cannot use the approved template. */
+export function whatsAppValues(guest: Recipient, site: Site, link: string): string[] | { error: string } {
+  if (whatsAppTemplateStyle() === "generic") {
+    const name = invitationGuestName({ guestType: (guest.guestType as GuestType | undefined) ?? "individual", primaryGuestName: guest.primaryGuestName, secondaryGuestName: guest.secondaryGuestName, familyName: guest.familyName });
+    return [name, invitePhrase(site), link];
+  }
+  if (!isWedding(site)) return { error: EVENTS_NEED_GENERIC_TEMPLATE };
   const name = guest.secondaryGuestName
     ? `${guest.primaryGuestName} & ${guest.secondaryGuestName}`
     : [guest.primaryGuestName, guest.familyName].filter(Boolean).join(" ");
-  const values = [name, `${wedding.groomName} & ${wedding.brideName}`, link];
+  return [name, eventHeadline(site), link];
+}
+
+/** Sends the approved template and records the result. Returns the reason if it failed. */
+export async function deliverWhatsApp(guest: Recipient, wedding: Site, link: string, weddingId: string): Promise<string | null> {
+  const to = internationalNumber(guest.phone ?? "");
+  if (!to) return "Add the guest's number starting with + and the country code.";
+  const values = whatsAppValues(guest, wedding, link);
+  if (!Array.isArray(values)) return values.error;
+  if (!await takeSendSlot(weddingId, "whatsapp")) return "Today's WhatsApp limit for this site is used up. Try again tomorrow.";
   let failure: string | null;
   try {
     const response = await fetch(`https://graph.facebook.com/v23.0/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID!)}/messages`, {
@@ -66,7 +91,7 @@ export async function sendInvitationByWhatsApp(request: Request, weddingId: stri
 
   await connectToDatabase();
   const guest = await Guest.findOne({ $and: [guestWeddingFilter(weddingId), { invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" }] }).lean<Recipient>();
-  const wedding = await Wedding.findById(weddingId).select("groomName brideName").lean<Couple>();
+  const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName").lean<Site>();
   if (!guest || !wedding) return jsonError("This link is no longer active.", 404);
   if (!internationalNumber(guest.phone ?? "")) return jsonError("Add the guest's number starting with + and the country code.", 400);
   // The link is rebuilt here, so the message can only ever point at this site.

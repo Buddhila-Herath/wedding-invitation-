@@ -1,4 +1,19 @@
 import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { EVENT_TYPES, isWedding } from "@/lib/wedding/events";
+
+/**
+ * Groom and bride names are needed by weddings only. On an update query Mongoose sees only the
+ * update, not the stored site: when the update does not set the event type, the route has already
+ * checked the names for the stored type (siteDetailsProblem), so the model does not guess.
+ */
+function needsCoupleNames(this: { get?: (path: string) => unknown; getUpdate?: () => unknown; eventType?: unknown } | undefined) {
+  if (typeof this?.getUpdate === "function") {
+    const type = this.get?.("eventType");
+    return typeof type === "string" ? isWedding(type) : false;
+  }
+  const type = typeof this?.get === "function" ? this.get("eventType") : this?.eventType;
+  return isWedding(typeof type === "string" ? type : undefined);
+}
 
 const weddingSchema = new Schema(
   {
@@ -11,8 +26,10 @@ const weddingSchema = new Schema(
     coupleId: { type: String, index: true, sparse: true },
     // Missing means "active" (every wedding made before couple accounts existed).
     accessStatus: { type: String, enum: ["draft", "payment_pending", "active", "suspended"] },
-    groomName: { type: String, required: true, trim: true, maxlength: 100 },
-    brideName: { type: String, required: true, trim: true, maxlength: 100 },
+    // Never empty: a site without one (every site made before events existed) is a wedding.
+    eventType: { type: String, enum: EVENT_TYPES, default: "wedding" },
+    groomName: { type: String, required: needsCoupleNames, trim: true, maxlength: 100, default: "" },
+    brideName: { type: String, required: needsCoupleNames, trim: true, maxlength: 100, default: "" },
     weddingDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },
     weddingTime: { type: String, trim: true, maxlength: 40, default: "" },
     venueName: { type: String, trim: true, maxlength: 150, default: "" },
@@ -40,12 +57,23 @@ const weddingSchema = new Schema(
     venueLongitude: { type: Number, min: -180, max: 180, default: null },
     dressCode: { type: String, trim: true, maxlength: 150, default: "" },
     weddingDescription: { type: String, trim: true, maxlength: 2000, default: "" },
+    // Details of events other than weddings. Weddings keep using the fields above.
+    eventTitle: { type: String, trim: true, maxlength: 150, default: "" },
+    hostName: { type: String, trim: true, maxlength: 150, default: "" },
+    eventDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },
+    eventTime: { type: String, trim: true, maxlength: 40, default: "" },
+    eventDescription: { type: String, trim: true, maxlength: 2000, default: "" },
+    contactName: { type: String, trim: true, maxlength: 100, default: "" },
+    // Shown to guests when filled in.
+    contactPhone: { type: String, trim: true, maxlength: 40, default: "" },
     content: { type: Schema.Types.Mixed, required: true },
   },
   { timestamps: true, versionKey: false },
 );
 
 weddingSchema.index({ updatedAt: -1 });
+// Ownership is coupleId; an account's sites are found through it.
+weddingSchema.index({ coupleId: 1, updatedAt: -1 });
 
 export type WeddingDocument = InferSchemaType<typeof weddingSchema>;
 const Wedding = models.Wedding || model("Wedding", weddingSchema);

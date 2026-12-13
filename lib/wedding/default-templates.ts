@@ -1,4 +1,5 @@
 import type { WeddingTemplateDefinition } from "@/lib/types";
+import { EVENT_TEMPLATES } from "./event-templates.ts";
 
 export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
   {
@@ -14,7 +15,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "invitation"
     ],
-    "category": "Classic",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Classic",
     "style": {
       "ornament": "deco",
       "cover": "card",
@@ -35,7 +38,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "invitation",
       "countdown"
     ],
-    "category": "Floral",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Floral",
     "style": {
       "ornament": "floral",
       "cover": "card",
@@ -56,7 +61,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "countdown",
       "invitation"
     ],
-    "category": "Minimal",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Minimal",
     "style": {
       "ornament": "leaves",
       "heroLayout": "classic"
@@ -73,7 +80,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "countdown"
     ],
-    "category": "Minimal",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Minimal",
     "style": {
       "accentColor": "#9a7b3f",
       "backgroundColor": "#fbf8f1",
@@ -98,7 +107,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "countdown",
       "story"
     ],
-    "category": "Traditional",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Traditional",
     "style": {
       "accentColor": "#c2681b",
       "backgroundColor": "#fff7e8",
@@ -124,7 +135,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "invitation"
     ],
-    "category": "Traditional",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Traditional",
     "style": {
       "accentColor": "#8a1c2b",
       "backgroundColor": "#fbf1e6",
@@ -150,7 +163,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "countdown"
     ],
-    "category": "Romantic",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Romantic",
     "style": {
       "accentColor": "#c4567a",
       "backgroundColor": "#fff5f7",
@@ -175,7 +190,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "invitation",
       "countdown"
     ],
-    "category": "Nature",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Nature",
     "style": {
       "accentColor": "#5f7d5a",
       "backgroundColor": "#f5f7ef",
@@ -200,7 +217,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "couple",
       "invitation"
     ],
-    "category": "Modern",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Modern",
     "style": {
       "accentColor": "#1f3a6e",
       "backgroundColor": "#f2f5fb",
@@ -226,7 +245,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "invitation"
     ],
-    "category": "Modern",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Modern",
     "style": {
       "accentColor": "#5b7488",
       "backgroundColor": "#f4f7f9",
@@ -251,7 +272,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "countdown",
       "invitation"
     ],
-    "category": "Floral",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Floral",
     "style": {
       "accentColor": "#7a5ea8",
       "backgroundColor": "#f8f5fc",
@@ -278,7 +301,9 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "details",
       "invitation"
     ],
-    "category": "Nature",
+    "category": "wedding",
+    "eventType": "wedding",
+    "styleTag": "Nature",
     "style": {
       "accentColor": "#a8553a",
       "backgroundColor": "#faf1e8",
@@ -290,5 +315,34 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "photoMotion": "float",
       "heroLayout": "photos"
     }
-  }
+  },
+  {
+    "id": "golden-birthday",
+    "name": "Golden Birthday",
+    "description": "A warm gold birthday invitation with sparkles, a countdown and RSVP.",
+    "theme": "classic",
+    "sections": [
+      "hero",
+      "couple",
+      "countdown",
+      "details",
+      "invitation"
+    ],
+    "category": "celebration",
+    "eventType": "birthday",
+    "styleTag": "Festive",
+    "price": 8000,
+    "inviteMessage": "Dear {guestName}, you are invited to {hostName}'s Birthday Celebration.",
+    "style": {
+      "accentColor": "#c8942c",
+      "backgroundColor": "#fffaf0",
+      "textColor": "#3a2c14",
+      "ornament": "deco",
+      "cover": "lift",
+      "particles": "sparkles",
+      "heroLayout": "frame"
+    }
+  },
+  // The collection for celebrations, parties, corporate, religious, seasonal and social events.
+  ...EVENT_TEMPLATES,
 ];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Heart } from "lucide-react";
@@ -15,12 +15,42 @@ function nextPath(template?: string) {
   return template ? `${base}?template=${encodeURIComponent(template)}` : base;
 }
 
+/** The template the visitor picked before signing up, if any (an id only, never private data). */
+function rememberedTemplate() {
+  if (typeof window === "undefined") return "";
+  const fromUrl = new URLSearchParams(window.location.search).get("template") ?? "";
+  let stored = "";
+  try { stored = sessionStorage.getItem("chosenTemplate") ?? ""; } catch { stored = ""; }
+  const id = fromUrl || stored;
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? id : "";
+}
+
+type Role = "couple" | "organizer";
+
 export default function CoupleAuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
-  const [form, setForm] = useState({ groomName: "", brideName: "", email: "", password: "", confirmPassword: "", phone: "" });
+  const [form, setForm] = useState({ groomName: "", brideName: "", organizerName: "", email: "", password: "", confirmPassword: "", phone: "" });
+  const [role, setRole] = useState<Role>("couple");
+  const [roleTouched, setRoleTouched] = useState(false);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Default the account kind from the chosen template: a Birthday template means an Event Organizer.
+  useEffect(() => {
+    if (mode !== "register" || roleTouched) return;
+    const id = rememberedTemplate();
+    if (!id) return;
+    let cancelled = false;
+    fetch(`/api/templates/${encodeURIComponent(id)}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        const eventType = result?.data?.template?.eventType;
+        if (!cancelled && eventType && !roleTouched) setRole(eventType === "wedding" ? "couple" : "organizer");
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [mode, roleTouched]);
+
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((value) => ({ ...value, [key]: event.target.value }));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -29,7 +59,10 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
     if (mode === "register" && form.password !== form.confirmPassword) return setError("The passwords do not match.");
     setBusy(true);
     try {
-      const body = mode === "register" ? form : { email: form.email, password: form.password };
+      const account = { email: form.email, password: form.password, confirmPassword: form.confirmPassword, phone: form.phone };
+      const body = mode !== "register" ? { email: form.email, password: form.password }
+        : role === "couple" ? { ...account, groomName: form.groomName, brideName: form.brideName }
+        : { ...account, organizerName: form.organizerName };
       const response = await fetch(`/api/couple-auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
       if (!response.ok) return setError(result.error || "Something went wrong. Please try again.");
@@ -50,14 +83,30 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
       <section className="w-full max-w-md rounded-3xl border border-[#D4AF37]/25 bg-white p-7 shadow-[0_24px_80px_-32px_rgba(47,39,24,0.3)] sm:p-10">
         <Link className="mb-8 inline-flex items-center gap-2 text-sm text-[#70695D] hover:text-[#8A6B25]" href="/templates"><ArrowLeft size={16} aria-hidden="true" />Back to templates</Link>
         <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full bg-[#F7F1E2] text-[#A88739]"><Heart size={22} aria-hidden="true" /></div>
-        <h1 className="font-serif text-3xl">{register ? "Create your account" : "Couple sign in"}</h1>
-        <p className="mt-3 text-sm leading-6 text-[#70695D]">{register ? "Make your wedding website, add your guests and send personal invitations." : "Sign in to manage your wedding website and guests."}</p>
+        <h1 className="font-serif text-3xl">{register ? "Create your account" : "Sign in"}</h1>
+        <p className="mt-3 text-sm leading-6 text-[#70695D]">{register ? "Make your invitation website, add your guests and send personal invitations." : "Sign in to manage your invitation website and guests."}</p>
         <form className="mt-8 space-y-4" method="post" onSubmit={submit}>
           {register && (
+            <fieldset>
+              <legend className="text-sm font-medium">I am a</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup">
+                {([["couple", "Wedding Couple"], ["organizer", "Event Organizer"]] as const).map(([value, label]) => (
+                  <label className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm transition ${role === value ? "border-[#A88739] bg-[#F7F1E2] font-medium text-[#6F5520]" : "border-[#E6E0D4] text-[#70695D]"}`} key={value}>
+                    <input checked={role === value} className="sr-only" name="role" onChange={() => { setRole(value); setRoleTouched(true); }} type="radio" value={value} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {register && role === "couple" && (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium">Groom name<input autoComplete="off" className={input} maxLength={100} name="groomName" onChange={set("groomName")} required value={form.groomName} /></label>
               <label className="block text-sm font-medium">Bride name<input autoComplete="off" className={input} maxLength={100} name="brideName" onChange={set("brideName")} required value={form.brideName} /></label>
             </div>
+          )}
+          {register && role === "organizer" && (
+            <label className="block text-sm font-medium">Your name or organization<input autoComplete="name" className={input} maxLength={100} name="organizerName" onChange={set("organizerName")} required value={form.organizerName} /></label>
           )}
           <label className="block text-sm font-medium">Email address<input autoComplete={register ? "email" : "username"} className={input} name="email" onChange={set("email")} required type="email" value={form.email} /></label>
           <div className="text-sm font-medium">

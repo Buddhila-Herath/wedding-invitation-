@@ -62,7 +62,7 @@ export async function sendInvitations(request: Request, weddingId: string, actor
   if (!useEmail && !useWhatsApp) return jsonError("That way of sending is not set up yet.", 409);
 
   await connectToDatabase();
-  const wedding = await Wedding.findById(weddingId).select("groomName brideName").lean<{ groomName: string; brideName: string }>();
+  const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName").lean<{ eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string }>();
   if (!wedding) return jsonError("Wedding site not found.", 404);
   const guests = await Guest.find({ $and: [guestWeddingFilter(weddingId), { _id: { $in: parsed.data.ids }, invitationStatus: "active" }] }).lean<StoredGuest[]>();
   const baseUrl = getAppUrl(request);
@@ -74,7 +74,7 @@ export async function sendInvitations(request: Request, weddingId: string, actor
     const link = new URL(`/invite/${token}`, baseUrl).toString();
     if (useEmail && guest.email) {
       result.email = await emailInvitation(guest, weddingId, link);
-      if (result.email === "failed" && await sendCapReached(weddingId, "email")) result.error = "Today's email limit for this wedding is used up. Try again tomorrow.";
+      if (result.email === "failed" && await sendCapReached(weddingId, "email")) result.error = "Today's email limit for this site is used up. Try again tomorrow.";
     }
     if (useWhatsApp && internationalNumber(guest.phone ?? "")) {
       const failure = await deliverWhatsApp(guest, wedding, link, weddingId);

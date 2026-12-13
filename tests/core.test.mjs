@@ -121,8 +121,7 @@ test("spreadsheet import reads quoted, semicolon and exported files", async () =
 
 test("every built-in template, including its animation settings, is valid", async () => {
   const { weddingTemplateSchema } = await import("../lib/validations/template.ts");
-  const source = await (await import("node:fs/promises")).readFile(new URL("../lib/wedding/default-templates.ts", import.meta.url), "utf8");
-  const templates = JSON.parse(source.slice(source.indexOf("= [") + 2).trim().replace(/;$/, ""));
+  const { DEFAULT_WEDDING_TEMPLATES: templates } = await import("../lib/wedding/default-templates.ts");
   assert.equal(new Set(templates.map((template) => template.id)).size, templates.length);
   for (const template of templates) assert.ok(weddingTemplateSchema.safeParse(template).success, template.id);
   assert.equal(weddingTemplateSchema.safeParse({ ...templates[0], style: { cover: "explode" } }).success, false);

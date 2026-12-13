@@ -20,9 +20,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!parsed.success) return jsonError(invalidMessage(parsed.error, parsed.error.issues[0]?.message ?? "Invalid note."), 400);
     const payment = await approvePayment(id, String(auth.admin._id), parsed.data.note);
     if (!payment) return jsonError("This payment was already reviewed or does not exist.", 409);
-    await notifyCouple(payment.coupleId as string, "payment.approved", { template: String(payment.templateNameSnapshot), note: parsed.data.note });
+    const view = paymentView(payment);
+    await notifyCouple(payment.coupleId as string, "payment.approved", { template: String(payment.templateNameSnapshot), eventType: view.eventType, eventTypeName: view.eventTypeName, note: parsed.data.note });
     await audit({ action: "payment_approve", outcome: "success", actor: `admin:${auth.admin._id}`, weddingId: payment.weddingId, detail: `payment ${id}` });
-    return NextResponse.json({ success: true, data: { payment: paymentView(payment) } });
+    return NextResponse.json({ success: true, data: { payment: view } });
   } catch (error) {
     console.error("Payment approve failed:", error);
     return jsonError("Unable to update the payment.", 500);

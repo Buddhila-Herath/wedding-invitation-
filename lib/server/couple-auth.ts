@@ -95,7 +95,8 @@ export async function clearCoupleSession() {
   await clearCookies();
 }
 
-export type CoupleUser = { _id: string; groomName: string; brideName: string; email: string; phone?: string; weddingId?: string; status: "active" | "blocked"; sessionId: string };
+/** groomName/brideName are empty for an account that signed up as an event organizer. */
+export type CoupleUser = { _id: string; groomName?: string; brideName?: string; organizerName?: string; email: string; phone?: string; weddingId?: string; status: "active" | "blocked"; sessionId: string };
 
 /** The signed-in couple, or null. Blocked accounts count as signed out. */
 export async function getAuthenticatedCouple(): Promise<CoupleUser | null> {
@@ -107,7 +108,7 @@ export async function getAuthenticatedCouple(): Promise<CoupleUser | null> {
   await connectToDatabase();
   const now = new Date();
   if (!await CoupleSession.exists({ _id: read.sessionId, coupleId: read.coupleId, expiresAt: { $gt: now }, idleExpiresAt: { $gt: now } })) return null;
-  const couple = await CoupleAccount.findById(read.coupleId).select("groomName brideName email phone weddingId status").lean<Omit<CoupleUser, "sessionId">>();
+  const couple = await CoupleAccount.findById(read.coupleId).select("groomName brideName organizerName email phone weddingId status").lean<Omit<CoupleUser, "sessionId">>();
   if (!couple || couple.status !== "active") return null;
   return { ...couple, sessionId: read.sessionId };
 }
@@ -165,7 +166,7 @@ export async function requireCouple() {
   return { couple, error: null } as const;
 }
 
-type OwnedWedding = { _id: string; slug?: string; templateId?: string; groomName: string; brideName: string; coupleId: string; accessStatus?: string };
+type OwnedWedding = { _id: string; slug?: string; templateId?: string; eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; coupleId: string; accessStatus?: string };
 
 /**
  * For couple API routes that change their wedding: the couple's own wedding, but only once the
@@ -175,17 +176,31 @@ export async function requireActiveCoupleWedding() {
   const auth = await requireCouple();
   if (auth.error) return { couple: null, wedding: null, error: auth.error } as const;
   const wedding = await findOwnedWedding(auth.couple);
-  if (!wedding) return { couple: null, wedding: null, error: jsonError("Choose a template to start your wedding site.", 404) } as const;
+  if (!wedding) return { couple: null, wedding: null, error: jsonError("Choose a template to start your invitation site.", 404) } as const;
   if ((wedding.accessStatus ?? "active") !== "active") return { couple: null, wedding: null, error: jsonError("Your site unlocks when the payment is approved.", 403) } as const;
   return { couple: auth.couple, wedding, error: null } as const;
 }
 
+const OWNED_FIELDS = "slug templateId eventType groomName brideName eventTitle hostName coupleId accessStatus";
+
+/**
+ * The account's invitation site. Ownership is the site's own coupleId: the account's weddingId is only
+ * a pointer to its current site, preferred when it still belongs to the account. With one site per
+ * account today this is that site; a later "choose a site" switch only needs to change this function.
+ */
 export async function findOwnedWedding(couple: Pick<CoupleUser, "_id" | "weddingId">) {
-  if (!couple.weddingId) return null;
   await connectToDatabase();
-  return Wedding.findOne({ _id: couple.weddingId, coupleId: couple._id })
-    .select("slug templateId groomName brideName coupleId accessStatus")
-    .lean<OwnedWedding>();
+  if (couple.weddingId) {
+    const current = await Wedding.findOne({ _id: couple.weddingId, coupleId: couple._id }).select(OWNED_FIELDS).lean<OwnedWedding>();
+    if (current) return current;
+  }
+  return Wedding.findOne({ coupleId: couple._id }).sort({ updatedAt: -1 }).select(OWNED_FIELDS).lean<OwnedWedding>();
+}
+
+/** How many sites the account owns. */
+export async function countOwnedWeddings(coupleId: string) {
+  await connectToDatabase();
+  return Wedding.countDocuments({ coupleId });
 }
 
 /** For couple pages: the signed-in couple, or a redirect to sign in (renewing an expired token first). */

@@ -1,4 +1,4 @@
-# The Wedding Invitation Platform: The Whole Story
+# The Invitation Platform: The Whole Story
 
 *How the system works, told as one journey from the admin's first template to a guest's RSVP. Each chapter says what the person sees, what happens behind the screen, and which technology does the work. File and folder names are given so you can jump straight to the code.*
 
@@ -31,12 +31,15 @@
 23. [Running it: setup, settings and commands](#23-running-it-setup-settings-and-commands)
 24. [Taking it live: deployment](#24-taking-it-live-deployment)
 25. [The older way: private couple links](#25-the-older-way-private-couple-links)
-26. [What is not built yet](#26-what-is-not-built-yet)
-27. [Map of the code](#27-map-of-the-code)
+26. [Weddings and other events](#26-weddings-and-other-events)
+27. [What is not built yet](#27-what-is-not-built-yet)
+28. [Map of the code](#28-map-of-the-code)
 
 ---
 
 ## 1. The idea in one paragraph
+
+*In one line: a multi-tenant, template-based invitation management system for weddings and other events. Weddings are the main category; the same journey serves birthdays, parties, corporate, religious, seasonal and social events (chapter 26). Below, "couple" also means an Event Organizer.*
 
 The admin designs beautiful wedding invitation website templates and sells them. A couple picks one, pays by bank transfer and uploads the receipt. The admin checks the receipt and approves it, and at that moment the template is unlocked for that couple. The couple fills in their wedding details, photos and story, then adds their guests. Every guest gets a personal, secret link that greets them by name. Guests open it, see the wedding website, and reply (coming or not, how many people, a message). The couple watches the replies arrive. The admin and the couple are told about important events instantly, on screen and, if they allow it, as phone notifications, and both can install the site as an app.
 
@@ -582,20 +585,48 @@ Before couple accounts existed, the admin made each wedding and could give the c
 
 ---
 
-## 26. What is not built yet
+## 26. Weddings and other events
+
+The same pipeline works for any event, because **the template decides what kind of event a site is**.
+
+```text
+Admin creates templates (category + event type, price, wording, public or hidden)
+   → Wedding Couple or Event Organizer selects one and pays
+   → Admin verifies the receipt and unlocks it
+   → Organizer builds the site: Wedding Details, Birthday Details, Event Details …
+   → Adds or imports guests (individual, couple, family)
+   → Every guest gets a personal secret link
+   → Sends by WhatsApp, email or copied link
+   → Guests view the invitation and RSVP
+   → Organizer tracks replies, attendance, messages and wishes
+```
+
+1. **The admin** sets each template's *category* (Wedding, Celebration, Party, Corporate, Religious, Seasonal, Social) and *event type* (birthday, christmas_party, annual_dinner, … or `other` with a label such as "Client Appreciation Dinner"). Unticking **Public** hides a template from the gallery and new buyers only; people already using it keep everything.
+2. **The visitor** filters the gallery by category. Golden Birthday is the first non-wedding template.
+3. **Signing up**, they say whether they are a Wedding Couple or an Event Organizer. A wedding template always needs the groom's and bride's names; if they are missing, the dashboard asks for them before the pay card.
+4. **The server** copies the event type from the template into the site and the payment (snapshots for category and event type), and again on approval. Nothing the browser sends can change it.
+5. **The editor** shows the right fields: groom and bride for weddings; event title, host, date, time, contact and description for everything else. The public contact number is shown to guests only if filled in.
+6. **The guest** reads one personal line, e.g. "Dear Sandun, you are invited to Nadeesha's Birthday Celebration." `{guestName}` is only the name ("Sandun & Samantha", "Perera Family"), never "Dear …".
+7. **Messages** follow the event: the admin sees "New Payment Received. Nadeesha selected Golden Birthday Template."; emails, WhatsApp text and calendar entries use the event's title. Automatic WhatsApp for events needs the generic Meta template (`WHATSAPP_TEMPLATE_STYLE=generic`).
+
+Old sites, links and templates keep working unchanged: anything without an event type is a wedding, and old style categories ("Floral") become the template's style label.
+
+---
+
+## 27. What is not built yet
 
 From the original plan, these are still open:
 
 | Item | Today |
 | --- | --- |
-| **Sinhala greeting** ("ආදරණීය සඳුන්, …") | English greetings only |
+| **Sinhala / Tamil invitations** ("ආදරණීය සඳුන්, …") | Next phase. The wording and validation already accept any script, but there is no language switcher or per-language content yet |
 | Online card payments | Bank transfer and receipt only, by design for now |
 
 Also still to try on real devices: Ably with a real key, and push on a real Android phone and iPhone.
 
 ---
 
-## 27. Map of the code
+## 28. Map of the code
 
 ```text
 app/

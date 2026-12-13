@@ -35,7 +35,8 @@ test("subscriptions must be well formed and say who they are for", () => {
 });
 
 test("push texts match the spec and point to the right page", () => {
-  assert.deepEqual(pushMessage({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", paymentId: "p1" } }), { title: "New Wedding Payment", body: "Kasun & Nadeesha uploaded a payment receipt.", url: "/admin/payments", tag: "payment-p1" });
+  assert.deepEqual(pushMessage({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", paymentId: "p1" } }), { title: "New Payment Received", body: "Kasun & Nadeesha selected a template.", url: "/admin/payments", tag: "payment-p1" });
+  assert.deepEqual(pushMessage({ event: "payment.submitted", data: { couple: "Kasun & Nadeesha", template: "Royal Maroon", eventType: "Wedding", paymentId: "p1" } }).body, "Kasun & Nadeesha selected Royal Maroon Wedding Template.");
   const approved = pushMessage({ event: "payment.approved", data: { template: "Royal Maroon" } });
   assert.equal(approved.title, "Payment approved");
   assert.equal(approved.url, "/couple/dashboard");

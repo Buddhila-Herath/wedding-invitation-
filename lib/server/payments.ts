@@ -4,6 +4,7 @@ import { cleanImage } from "@/lib/server/clean-image";
 import { detectImageType } from "@/lib/server/image-type";
 import { checkPdf } from "@/lib/validations/receipt";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
+import { CATEGORY_LABELS, eventTypeName, eventTypeOf, isEventCategory } from "@/lib/wedding/events";
 import PaymentRequest from "@/models/PaymentRequest";
 import PaymentSettings from "@/models/PaymentSettings";
 import Receipt from "@/models/Receipt";
@@ -71,6 +72,7 @@ export async function receiptResponse(id: string, coupleId?: string) {
 
 export type PaymentView = {
   id: string; status: "pending" | "approved" | "rejected"; templateId: string; templateName: string;
+  category: string; categoryName: string; eventType: string; eventTypeName: string;
   amount: number; currency: string; adminNote: string; submittedAt: string; reviewedAt?: string;
 };
 
@@ -80,6 +82,11 @@ export function paymentView(payment: Record<string, unknown>): PaymentView {
     status: payment.status as PaymentView["status"],
     templateId: String(payment.templateId),
     templateName: String(payment.templateNameSnapshot),
+    // Payments from before event types existed were all for weddings.
+    category: isEventCategory(payment.categorySnapshot) ? payment.categorySnapshot : "wedding",
+    categoryName: CATEGORY_LABELS[isEventCategory(payment.categorySnapshot) ? payment.categorySnapshot : "wedding"],
+    eventType: eventTypeOf({ eventType: payment.eventTypeSnapshot }),
+    eventTypeName: eventTypeName({ eventType: payment.eventTypeSnapshot, eventLabel: payment.eventLabelSnapshot }),
     amount: Number(payment.amount),
     currency: String(payment.currency),
     adminNote: String(payment.adminNote ?? ""),
@@ -95,7 +102,8 @@ export async function latestPayment(weddingId: string) {
 
 /**
  * Approves a pending payment: only a request still pending can change, so two clicks
- * (or two admins) can never approve twice. Unlocks the wedding with the paid-for template.
+ * (or two admins) can never approve twice. Unlocks the organizer's own site with the paid-for template,
+ * as the kind of event that template is for (a Birthday template unlocks a Birthday workspace).
  */
 export async function approvePayment(paymentId: string, adminId: string, note: string) {
   await connectToDatabase();
@@ -106,7 +114,7 @@ export async function approvePayment(paymentId: string, adminId: string, note: s
   ).lean<Record<string, unknown> & { weddingId: string; templateId: string; coupleId: string }>();
   if (!payment) return null;
   const template = await findWeddingTemplate(payment.templateId);
-  const update: Record<string, unknown> = { accessStatus: "active", templateId: payment.templateId };
+  const update: Record<string, unknown> = { accessStatus: "active", templateId: payment.templateId, eventType: eventTypeOf(template ?? { eventType: (payment as Record<string, unknown>).eventTypeSnapshot }) };
   if (template) update["content.design"] = { template: template.theme, sections: template.sections, style: template.style ?? {} };
   await Wedding.updateOne({ _id: payment.weddingId, coupleId: payment.coupleId }, { $set: update });
   return payment;

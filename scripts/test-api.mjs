@@ -557,7 +557,7 @@ try {
   }
   for (const page of ["/admin/security", "/admin/weddings", "/admin/templates", "/admin/weddings/primary"]) {
     const html = await (await fetch(`${baseUrl}${page}`)).text();
-    assert(/NEXT_REDIRECT|[/]admin[/]login/.test(html) && !/Two-step sign-in|Client wedding sites|Template library|Guest list/.test(html), `${page} served admin content (or no redirect) to a visitor.`);
+    assert(/NEXT_REDIRECT|[/]admin[/]login/.test(html) && !/Two-step sign-in|Client invitation sites|Client wedding sites|Template library|Guest list/.test(html), `${page} served admin content (or no redirect) to a visitor.`);
   }
 
   // 12. Headers and script policy.
@@ -1005,6 +1005,174 @@ try {
   await coupleExpect(acctRelogin, "/api/couple-auth/logout", { method: "POST" }, 200, "couple sign-out");
   await coupleExpect(acctRelogin, "/api/account", {}, 401, "after sign-out");
 
+  // ---- Weddings and other events (multi-event phase) ----
+  // D5: an old style category is converted before it is saved.
+  if (acctPriced.data.template.category !== "wedding" || acctPriced.data.template.styleTag !== "Traditional" || acctPriced.data.template.eventType !== "wedding") throw new Error(`A legacy category was not converted on save: ${JSON.stringify(acctPriced.data.template)}`);
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("weddingtemplates").insertOne({ _id: "legacy-floral", name: "Legacy Floral", description: "", theme: "rose", sections: ["hero"], category: "Floral", price: 0 });
+  await mongoose.disconnect();
+  const migrate = (label) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--experimental-strip-types", "scripts/migrate-template-categories.mjs"], { env: { ...process.env, MONGODB_URI: testUri }, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { output += chunk; });
+    child.on("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`${label} failed: ${output}`)));
+  });
+  const firstMigration = await migrate("first migration");
+  if (!/converted: [1-9]/.test(firstMigration)) throw new Error(`The migration converted nothing: ${firstMigration}`);
+  const secondMigration = await migrate("second migration");
+  if (!/converted: 0\./.test(secondMigration)) throw new Error(`The migration is not idempotent: ${secondMigration}`);
+  const adminTemplates = (await expectStatus("/api/admin/templates", {}, 200)).data.templates;
+  const legacy = adminTemplates.find((item) => item.id === "legacy-floral");
+  if (legacy?.category !== "wedding" || legacy.styleTag !== "Floral") throw new Error("A migrated template lost its style label.");
+  if (adminTemplates.find((item) => item.id === "royal-maroon")?.activeSites !== 1) throw new Error("The admin template list does not count active sites.");
+
+  // The public gallery shows categories and the first non-wedding template.
+  const galleryTemplates = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates;
+  const birthdayTemplate = galleryTemplates.find((item) => item.id === "golden-birthday");
+  if (birthdayTemplate?.category !== "celebration" || birthdayTemplate.eventType !== "birthday") throw new Error("Golden Birthday is not in the public gallery as a Celebration / Birthday.");
+
+  // Event Organizer sign-up: a name, no groom or bride.
+  const organizer = (name) => ({ organizerName: name, email: `${name.toLowerCase().replace(/\W+/g, "-")}-${randomBytes(4).toString("hex")}@example.test`, password: acctPassword, confirmPassword: acctPassword });
+  const acctC = { cookie: "" };
+  const acctD = { cookie: "" };
+  const acctE = { cookie: "" };
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...organizer("Nadeesha"), groomName: "Only One" } }, 400, "one wedding name only");
+  await coupleExpect(acctC, "/api/couple-auth/register", { method: "POST", data: organizer("Nadeesha") }, 201, "organizer C sign-up");
+  await coupleExpect(acctD, "/api/couple-auth/register", { method: "POST", data: organizer("ABC Company") }, 201, "organizer D sign-up");
+  await coupleExpect(acctE, "/api/couple-auth/register", { method: "POST", data: organizer("කසුන් පෙරේරා") }, 201, "organizer E sign-up (Sinhala name)");
+
+  // Birthday journey: select → pay → approve → a Birthday workspace.
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday", eventType: "wedding" } }, 400, "client-sent event type on selection");
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday" } }, 201, "organizer selects Golden Birthday");
+  let viewC = (await coupleExpect(acctC, "/api/account", {}, 200, "organizer account")).payload.data;
+  if (viewC.wedding.eventType !== "birthday" || viewC.template.category !== "celebration" || viewC.template.eventType !== "birthday" || viewC.couple.displayName !== "Nadeesha") throw new Error(`The organizer's draft is not a Birthday: ${JSON.stringify(viewC)}`);
+  if (!/^birthday-[a-f0-9]{8}$/.test(viewC.wedding.slug)) throw new Error(`Unexpected event address: ${viewC.wedding.slug}`);
+  await coupleExpect(acctC, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "organizer receipt");
+  const payC = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === viewC.couple.email);
+  if (payC?.category !== "celebration" || payC.eventType !== "birthday" || payC.eventTypeName !== "Birthday" || payC.couple.name !== "Nadeesha" || payC.amount !== 8000) throw new Error(`The admin payment row lacks the event details: ${JSON.stringify(payC)}`);
+  await expectStatus(`/api/admin/payments/${payC.id}/approve`, { method: "POST", data: {} }, 200);
+  viewC = (await coupleExpect(acctC, "/api/account", {}, 200, "organizer after approval")).payload.data;
+  if (viewC.wedding.accessStatus !== "active" || viewC.wedding.eventType !== "birthday") throw new Error("Approval did not unlock a Birthday workspace.");
+
+  // The Birthday editor: event fields, no groom/bride; the event type cannot be changed.
+  const siteC = (await coupleExpect(acctC, "/api/couple/me/wedding", {}, 200, "organizer reads site")).payload.data.wedding;
+  if (siteC.eventType !== "birthday" || siteC.groomName || siteC.brideName) throw new Error("The Birthday site has wedding fields.");
+  const birthdayEdit = { ...siteC, eventTitle: "Nadeesha's 30th Birthday", hostName: "Nadeesha", eventDate: "2027-05-01", eventTime: "7:00 PM", contactName: "Nadeesha", contactPhone: "+94 77 555 1234", eventDescription: "Dinner and music." };
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventTitle: "" } }, 400, "birthday without a title");
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventType: "wedding" } }, 400, "organizer changes the event type");
+  for (const field of ["category", "price", "accessStatus", "coupleId"]) {
+    await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, [field]: field === "price" ? 0 : "active" } }, 400, `organizer sends ${field}`);
+  }
+  const savedC = (await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: birthdayEdit }, 200, "organizer saves Birthday details")).payload.data.wedding;
+  if (savedC.eventType !== "birthday" || savedC.eventTitle !== "Nadeesha's 30th Birthday" || savedC.contactPhone !== "+94 77 555 1234") throw new Error("Birthday details were not saved.");
+  const publicC = await (await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`)).json();
+  if (publicC.data?.wedding?.eventTitle !== "Nadeesha's 30th Birthday" || publicC.data.wedding.eventType !== "birthday") throw new Error("The public Birthday site does not show the event.");
+  await coupleExpect(acctC, "/api/couple/me", { method: "POST", data: { guestType: "family", primaryGuestName: "Sandun", familyName: "Perera" } }, 201, "organizer adds a guest");
+  // Tenant isolation between a wedding couple and an event organizer.
+  if ((await coupleExpect(acctC, "/api/couple/me", {}, 200, "organizer guests")).payload.data.guests.some((guest) => guest.primaryGuestName === "Kumari")) throw new Error("The organizer can see the wedding couple's guests.");
+  if ((await coupleExpect(acctA, "/api/couple/me", {}, 200, "couple guests")).payload.data.guests.some((guest) => guest.familyName === "Perera" && guest.primaryGuestName === "Sandun")) throw new Error("The wedding couple can see the organizer's guests.");
+  await coupleExpect(acctC, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 404, "organizer revokes a couple's guest");
+  await coupleExpect(acctC, `/api/account/receipts/${payA.id}`, {}, 404, "organizer reads a couple's receipt");
+
+  // D1: ownership comes from the site's owner, not only the account's pointer; still one site per account.
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("coupleaccounts").updateOne({ email: viewC.couple.email }, { $unset: { weddingId: "" } });
+  await mongoose.disconnect();
+  const pointerless = (await coupleExpect(acctC, "/api/account", {}, 200, "account without a site pointer")).payload.data;
+  if (pointerless.wedding?.id !== viewC.wedding.id) throw new Error("The owner's site was not found from its owner id.");
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "a second site for one account");
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "other account")).payload.data.wedding) throw new Error("Another account resolved a site it does not own.");
+
+  // D3: hiding a template stops new sales only.
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000, isPublic: false } }, 200);
+  if ((await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.some((item) => item.id === "golden-birthday")) throw new Error("A hidden template is in the public list.");
+  if ((await fetch(`${baseUrl}/api/templates/golden-birthday`)).status !== 404) throw new Error("A hidden template is previewable by the public.");
+  if ((await fetch(`${baseUrl}/api/templates/golden-birthday`, { headers: { cookie: sessionCookie } })).status !== 200) throw new Error("The admin cannot preview a hidden template.");
+  await coupleExpect(acctC, "/api/templates/golden-birthday", {}, 200, "owner previews a hidden template");
+  await coupleExpect(acctE, "/api/templates/golden-birthday", {}, 404, "another account previews a hidden template");
+  await coupleExpect(acctE, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday" } }, 404, "buying a hidden template");
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventDescription: "Still editable." } }, 200, "owner edits after hiding");
+  if ((await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`)).status !== 200) throw new Error("Hiding a template took down a live site.");
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
+
+  // D6: a wedding template needs the couple's names; the organizer completes them first.
+  const incomplete = await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 409, "organizer picks a wedding template");
+  if (incomplete.payload.code !== "profile_incomplete" || !incomplete.payload.needs?.includes("groomName")) throw new Error("The server did not ask for the couple's names.");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Kasun" } }, 400, "only one name");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { email: "x@example.test" } }, 400, "profile email change");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Ruwan", brideName: "Dilini" }, origin: "https://evil.example" }, 403, "cross-site profile change");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Ruwan", brideName: "Dilini" } }, 200, "complete the names");
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 201, "wedding template after completing names");
+  const siteD = (await coupleExpect(acctD, "/api/account", {}, 200, "organizer D draft")).payload.data;
+  if (siteD.wedding.eventType !== "wedding" || !/^ruwan-dilini-[a-f0-9]{8}$/.test(siteD.wedding.slug)) throw new Error("The wedding draft was not made from the names.");
+
+  // D2: a new kind of event with no code change: Corporate / Other / "Client Appreciation Dinner".
+  await expectStatus("/api/admin/templates/client-dinner", { method: "PUT", data: { name: "Client Night", description: "", theme: "classic", sections: ["hero", "details", "invitation"], category: "corporate", eventType: "other", eventLabel: "Client Appreciation Dinner", price: 0 } }, 200);
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "client-dinner" } }, 200, "switch the draft to the custom event");
+  const viewD = (await coupleExpect(acctD, "/api/account", {}, 200, "custom event account")).payload.data;
+  if (viewD.wedding.accessStatus !== "active" || viewD.wedding.eventType !== "other" || viewD.template.eventLabel !== "Client Appreciation Dinner" || viewD.template.category !== "corporate") throw new Error(`The custom event did not unlock as Corporate / Other: ${JSON.stringify(viewD)}`);
+  const siteDEdit = (await coupleExpect(acctD, "/api/couple/me/wedding", {}, 200, "custom event site")).payload.data.wedding;
+  await coupleExpect(acctD, "/api/couple/me/wedding", { method: "PUT", data: { ...siteDEdit, eventTitle: "ABC Client Night 2027", hostName: "ABC Company" } }, 200, "custom event details");
+
+  // Template preview tab titles come from the template on the server, never "A Celebration of Love".
+  for (const [id, expected] of [
+    ["royal-maroon", "Royal Maroon Wedding Invitation Template"],
+    ["golden-birthday", "Golden Birthday Invitation Template"],
+    ["executive-annual-dinner", "Executive Annual Dinner Invitation Template"],
+    ["lotus-blessings", "Lotus Blessings Invitation Template"],
+    ["client-dinner", "Client Night — Client Appreciation Dinner Invitation Template"],
+  ]) {
+    const html = await (await fetch(`${baseUrl}/templates/${id}`)).text();
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&amp;/g, "&").replace(/&#x2014;|&mdash;/g, "—");
+    if (title !== expected) throw new Error(`Preview title for ${id} was ${JSON.stringify(title)}, expected ${JSON.stringify(expected)}`);
+  }
+
+  // D7 + D10: admin-made sites take the event type from the template; Sinhala titles get a safe address.
+  await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", eventTitle: "Party", hostName: "Admin", eventType: "wedding" } }, 400);
+  const adminBirthday = (await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", eventTitle: "කසුන්ගේ උපන්දිනය", hostName: "කසුන්" } }, 201)).data.wedding;
+  if (adminBirthday.eventType !== "birthday" || !/^event-[a-f0-9]{8}$/.test(adminBirthday.slug)) throw new Error(`Admin-made Birthday is wrong: ${adminBirthday.eventType} ${adminBirthday.slug}`);
+  await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", groomName: "A", brideName: "B" } }, 400);
+  const adminEdit = await expectStatus(`/api/admin/weddings/${adminBirthday.id}`, { method: "PUT", data: { ...adminBirthday, eventType: "conference" } }, 400);
+  void adminEdit;
+  const adminSaved = (await expectStatus(`/api/admin/weddings/${adminBirthday.id}`, { method: "PUT", data: { ...adminBirthday, eventDate: "2027-06-01" } }, 200)).data.wedding;
+  if (adminSaved.eventType !== "birthday" || adminSaved.eventDate !== "2027-06-01") throw new Error("Admin edit of a Birthday site failed.");
+  const sitesList = (await expectStatus("/api/admin/couples", {}, 200)).data.couples.find((item) => item.email === viewC.couple.email);
+  if (sitesList?.name !== "Nadeesha" || sitesList.sites?.[0]?.id !== viewC.wedding.id) throw new Error("The admin's account list does not join sites by owner.");
+
+  // ---- Template collection and opening experiences ----
+  const catalog = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates;
+  for (const category of ["celebration", "party", "corporate", "religious", "seasonal", "social"]) {
+    if (catalog.filter((item) => item.category === category).length < 6) throw new Error(`The ${category} tab has fewer than six public templates.`);
+  }
+  const awards = catalog.find((item) => item.id === "red-carpet-awards");
+  if (awards?.style?.opening !== "clapperboard-flash" || awards.price !== 12000 || awards.eventType !== "award_ceremony") throw new Error(`Red Carpet Awards is wrong: ${JSON.stringify(awards)}`);
+  // Only registered opening ids can be saved, by the admin or by an organizer.
+  const { id: _awardsId, ...awardsBody } = awards;
+  void _awardsId;
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "custom-script" } } }, 400);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "<img src=x onerror=alert(1)>" } } }, 400);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "vault-open" } } }, 200);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: awardsBody }, 200);
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, content: { ...siteC.content, design: { ...siteC.content.design, style: { opening: "evil-effect" } } } } }, 400, "organizer saves an unknown opening");
+  const organizerOpening = (await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, content: { ...siteC.content, design: { ...siteC.content.design, style: { ...siteC.content.design.style, opening: "balloon-pop" } } } } }, 200, "organizer picks an opening")).payload.data.wedding;
+  if (organizerOpening.content.design.style.opening !== "balloon-pop") throw new Error("The organizer's opening choice was not saved.");
+  // Old records with an id that is no longer registered still load, without it.
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("weddingtemplates").updateOne({ _id: "legacy-floral" }, { $set: { "style.opening": "retired-effect", "style.ornament": "floral" } });
+  await mongoose.connection.db.collection("weddings").updateOne({ _id: viewC.wedding.id }, { $set: { "content.design.style.opening": "retired-effect" } });
+  await mongoose.disconnect();
+  const legacyTemplate = (await expectStatus("/api/admin/templates", {}, 200)).data.templates.find((item) => item.id === "legacy-floral");
+  if (!legacyTemplate || "opening" in (legacyTemplate.style ?? {}) || legacyTemplate.style.ornament !== "floral") throw new Error("A stored unknown opening was not dropped from the template.");
+  const oldSite = await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`);
+  const oldSiteData = await oldSite.json();
+  if (oldSite.status !== 200 || "opening" in (oldSiteData.data.wedding.content.design.style ?? {})) throw new Error("A site with an unknown stored opening did not load safely.");
+  // A new event type from the collection goes through selection with its own type and category.
+  await coupleExpect(acctE, "/api/account/wedding", { method: "POST", data: { templateId: "red-carpet-awards" } }, 201, "organizer selects Red Carpet Awards");
+  const viewE = (await coupleExpect(acctE, "/api/account", {}, 200, "awards account")).payload.data;
+  if (viewE.wedding.eventType !== "award_ceremony" || viewE.template.category !== "corporate" || viewE.template.price !== 12000 || viewE.wedding.accessStatus !== "draft") throw new Error(`Awards draft is wrong: ${JSON.stringify(viewE)}`);
+
   const logout = await request("/api/auth/logout", { method: "POST" });
   if (logout.response.status !== 200) throw new Error("Admin logout failed.");
   sessionCookie = "";
@@ -1025,7 +1193,7 @@ try {
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push, venue links, suspending sites, sending results, security alert push).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push, venue links, suspending sites, sending results, security alert push, weddings and other events: Birthday journey, custom event types, hidden templates, profile completion, server-derived event types, template migration, preview titles).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;

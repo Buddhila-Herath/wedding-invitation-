@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
-import { createGreeting } from "@/lib/guests/greetings";
+import { createGreeting, invitationGuestName } from "@/lib/guests/greetings";
 import { hashInvitationToken } from "@/lib/guests/token";
 import { jsonError, safeWedding } from "@/lib/server/http";
 import { allowRequest } from "@/lib/server/rate-limit";
@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       invitationTokenHash: hashInvitationToken(token),
       invitationStatus: "active",
     })
-      .select("weddingId guestType primaryGuestName secondaryGuestName rsvpStatus rsvpCount rsvpMessage")
+      .select("weddingId guestType primaryGuestName secondaryGuestName familyName rsvpStatus rsvpCount rsvpMessage")
       .lean();
     if (!guest) return jsonError("Invitation not found.", 404);
 
@@ -37,6 +37,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
         guest: {
           guestType: guest.guestType,
           greeting: createGreeting(guest),
+          guestName: invitationGuestName(guest),
           rsvpStatus: guest.rsvpStatus ?? "pending",
           rsvpCount: guest.rsvpCount ?? 0,
           rsvpMessage: guest.rsvpMessage ?? "",

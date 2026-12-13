@@ -35,6 +35,9 @@ async function count(key: string, max: number, windowMs: number, increment = 1) 
 /** Failed or successful sign-ins allowed per 15 minutes, per email and per address. LOGIN_ATTEMPT_LIMIT can change it (1 to 100). */
 const loginLimit = () => Math.min(100, Math.max(1, Math.trunc(Number(process.env.LOGIN_ATTEMPT_LIMIT)) || 5));
 
+/** Organizer sign-ups allowed per hour from one address. COUPLE_REGISTER_LIMIT can change it (1 to 100). */
+export const registerLimit = () => Math.min(100, Math.max(1, Math.trunc(Number(process.env.COUPLE_REGISTER_LIMIT)) || 10));
+
 export async function allowLoginAttempt(email: string, address: string) {
   const results = await Promise.all([
     count(hashKey("login-email", email.toLowerCase()), loginLimit(), 15 * 60_000),

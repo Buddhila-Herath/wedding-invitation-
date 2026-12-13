@@ -18,12 +18,21 @@ export async function coupleFetch(url: string, init?: RequestInit) {
   return response;
 }
 
+/** An API refusal that keeps the server's machine-readable reason (e.g. "profile_incomplete"). */
+export class CoupleRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string, readonly needs?: string[]) {
+    super(message);
+  }
+}
+
 export async function coupleRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await coupleFetch(url, {
     ...init,
     headers: { ...(typeof init?.body === "string" ? { "Content-Type": "application/json" } : {}), ...init?.headers },
   });
-  const result = (await response.json()) as ApiResult<T>;
-  if (!response.ok || !result.success) throw new Error(result.success ? "The request could not be completed." : result.error);
+  const result = (await response.json()) as ApiResult<T> & { code?: string; needs?: string[] };
+  if (!response.ok || !result.success) {
+    throw new CoupleRequestError(result.success ? "The request could not be completed." : result.error, response.status, result.code, result.needs);
+  }
   return result.data;
 }

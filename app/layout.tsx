@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
+import { cleanStoredContent } from "@/lib/wedding/openings";
 import { weddingPageContentSchema } from "@/lib/validations/wedding";
 import { findHomeWedding } from "@/lib/server/home-wedding";
 import {
@@ -67,7 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
     const wedding = await findHomeWedding();
     const content = wedding?.content == null
       ? DEFAULT_WEDDING_CONTENT
-      : weddingPageContentSchema.parse(wedding.content);
+      : weddingPageContentSchema.parse(cleanStoredContent(wedding.content));
     site = content.site;
   } catch (error) {
     console.error("Generating public site metadata failed:", error);

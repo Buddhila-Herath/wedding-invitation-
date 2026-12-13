@@ -1,4 +1,5 @@
 import type { WeddingStyle } from "@/lib/wedding/style";
+import type { EventCategory, EventType } from "@/lib/wedding/events";
 
 export type StoryIcon = "graduation" | "book" | "heart" | "sparkles";
 export type WeddingTheme = "classic" | "rose" | "garden";
@@ -12,9 +13,23 @@ export interface WeddingTemplateDefinition {
   theme: WeddingTheme;
   sections: WeddingSectionId[];
   style?: WeddingStyle;
-  category?: string;
+  /** Event category for the gallery (wedding, celebration, ...). Missing = wedding. */
+  category?: EventCategory;
+  /** Missing = wedding. "other" uses eventLabel as its name. */
+  eventType?: EventType;
+  /** The admin's own name for the event type, e.g. "Client Appreciation Dinner". */
+  eventLabel?: string;
+  /** The design style ("Floral", "Modern"); was stored in category before event types existed. */
+  styleTag?: string;
+  /** Shown in the public gallery and selectable for new purchases. Missing = true. */
+  isPublic?: boolean;
+  previewImageUrl?: string;
+  /** Default invitation sentence with {guestName}-style placeholders. Empty = the classic wording. */
+  inviteMessage?: string;
   /** Price a couple pays to use it, in the site currency. 0 or missing = free. */
   price?: number;
+  /** Admin list only: how many active sites use it. */
+  activeSites?: number;
 }
 
 export interface StoryEvent {
@@ -154,6 +169,8 @@ export interface WeddingPageContent {
     closingMessage: string;
     closingDatePrefix: string;
     detailsUnavailable: string;
+    /** Personal sentence with {guestName}-style placeholders. Empty = the classic wedding wording. */
+    inviteMessage?: string;
   };
   footer: {
     eyebrow: string;
@@ -189,6 +206,16 @@ export interface WeddingInfo {
   venueLongitude?: number | null;
   dressCode: string;
   weddingDescription: string;
+  /** Missing = wedding. Set by the server from the template; never sent back by editors. */
+  eventType?: EventType;
+  eventTitle?: string;
+  hostName?: string;
+  eventDate?: string;
+  eventTime?: string;
+  eventDescription?: string;
+  contactName?: string;
+  /** Public: shown to guests when filled in. */
+  contactPhone?: string;
   content: WeddingPageContent;
 }
 
@@ -198,6 +225,8 @@ export interface PublicInvitation {
   guest: {
     guestType: "individual" | "family" | "couple";
     greeting: string;
+    /** The guest's name only ("Sandun", "Sandun & Samantha", "Perera Family") for {guestName}. */
+    guestName?: string;
     rsvpStatus: RsvpStatus;
     rsvpCount: number;
     rsvpMessage: string;

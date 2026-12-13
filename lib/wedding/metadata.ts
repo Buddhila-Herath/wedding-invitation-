@@ -2,13 +2,14 @@ import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import Wedding from "@/models/Wedding";
 import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
+import { eventHeadline } from "@/lib/wedding/events";
 
 export async function getWeddingMetadata(slug: string) {
   try {
     await connectToDatabase();
     const wedding = slug === "main"
-      ? await Wedding.findById("primary").select("content groomName brideName").lean()
-      : await Wedding.findOne({ slug, ...PUBLIC_WEDDING }).select("content groomName brideName").lean();
+      ? await Wedding.findById("primary").select("content eventType groomName brideName eventTitle hostName").lean()
+      : await Wedding.findOne({ slug, ...PUBLIC_WEDDING }).select("content eventType groomName brideName eventTitle hostName").lean();
     if (!wedding) {
       return {
         title: DEFAULT_WEDDING_CONTENT.site.pageTitle,
@@ -20,7 +21,7 @@ export async function getWeddingMetadata(slug: string) {
     const storedContent = isRecord(wedding.content) ? wedding.content : {};
     const site = isRecord(storedContent.site) ? storedContent.site : {};
     return {
-      title: stringValue(site.pageTitle, `${wedding.groomName} & ${wedding.brideName}`),
+      title: stringValue(site.pageTitle, eventHeadline(wedding)),
       description: stringValue(site.pageDescription, DEFAULT_WEDDING_CONTENT.site.pageDescription),
       shareImageUrl: stringValue(site.shareImageUrl, ""),
     };

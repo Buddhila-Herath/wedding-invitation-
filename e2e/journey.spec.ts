@@ -53,7 +53,7 @@ test("admin signs in, prices a template and sets bank details", async () => {
   await admin.goto("/admin/templates");
   await admin.getByRole("button", { name: /^Royal Maroon/ }).click();
   await expect(admin.getByRole("textbox", { name: "Template name" })).toHaveValue("Royal Maroon");
-  await admin.getByRole("spinbutton", { name: "Price for couples (0 = free)" }).fill("15000");
+  await admin.getByRole("spinbutton", { name: "Price (0 = free)" }).fill("15000");
   await admin.getByRole("button", { name: "Save template" }).click();
   await expect(admin.getByText("Template saved.")).toBeVisible();
 });
@@ -62,7 +62,7 @@ test("a visitor sees the price, selects the template and signs up", async () => 
   await couplePage.goto("/templates");
   await expect(couplePage.getByText("LKR 15,000").first()).toBeVisible();
   await couplePage.getByRole("button", { name: /Royal Maroon/ }).click();
-  await couplePage.getByRole("dialog").getByRole("link", { name: "Select This Template" }).click();
+  await couplePage.getByRole("dialog").getByRole("link", { name: "Select Template" }).click();
   await expect(couplePage).toHaveURL(/\/couple\/login/);
 
   await couplePage.getByRole("link", { name: "Create an account" }).click();
@@ -81,7 +81,7 @@ test("a visitor sees the price, selects the template and signs up", async () => 
   await expect(couplePage.getByRole("heading", { name: "Pay for your template" })).toBeVisible();
   await expect(couplePage.getByText("LKR 15,000").first()).toBeVisible();
   await expect(couplePage.getByText("0071 2345 6789")).toBeVisible();
-  await expect(couplePage.getByRole("link", { name: "View site" })).toHaveCount(0);
+  await expect(couplePage.getByRole("link", { name: "My Invitation Site" })).toHaveCount(0);
 });
 
 test("the unpaid site is not public", async ({ request }) => {
@@ -122,12 +122,12 @@ test("the admin approves and the site unlocks", async ({ request }) => {
 
   await couplePage.reload();
   await expect(couplePage.getByText(/Royal Maroon template is unlocked/)).toBeVisible();
-  await expect(couplePage.getByRole("link", { name: "View site" })).toBeVisible();
+  await expect(couplePage.getByRole("link", { name: "My Invitation Site" })).toBeVisible();
   expect((await request.get(`/api/wedding/${siteSlug}`)).status()).toBe(200);
 });
 
 test("the couple edits the website and uploads a photo", async ({ request }) => {
-  await couplePage.getByRole("tab", { name: "Wedding website" }).click();
+  await couplePage.getByRole("tab", { name: "My Invitation Site" }).click();
   await expect(couplePage.getByRole("combobox", { name: /Invitation template/ })).toBeDisabled();
   await couplePage.getByRole("textbox", { name: "Wedding date" }).fill("2027-03-14");
   await couplePage.getByRole("textbox", { name: "Venue name" }).fill("Earl's Regency");
@@ -144,7 +144,7 @@ test("the couple edits the website and uploads a photo", async ({ request }) => 
 });
 
 test("the couple adds a guest and gets a private link", async () => {
-  await couplePage.getByRole("tab", { name: "Guests and invitations" }).click();
+  await couplePage.getByRole("tab", { name: "Guests & Invitations" }).click();
   await couplePage.getByRole("textbox", { name: "Guest name" }).fill("Sandun");
   await couplePage.getByRole("textbox", { name: /WhatsApp number/ }).fill("+94 71 234 5678");
   await couplePage.getByRole("button", { name: "Add and create invitation" }).click();

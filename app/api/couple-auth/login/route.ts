@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       return jsonError("Too many sign-in attempts. Try again in 15 minutes.", 429);
     }
     await connectToDatabase();
-    const couple = await CoupleAccount.findOne({ email: parsed.data.email }).select("+passwordHash groomName brideName email status");
+    const couple = await CoupleAccount.findOne({ email: parsed.data.email }).select("+passwordHash groomName brideName organizerName email status");
     // Compare even when there is no account, so the reply time does not reveal which emails exist.
     const valid = await compare(parsed.data.password, couple?.passwordHash ?? "$2b$12$invalid.hash.to.equalize.login.timing");
     if (!couple || !valid) {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     }
     await createCoupleSession(couple.id);
     await audit({ action: "couple_login", outcome: "success", actor: `account:${couple.id}` });
-    return NextResponse.json({ success: true, data: { couple: { id: couple.id, groomName: couple.groomName, brideName: couple.brideName, email: couple.email } } });
+    return NextResponse.json({ success: true, data: { couple: { id: couple.id, groomName: couple.groomName, brideName: couple.brideName, organizerName: couple.organizerName, email: couple.email } } });
   } catch (error) {
     console.error("Couple sign-in failed:", error);
     return jsonError("Unable to sign in.", 500);

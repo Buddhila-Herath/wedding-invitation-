@@ -44,7 +44,7 @@ test("both dashboards connect live", async () => {
 test("the admin sees a new receipt at once, without reloading", async () => {
   const receipt = await sharp({ create: { width: 300, height: 400, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
   await couple.locator("#receipt").setInputFiles({ name: "slip.jpg", mimeType: "image/jpeg", buffer: receipt });
-  await expect(admin.getByText("New payment receipt received. Ravi & Dilini selected “Sage Leaf”.")).toBeVisible();
+  await expect(admin.getByText("New Payment Received. Ravi & Dilini selected Sage Leaf Wedding Template.")).toBeVisible();
   await expect(admin.getByRole("tab", { name: /waiting/ })).toBeVisible();
   await expect(admin.getByRole("listitem").filter({ hasText: "Ravi & Dilini" })).toBeVisible();
   // The pop-up's own "View Payment" button opens that payment's review straight away.
@@ -59,7 +59,7 @@ test("the couple sees the approval at once, without reloading", async () => {
   await admin.getByRole("button", { name: "Approve Payment" }).click();
   await admin.getByRole("alertdialog").getByRole("button", { name: "Approve" }).click();
   await expect(couple.getByText("Your payment has been approved. Your “Sage Leaf” wedding template is now unlocked.")).toBeVisible();
-  await expect(couple.getByRole("tab", { name: "Guests and invitations" })).toBeVisible();
+  await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toBeVisible();
 });
 
 test("the sound setting is remembered and the test button works", async () => {

@@ -13,6 +13,7 @@ import Invitation from "@/components/wedding/sections/Invitation";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { designAttributes } from "@/lib/wedding/style";
 import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
+import { displayNames, forDisplay } from "@/lib/wedding/events";
 
 export default function InvitationPage({ token }: { token: string }) {
   const [invitation, setInvitation] = useState<PublicInvitation | null>(null);
@@ -88,6 +89,8 @@ export default function InvitationPage({ token }: { token: string }) {
   }
 
   const heroLayout = invitation.wedding.content.design.style?.heroLayout;
+  // Events show their own date and title wherever a wedding shows its date and names.
+  const site = forDisplay(invitation.wedding);
 
   return (
     <main
@@ -96,8 +99,8 @@ export default function InvitationPage({ token }: { token: string }) {
     >
       <Effects
         style={invitation.wedding.content.design.style}
-        names={[invitation.wedding.groomName, invitation.wedding.brideName]}
-        date={invitation.wedding.weddingDate}
+        names={displayNames(site)}
+        date={site.weddingDate}
         greeting={invitation.guest.greeting}
         music={invitation.wedding.content.music.url}
       />
@@ -106,11 +109,11 @@ export default function InvitationPage({ token }: { token: string }) {
           <HeroLayout layout={heroLayout} />
         </LoadedWeddingProvider>
       )}
-      <Invitation greeting={invitation.guest.greeting} wedding={invitation.wedding} personalized />
+      <Invitation greeting={invitation.guest.greeting} guestName={invitation.guest.guestName} wedding={invitation.wedding} personalized />
       <GuestActions invitation={invitation} token={token} />
-      {invitation.wedding.weddingDate && (
+      {site.weddingDate && (
         <div className="px-5 pt-14">
-          <MonthCalendar date={new Date(`${invitation.wedding.weddingDate}T00:00:00`)} />
+          <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} />
         </div>
       )}
       <Schedule schedule={invitation.wedding.content.schedule} />

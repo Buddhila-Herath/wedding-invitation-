@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/server/auth";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { weddingPageContentSchema } from "@/lib/validations/wedding";
+import { eventTypeOf } from "@/lib/wedding/events";
+import { cleanStoredContent } from "@/lib/wedding/openings";
 
 export function jsonError(message: string, status: number) {
   return NextResponse.json({ success: false, error: message }, { status });
@@ -71,15 +73,17 @@ export function safeGuest(guest: Record<string, unknown>) {
 export function safeWedding(wedding: Record<string, unknown> | null) {
   if (!wedding) return null;
   const { _id, slug, templateId, groomName, brideName, weddingDate, weddingTime, venueName, venueAddress, googleMapsUrl, venueLatitude, venueLongitude, dressCode, weddingDescription } = wedding;
+  const str = (value: unknown) => (typeof value === "string" ? value : "");
   const content = wedding.content == null
     ? DEFAULT_WEDDING_CONTENT
-    : weddingPageContentSchema.parse(mergeWithDefaults(DEFAULT_WEDDING_CONTENT, wedding.content));
+    : weddingPageContentSchema.parse(mergeWithDefaults(DEFAULT_WEDDING_CONTENT, cleanStoredContent(wedding.content)));
   return {
     id: String(_id ?? "primary"),
     slug: typeof slug === "string" ? slug : String(_id) === "primary" ? "main" : undefined,
     templateId: typeof templateId === "string" ? templateId : "classic-gold",
-    groomName,
-    brideName,
+    eventType: eventTypeOf(wedding),
+    groomName: str(groomName),
+    brideName: str(brideName),
     weddingDate,
     weddingTime,
     venueName,
@@ -89,6 +93,13 @@ export function safeWedding(wedding: Record<string, unknown> | null) {
     venueLongitude: typeof venueLongitude === "number" ? venueLongitude : null,
     dressCode,
     weddingDescription,
+    eventTitle: str(wedding.eventTitle),
+    hostName: str(wedding.hostName),
+    eventDate: str(wedding.eventDate),
+    eventTime: str(wedding.eventTime),
+    eventDescription: str(wedding.eventDescription),
+    contactName: str(wedding.contactName),
+    contactPhone: str(wedding.contactPhone),
     content,
   };
 }

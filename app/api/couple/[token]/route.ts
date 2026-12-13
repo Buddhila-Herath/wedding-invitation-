@@ -14,6 +14,7 @@ import PaymentRequest from "@/models/PaymentRequest";
 import { revalidateTag } from "next/cache";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
 import { invalidMessage } from "@/lib/validations/plain-text";
+import { eventTypeOf } from "@/lib/wedding/events";
 
 type RouteContext = { params: Promise<{ token: string }> };
 const MAX_GUESTS = 1000;
@@ -28,7 +29,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     const guests = await Guest.find(guestWeddingFilter(wedding._id)).sort({ createdAt: -1 }).limit(MAX_GUESTS).lean();
     const wishes = await Wish.find({ weddingId: wedding._id }).sort({ updatedAt: -1 }).limit(MAX_GUESTS).lean();
     return NextResponse.json(
-      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName, brideName: wedding.brideName, templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() } },
+      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName ?? "", brideName: wedding.brideName ?? "", eventType: eventTypeOf(wedding), eventTitle: wedding.eventTitle ?? "", hostName: wedding.hostName ?? "", templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -80,6 +81,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
     const template = typeof templateId === "string" ? await findWeddingTemplate(templateId) : null;
     if (!template) return jsonError("The selected template does not exist.", 400);
+    // Hidden templates are not offered any more, except to the site already using one.
+    if (template.isPublic === false && template.id !== wedding.templateId) return jsonError("The selected template does not exist.", 400);
+    // A design change never turns a wedding into another kind of event (or back).
+    if (eventTypeOf(template) !== eventTypeOf(wedding)) return jsonError("This design is made for a different kind of event.", 400);
     if (wedding.viaAccount && template.price && !await PaymentRequest.exists({ weddingId: wedding._id, templateId: template.id, status: "approved" })) {
       return jsonError("This template is not included in your purchase. Please contact us to change to it.", 402);
     }

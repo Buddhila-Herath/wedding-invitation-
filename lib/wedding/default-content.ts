@@ -1,4 +1,5 @@
 import type { WeddingPageContent } from "@/lib/types";
+import { defaultInviteMessage, eventTypeName, isWedding, usesAgenda } from "./events.ts";
 
 export const DEFAULT_WEDDING_CONTENT: WeddingPageContent = {
   gallery: { title: "Photo Gallery", photos: [] },
@@ -181,6 +182,7 @@ export const DEFAULT_WEDDING_CONTENT: WeddingPageContent = {
     closingMessage: "We can’t wait to celebrate with you.",
     closingDatePrefix: "A lifetime begins on",
     detailsUnavailable: "Wedding details to be announced",
+    inviteMessage: "",
   },
   footer: {
     eyebrow: "Together Forever",
@@ -195,3 +197,87 @@ export const DEFAULT_WEDDING_CONTENT: WeddingPageContent = {
     backToTopLabel: "Back to Top",
   },
 };
+
+/**
+ * The starting wording of a new site. Weddings get exactly the wedding defaults above; other
+ * events get neutral wording (no couple, no "wedding"), named after their type: "The Birthday Details".
+ * Organizers edit all of it afterwards.
+ */
+export function defaultContentFor(event: { eventType?: unknown; eventLabel?: unknown } | string | undefined, inviteMessage = ""): WeddingPageContent {
+  const content = structuredClone(DEFAULT_WEDDING_CONTENT);
+  const typed = typeof event === "string" ? { eventType: event } : event;
+  if (isWedding(typed)) {
+    content.invitation.inviteMessage = inviteMessage;
+    return content;
+  }
+  const name = eventTypeName(typed);
+  content.schedule.title = usesAgenda(typed) ? "Agenda" : "Programme";
+  content.wishes.title = "Leave a Wish";
+  content.gift = { title: "Gifts", note: "Your presence is the greatest gift.", details: "", qrImageUrl: "" };
+  Object.assign(content.site, {
+    pageTitle: "You’re Invited",
+    pageDescription: "A personalized invitation and event website.",
+    invitationUnavailableMessage: "This link may be incorrect or no longer active. Please contact the organizer for assistance.",
+    invitationHomeLabel: "Visit the event website",
+  });
+  Object.assign(content.navigation, { brandKicker: "You’re", brandScript: "Invited", story: "About", wedding: "Event" });
+  Object.assign(content.hero, { titleLineOne: "You’re", titleLineTwo: "Invited", imageUrl: "", imageAlt: "", weddingDateFallback: "Date to be announced" });
+  Object.assign(content.couple, {
+    eyebrow: "Hosted By",
+    title: "Your Host",
+    description: "",
+    groomRole: "Host",
+    groomSubtitle: "",
+    groomBio: "",
+    groomImageAlt: "Host portrait",
+    brideRole: "",
+    brideSubtitle: "",
+    brideBio: "",
+    brideImageAlt: "",
+    quote: "",
+    attribution: "",
+  });
+  Object.assign(content.story, {
+    eyebrow: "About the Event",
+    titleLineOne: "Our",
+    titleLineTwo: "Story",
+    description: "",
+    events: [],
+    closingEyebrow: "",
+    closingTitle: "",
+    closingDescription: "",
+    closingSignature: "",
+  });
+  Object.assign(content.countdown, {
+    eyebrow: "The Celebration Is Coming",
+    accentTitle: "the Big Day",
+    description: "Every second brings us closer to celebrating together.",
+    saveDateLabel: "Save the Date",
+    dateAnnouncementFallback: "Date to be announced",
+    weddingDayCaption: "Let the celebration begin",
+  });
+  Object.assign(content.details, {
+    eyebrow: "Join Us",
+    titleLineOne: `The ${name}`,
+    titleLineTwo: "Details",
+    description: "Here is everything you need to know.",
+    timeSubtitle: "Starts at",
+    venueEyebrow: "Where We Celebrate",
+    venueTitleLineOne: "A Place to",
+    venueTitleLineTwo: "Meet",
+    mapTitle: "Venue map",
+    bottomNote: "We look forward to seeing you",
+  });
+  Object.assign(content.invitation, {
+    description: "We would love for you to join us.",
+    familyLine: "",
+    inviteLine: "",
+    joiner: "",
+    receptionLine: "",
+    closingDatePrefix: "See you on",
+    detailsUnavailable: "Event details to be announced",
+    inviteMessage: inviteMessage || defaultInviteMessage(typed),
+  });
+  Object.assign(content.footer, { eyebrow: "See You There", craftedMessage: "for a day to remember." });
+  return content;
+}

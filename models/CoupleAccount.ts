@@ -1,11 +1,16 @@
 import { model, models, Schema } from "mongoose";
 
-/** A couple who signed up on the site. Owns at most one wedding. */
+/**
+ * A Wedding Couple or Event Organizer who signed up on the site. Owns its invitation sites through
+ * Wedding.coupleId; weddingId only points at the current one. Organizers may have no groom/bride
+ * names until they choose a wedding template.
+ */
 const coupleAccountSchema = new Schema(
   {
     _id: { type: String, required: true },
-    groomName: { type: String, required: true, trim: true, maxlength: 100 },
-    brideName: { type: String, required: true, trim: true, maxlength: 100 },
+    groomName: { type: String, trim: true, maxlength: 100, default: "" },
+    brideName: { type: String, trim: true, maxlength: 100, default: "" },
+    organizerName: { type: String, trim: true, maxlength: 100, default: "" },
     email: { type: String, required: true, trim: true, lowercase: true, unique: true, maxlength: 254 },
     passwordHash: { type: String, required: true, select: false },
     phone: { type: String, trim: true, maxlength: 40, default: "" },

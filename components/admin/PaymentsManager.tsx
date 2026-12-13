@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, FileText, X } from "lucide-react";
+import { eventTypeName } from "@/lib/wedding/events";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -15,11 +16,11 @@ import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEven
 import { paymentAlert, securityAlert } from "@/lib/realtime/messages";
 
 type Payment = {
-  id: string; status: "pending" | "approved" | "rejected"; templateName: string; amount: number; currency: string;
+  id: string; status: "pending" | "approved" | "rejected"; templateName: string; categoryName: string; eventTypeName: string; amount: number; currency: string;
   adminNote: string; submittedAt: string; reviewedAt?: string; receiptUrl: string; receiptType: string; weddingId: string;
-  couple: { id: string; groomName: string; brideName: string; email: string; phone: string } | null;
+  couple: { id: string; groomName: string; brideName: string; name: string; email: string; phone: string } | null;
 };
-type Couple = { id: string; groomName: string; brideName: string; email: string; phone: string; status: "active" | "blocked"; wedding: { slug?: string; templateId?: string; accessStatus: string } | null };
+type Couple = { id: string; groomName: string; brideName: string; name: string; email: string; phone: string; status: "active" | "blocked"; wedding: { slug?: string; templateId?: string; eventType?: string; accessStatus: string } | null };
 type Bank = { accountName: string; bankName: string; accountNumber: string; branch: string; instructions: string; currency: string };
 
 const field = "mt-1 w-full rounded-lg border border-[#E6E0D4] bg-white px-3 py-2 text-sm";
@@ -84,12 +85,12 @@ export default function PaymentsManager() {
 
   async function decide(kind: "approve" | "reject") {
     if (!open) return;
-    if (kind === "reject" && note.trim().length < 3) return toast.error("Write why the payment is rejected, so the couple can fix it.");
-    if (kind === "approve" && !await confirm({ title: "Approve this payment?", message: `${open.couple?.groomName ?? ""} & ${open.couple?.brideName ?? ""} will get full access to the ${open.templateName} template.`, confirmLabel: "Approve" })) return;
+    if (kind === "reject" && note.trim().length < 3) return toast.error("Write why the payment is rejected, so the organizer can fix it.");
+    if (kind === "approve" && !await confirm({ title: "Approve this payment?", message: `${open.couple?.name || "This organizer"} will get full access to the ${open.templateName} template (${open.eventTypeName}).`, confirmLabel: "Approve" })) return;
     setBusy(true);
     try {
       await request(`/api/admin/payments/${open.id}/${kind}`, { method: "POST", body: JSON.stringify({ note: note.trim() }) });
-      toast.success(kind === "approve" ? "Payment approved. The template is unlocked." : "Payment rejected. The couple can upload a new receipt.");
+      toast.success(kind === "approve" ? "Payment approved. The template is unlocked." : "Payment rejected. The organizer can upload a new receipt.");
       setOpen(null);
       setNote("");
       loadPayments();
@@ -131,11 +132,11 @@ export default function PaymentsManager() {
       <div className="mx-auto max-w-6xl">
         <Link className="inline-flex items-center gap-2 text-sm text-[#70695D]" href="/admin/weddings"><ArrowLeft size={15} />Wedding sites</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-          <h1 className="font-serif text-3xl">Payments and couples</h1>
+          <h1 className="font-serif text-3xl">Payments and organizers</h1>
           <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="admin" /><InstallApp /></div>
         </div>
         <div className="mt-5 flex flex-wrap gap-2" role="tablist">
-          {([["payments", `Payments${pendingCount ? ` (${pendingCount} waiting)` : ""}`], ["couples", "Couple accounts"], ["bank", "Bank details"]] as const).map(([key, label]) => (
+          {([["payments", `Payments${pendingCount ? ` (${pendingCount} waiting)` : ""}`], ["couples", "Organizer accounts"], ["bank", "Bank details"]] as const).map(([key, label]) => (
             <button aria-selected={tab === key} className={`rounded-full border px-4 py-2 text-sm ${tab === key ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={key} onClick={() => setTab(key)} role="tab" type="button">{label}</button>
           ))}
         </div>
@@ -153,12 +154,13 @@ export default function PaymentsManager() {
                   <li className="rounded-2xl border border-[#E8E1D4] bg-white p-4" key={payment.id}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-medium">{payment.couple ? `${payment.couple.groomName} & ${payment.couple.brideName}` : "Unknown couple"}</p>
+                        <p className="font-medium">{payment.couple?.name || "Unknown organizer"}</p>
                         <p className="text-xs text-[#81796C]">{payment.couple?.email}{payment.couple?.phone ? ` · ${payment.couple.phone}` : ""}</p>
                       </div>
                       <span className={`rounded-full px-2.5 py-1 text-xs capitalize ${STATUS_STYLE[payment.status]}`}>{payment.status}</span>
                     </div>
                     <p className="mt-2 text-sm">{payment.templateName} · <strong>{payment.currency} {payment.amount.toLocaleString()}</strong></p>
+                    <p className="text-xs text-[#81796C]">{payment.categoryName} · {payment.eventTypeName}</p>
                     <p className="text-xs text-[#81796C]">Sent {new Date(payment.submittedAt).toLocaleString()}</p>
                     {payment.adminNote && <p className="mt-1 text-xs text-[#5E574B]">Note: {payment.adminNote}</p>}
                     <button className="mt-3 rounded-full bg-[#302B22] px-4 py-1.5 text-sm text-white" onClick={() => { setOpen(payment); setNote(""); }} type="button">View payment</button>
@@ -171,15 +173,15 @@ export default function PaymentsManager() {
 
         {tab === "couples" && (
           <section className="mt-6 overflow-x-auto rounded-2xl border border-[#E8E1D4] bg-white">
-            {!couples ? <p className="p-4 text-sm">Loading...</p> : couples.length === 0 ? <p className="p-4 text-sm text-[#81796C]">No couple accounts yet.</p> : (
+            {!couples ? <p className="p-4 text-sm">Loading...</p> : couples.length === 0 ? <p className="p-4 text-sm text-[#81796C]">No organizer accounts yet.</p> : (
               <table className="w-full min-w-[40rem] text-left text-sm">
-                <thead className="bg-[#FBF8F1] text-xs uppercase text-[#81796C]"><tr><th className="p-3">Couple</th><th className="p-3">Contact</th><th className="p-3">Site</th><th className="p-3">Account</th></tr></thead>
+                <thead className="bg-[#FBF8F1] text-xs uppercase text-[#81796C]"><tr><th className="p-3">Organizer</th><th className="p-3">Contact</th><th className="p-3">Site</th><th className="p-3">Account</th></tr></thead>
                 <tbody>
                   {couples.map((couple) => (
                     <tr className="border-t border-[#F0EBE1]" key={couple.id}>
-                      <td className="p-3">{couple.groomName} &amp; {couple.brideName}</td>
+                      <td className="p-3">{couple.name}</td>
                       <td className="p-3">{couple.email}<br /><span className="text-xs text-[#81796C]">{couple.phone}</span></td>
-                      <td className="p-3">{couple.wedding ? <>{couple.wedding.templateId} <span className="text-xs text-[#81796C]">({couple.wedding.accessStatus.replace("_", " ")})</span></> : <span className="text-[#81796C]">Not started</span>}</td>
+                      <td className="p-3">{couple.wedding ? <>{couple.wedding.templateId} <span className="text-xs text-[#81796C]">({eventTypeName(couple.wedding)}, {couple.wedding.accessStatus.replace("_", " ")})</span></> : <span className="text-[#81796C]">Not started</span>}</td>
                       <td className="p-3">
                         <button className="rounded-full border border-[#E6E0D4] px-3 py-1 text-xs" onClick={() => void setCoupleStatus(couple, couple.status === "active" ? "blocked" : "active")} type="button">{couple.status === "active" ? "Block" : "Unblock"}</button>
                       </td>
@@ -211,7 +213,7 @@ export default function PaymentsManager() {
         <div aria-labelledby="payment-title" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3" role="dialog">
           <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="font-serif text-2xl" id="payment-title">{open.couple ? `${open.couple.groomName} & ${open.couple.brideName}` : "Payment"}</h2>
+              <h2 className="font-serif text-2xl" id="payment-title">{open.couple?.name || "Payment"}</h2>
               <button aria-label="Close" className="rounded-full border border-[#E6E0D4] p-2" onClick={() => setOpen(null)} type="button"><X size={16} /></button>
             </div>
             <div className="mt-4 grid gap-5 md:grid-cols-[1fr_18rem]">
@@ -225,6 +227,8 @@ export default function PaymentsManager() {
                 <p><span className="text-[#81796C]">Email:</span> {open.couple?.email}</p>
                 {open.couple?.phone && <p><span className="text-[#81796C]">Phone:</span> {open.couple.phone}</p>}
                 <p><span className="text-[#81796C]">Template:</span> {open.templateName}</p>
+                <p><span className="text-[#81796C]">Category:</span> {open.categoryName}</p>
+                <p><span className="text-[#81796C]">Event type:</span> {open.eventTypeName}</p>
                 <p><span className="text-[#81796C]">Expected:</span> <strong>{open.currency} {open.amount.toLocaleString()}</strong></p>
                 <p><span className="text-[#81796C]">Sent:</span> {new Date(open.submittedAt).toLocaleString()}</p>
                 <p><span className="text-[#81796C]">Status:</span> <span className="capitalize">{open.status}</span></p>

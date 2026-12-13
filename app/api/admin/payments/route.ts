@@ -5,10 +5,11 @@ import { paymentView } from "@/lib/server/payments";
 import CoupleAccount from "@/models/CoupleAccount";
 import PaymentRequest from "@/models/PaymentRequest";
 import Receipt from "@/models/Receipt";
+import { organizerName } from "@/lib/wedding/events";
 
 const PAGE_SIZE = 20;
 
-/** Payment requests, newest first, with the couple's names and contact details. */
+/** Payment requests, newest first, with the organizer's name and contact details. */
 export async function GET(request: Request) {
   try {
     const auth = await requireAdmin();
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
       PaymentRequest.countDocuments({ status: "pending" }),
     ]);
     const couples = await CoupleAccount.find({ _id: { $in: payments.map((item) => String(item.coupleId)) } })
-      .select("groomName brideName email phone").lean<{ _id: string; groomName: string; brideName: string; email: string; phone?: string }[]>();
+      .select("groomName brideName organizerName email phone").lean<{ _id: string; groomName?: string; brideName?: string; organizerName?: string; email: string; phone?: string }[]>();
     const byId = new Map(couples.map((couple) => [couple._id, couple]));
     const receipts = await Receipt.find({ _id: { $in: payments.map((item) => String(item.receiptFileId)) } }).select("contentType").lean<{ _id: string; contentType: string }[]>();
     const receiptTypes = new Map(receipts.map((receipt) => [receipt._id, receipt.contentType]));
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
           return {
             ...paymentView(item),
             weddingId: String(item.weddingId),
-            couple: couple ? { id: couple._id, groomName: couple.groomName, brideName: couple.brideName, email: couple.email, phone: couple.phone ?? "" } : null,
+            couple: couple ? { id: couple._id, groomName: couple.groomName ?? "", brideName: couple.brideName ?? "", name: organizerName(couple), email: couple.email, phone: couple.phone ?? "" } : null,
             receiptUrl: `/api/admin/payments/${String(item._id)}/receipt`,
             receiptType: receiptTypes.get(String(item.receiptFileId)) ?? "",
           };

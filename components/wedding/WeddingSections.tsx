@@ -16,6 +16,7 @@ import Effects from "@/components/wedding/effects/Effects";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import type { WeddingSectionId } from "@/lib/types";
+import { displayNames } from "@/lib/wedding/events";
 
 const sections: Record<WeddingSectionId, React.ComponentType> = {
   hero: Hero,
@@ -56,7 +57,7 @@ export default function WeddingSections({ beforeFooter }: { beforeFooter?: React
 
   return (
     <main ref={pageRef} className="relative min-h-screen bg-[color:var(--w-bg,#FAF9F6)]">
-      <Effects style={content.design.style} names={wedding ? [wedding.groomName, wedding.brideName] : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} />
       <Navbar />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-screen">
         <Ornament kind={content.design.style?.ornament} />

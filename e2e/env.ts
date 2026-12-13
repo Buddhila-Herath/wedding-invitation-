@@ -18,6 +18,8 @@ export const E2E_ENV: Record<string, string> = {
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   LOGIN_ATTEMPT_LIMIT: "100",
+  // Each browser journey signs up a fresh organizer, all from one address.
+  COUPLE_REGISTER_LIMIT: "60",
   NODE_ENV: "production",
   REALTIME_PROVIDER: "ws",
   REALTIME_SERVER_URL: `http://localhost:${REALTIME_PORT}`,

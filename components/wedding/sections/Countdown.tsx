@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
+import { displayNames } from "@/lib/wedding/events";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -290,7 +291,7 @@ export default function Countdown() {
 
               <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[#999999]">
                 {wedding?.weddingDate
-                  ? `${wedding.groomName} & ${wedding.brideName} · ${new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })}`
+                  ? `${displayNames(wedding).join(" & ")} · ${new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })}`
                   : content.countdown.dateAnnouncementFallback}
               </p>
             </div>

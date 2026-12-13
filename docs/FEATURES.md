@@ -1,10 +1,12 @@
-# Wedding Invitation Platform: What Is Implemented
+# Invitation Platform: What Is Implemented
 
 Snapshot of everything built so far: roles, flows, every form and its fields, data columns, and every place content can be customized. Source of truth is the code; paths are given so you can jump to it.
 
 Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, MongoDB/Mongoose, zod, jose, bcryptjs, gsap. Tests: node test runner, API integration script, Playwright (browser).
 
-Last updated after **phase D**, the last phase of the marketplace plan: couple accounts, paid templates, payment approval, couple dashboard, live notifications, installable app and push notifications.
+A multi-tenant, template-based invitation management system for weddings and other events. Weddings stay the main category; birthdays, parties, corporate, religious, seasonal and social events use the same pipeline (template → pay → approve → edit → guests → RSVP). See section 15.
+
+Last updated after the **multi-event phase** (on top of phase D: couple accounts, paid templates, payment approval, couple dashboard, live notifications, installable app and push notifications).
 
 ---
 
@@ -176,11 +178,11 @@ Dress colours (16): White, Ivory, Champagne, Gold, Blush pink, Rose, Red, Maroon
 **Style (`StyleFields`)** see section 7.
 
 ### 4.3 Template builder (`/admin/templates`)
-Fields: **Name**, **Id** (kebab-case slug, auto from name), **Description**, **Category**, **Price for couples** (0 = free), **Theme** (classic / rose / garden), **Sections** (add/remove/reorder, unique, 1-6), **Style** (all style fields). Delete only if no wedding uses it. Library edits do not change existing wedding sites; re-select the template on the wedding to apply.
+Fields: **Name**, **Id** (kebab-case slug, auto from name), **Description**, **Event type** (picking one suggests its category), **Category** (Wedding, Celebration, Party, Corporate, Religious, Seasonal, Social, Other), **Event name shown to customers** (optional label, e.g. "Client Appreciation Dinner" for type Other), **Design style label** (e.g. Floral), **Public** (unticked = hidden from the gallery and new purchases only), **Preview image** (optional upload; otherwise a drawn preview), **Default invitation wording** (with placeholders, "Use default for this event type" button), **Price** (0 = free), **Theme** (classic / rose / garden), **Sections** (add/remove/reorder, unique, 1-6), **Style** (all style fields). The list shows category · event type, a Hidden badge and the number of active sites on each template. Delete only if no site uses it. Library edits do not change existing wedding sites; re-select the template on the wedding to apply.
 
 Section blocks available: `hero`, `couple`, `story`, `countdown`, `details`, `invitation`.
 
-Built-in templates (12): Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Blush Hearts (Romantic), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
+Built-in templates (13): Golden Birthday (Celebration / Birthday, LKR 8,000), Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Blush Hearts (Romantic), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
 
 ### 4.4 Security (`SecurityPanel`)
 - **Two-step sign-in:** set up (QR / secret), enable with code (gets recovery codes), disable (needs password + current code). TOTP RFC 6238, replay-protected by `totpLastStep`.
@@ -192,11 +194,11 @@ Built-in templates (12): Classic Gold (Classic), Rose Garden (Floral), Garden Ed
 
 ## 5. Couple account flow (`/couple/register` → `/couple/dashboard`)
 
-1. Visitor opens `/templates`, sees price on each card, clicks **Select This Template** (choice kept through sign-up).
-2. **Register form** (`CoupleAuthForm`): Groom name, Bride name, Email, Password (12+, letters and a number), Confirm password, Phone (optional). 10 sign-ups / hour per address. Sign-in limit 5 tries / 15 min per email and address.
-3. Dashboard shows the next step: choose template → **Pay for your template** card (template, amount, account name, bank, account number, branch, reference = couple names, admin instructions) → **Upload payment receipt** (JPG/PNG/WebP/PDF, 5 MB; photos re-encoded, PDFs with scripts or attachments refused). Status becomes *Pending verification*; the site is not public.
+1. Visitor opens `/templates` (tabs All, Wedding, Celebration, Party, Corporate, Religious, Seasonal, Social; `?category=` and `?template=` kept in the address), sees category · event type and price on each card, clicks **Select Template** (choice kept through sign-up).
+2. **Register form** (`CoupleAuthForm`): "I am a" **Wedding Couple** (Groom name, Bride name) or **Event Organizer** (Your name or organization), defaulted from the chosen template; Email, Password (12+, letters and a number), Confirm password, Phone (optional). 10 sign-ups / hour per address. Sign-in limit 5 tries / 15 min per email and address.
+3. Dashboard shows the next step: choose template → **Pay for your template** card (template, category, event type, amount, account name, bank, account number, branch, reference = couple or organizer name, admin instructions). Choosing a wedding template without both names opens **Complete your wedding details** (Groom, Bride) first; the server answers `409 profile_incomplete` until they are set (`PATCH /api/account`). → **Upload payment receipt** (JPG/PNG/WebP/PDF, 5 MB; photos re-encoded, PDFs with scripts or attachments refused). Status becomes *Pending verification*; the site is not public.
 4. Free templates (price 0) unlock straight away.
-5. After approval: tabs **Guests and invitations** (same tools as the private-link page) and **Wedding website** (the full admin editor). The template and section layout stay as purchased; colours, fonts, effects, wording, photos and music can change. Switching to another paid template needs a matching approved payment.
+5. After approval: tabs **Guests & Invitations** (same tools as the private-link page) and **My Invitation Site** (the full admin editor). The template and section layout stay as purchased; colours, fonts, effects, wording, photos and music can change. Switching to another paid template needs a matching approved payment.
 6. Sign out ends the session on the server. Blocked accounts are signed out everywhere.
 
 ### 5.2 Admin payment review (`/admin/payments`)
@@ -340,5 +342,48 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 - No online payment gateway: couples pay by bank transfer and upload a receipt.
 
 ## 14. Still open
+- Meta WhatsApp: submit the generic template (section 15) and try one real Wedding and one Birthday message with `WHATSAPP_TEMPLATE_STYLE=generic`.
+- Languages (English / Sinhala / Tamil content and a guest language switcher) are the next phase; this phase only keeps validation and wording Unicode-safe.
 - Ably has been tested only by unit tests (token signing); try it with a real `ABLY_API_KEY`.
 - Push delivery is tested against a fake push service and the button in Chromium; confirm once on a real phone (Android Chrome, and iPhone from the installed app).
+
+## 15. Weddings and other events
+
+**Vocabulary** (`lib/wedding/events.ts`): fixed categories (wedding, celebration, party, corporate, religious, seasonal, social, other) and 22 event types (wedding, engagement, birthday, anniversary, baby_shower, housewarming, christmas_party, new_year_party, office_party, annual_dinner, team_outing, workshop, seminar, conference, product_launch, shop_opening, religious_event, charity_event, reunion, graduation, farewell, other). A new kind of event needs no code: use type `other` with an admin label.
+
+**Where the event type comes from:** always the template, on the server, for couple- and admin-created sites alike. Editors never send `eventType`, `category`, `price`, `accessStatus` or `coupleId`; the strict schemas refuse them. Old sites and templates without an event type are weddings.
+
+**Site fields** (`models/Wedding.ts`, all optional, default ""): `eventType` (default `wedding`), `eventTitle`, `hostName`, `eventDate`, `eventTime`, `eventDescription`, `contactName`, `contactPhone`. Weddings need groom and bride; other events need an event title and a host.
+
+**Editor** (`WeddingDetailsForm`): heading by type ("Wedding Details", "Birthday Details", "{label} Details", "Event Details"). Events show Event title, Host or organization, Event date, Event time, venue, Contact name, **Public contact number shown to guests** ("Leave empty to keep it private."), Event description and dress code. **Invitation wording** with a live preview for the sample guest "Sandun".
+
+**Wording placeholders:** `{guestName}` `{groomName}` `{brideName}` `{hostName}` `{eventTitle}` `{organizationName}`. `{guestName}` is the guest's name only: "Sandun", "Sandun & Samantha", "Perera Family". Empty wording keeps the classic wedding layout.
+
+**Hidden templates:** absent from the public lists and not selectable for new purchases. People already on one keep editing, previewing, publishing and resubmitting receipts; the admin can still approve.
+
+**Ownership:** `Wedding.coupleId` decides who owns a site; `CoupleAccount.weddingId` is only the current-site pointer. One site per account for now (`MAX_SITES_PER_ACCOUNT`).
+
+**Addresses:** one helper (`lib/wedding/slug.ts`) for every new site: `kasun-nadeesha-xxxxxxxx`, `nadeesha-s-birthday-xxxxxxxx`; names in Sinhala/Tamil give `wedding-xxxxxxxx` / `event-xxxxxxxx`.
+
+**Messages:** admin alert "New Payment Received. Kasun & Nadeesha selected Royal Maroon Wedding Template."; WhatsApp share, email and calendar titles follow the event. Automatic WhatsApp uses `WHATSAPP_TEMPLATE_STYLE`: `couple` (default, weddings only) or `generic`, one Meta template for all events:
+
+```text
+Hello {{1}},
+
+You are invited to {{2}}.
+
+View your personal invitation here:
+{{3}}
+```
+
+**Old template categories** ("Floral", "Modern", …) become `styleTag` with category Wedding, on read and before every save. Optional one-off clean-up: `npm run templates:migrate` (safe to run again; a second run converts 0).
+
+## 16. Premium template collection and opening experiences
+
+- **35 built-in event templates** next to the 12 wedding templates and Golden Birthday (`lib/wedding/event-templates.ts`): 6 each in Celebration, Party, Corporate, Religious, Seasonal and Social. Each has its own colours, fonts, ornament, particles, sections, default wording and opening. Prices are LKR 8,000 (premium LKR 12,000), and the admin can change them by saving the template. All are public by default.
+- **24 opening experiences** (`lib/wedding/openings.ts`, `components/wedding/effects/Opening.tsx`): scroll-unroll, petal-bloom, lantern-glow, gatefold-open, bell-ripple, envelope-open, candle-reveal, balloon-pop, capsule-reveal, vinyl-reveal, pinata-reveal, ticket-tear, clapperboard-flash, vault-open, champagne-pop, locker-open, projector-slides, time-capsule, map-journey, gift-unwrap, bonfire-light, basket-open, fog-wipe, fireworks-reveal. Each is built from CSS and inline SVG, with no images, audio or permissions.
+- A template picks one through `style.opening`, which accepts only registered IDs (`z.enum`). Unknown IDs get a 400 on save. Old records holding an unknown ID are cleaned on read and fall back to the classic cover.
+- Tap, click, Enter or Space opens the invitation. Under reduced motion (device setting or the admin's preview toggle) every opening becomes a 200 ms fade with no particles.
+- Admin: Template editor → Style → "Opening experience" is a labelled visual picker with Play preview and "Preview with reduced motion". The old cover styles are still available when no opening is chosen.
+- New event types: `party`, `award_ceremony`, `seasonal_event`.
+- `COUPLE_REGISTER_LIMIT` (default 10 per window, maximum 100) is the account sign-up rate limit. The e2e suite raises it.

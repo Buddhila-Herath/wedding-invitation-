@@ -16,6 +16,7 @@ import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useStatusToasts } from "@/components/ui/Toast";
+import { editableSite } from "@/lib/wedding/events";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
   loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
@@ -285,7 +286,7 @@ export default function AdminDashboard({
     try {
       await request<{ wedding: Wedding }>(`/api/admin/weddings/${encodeURIComponent(weddingId)}`, {
         method: "PUT",
-        body: JSON.stringify(wedding),
+        body: JSON.stringify(editableSite(wedding)),
       });
       setHasWedding(true);
       setNotice("Wedding details saved.");

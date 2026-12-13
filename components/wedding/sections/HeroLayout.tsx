@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Heart } from "lucide-react";
+import { Heart, Sparkles } from "lucide-react";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
+import { displayNames } from "@/lib/wedding/events";
 
 function Photo({ src, className }: { src: string; className: string }) {
   return (
@@ -17,8 +18,7 @@ function Photo({ src, className }: { src: string; className: string }) {
 export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "envelope" }) {
   const wedding = useWedding();
   const content = useWeddingContent();
-  const groom = wedding?.groomName ?? content.couple.groomRole;
-  const bride = wedding?.brideName ?? content.couple.brideRole;
+  const shownNames = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
   const day = wedding?.weddingDate
     ? new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })
     : content.hero.weddingDateFallback;
@@ -29,9 +29,13 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
   const kicker = <p className="font-(family-name:--font-montserrat) text-[11px] font-semibold uppercase tracking-[0.35em] text-[color:var(--w-accent,#b89546)]">{content.hero.titleLineOne} {content.hero.titleLineTwo}</p>;
   const names = (
     <h1 className="hero-rise font-(family-name:--font-cormorant) text-5xl leading-tight text-[color:var(--w-text,#222222)] sm:text-6xl">
-      {groom}
-      <span className="block font-(family-name:--font-great-vibes) text-3xl text-[color:var(--w-accent,#b89546)]">&amp;</span>
-      {bride}
+      {shownNames[0]}
+      {shownNames.length > 1 && (
+        <>
+          <span className="block font-(family-name:--font-great-vibes) text-3xl text-[color:var(--w-accent,#b89546)]">&amp;</span>
+          {shownNames[1]}
+        </>
+      )}
     </h1>
   );
   const date = <p className="font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em] text-[color:var(--w-muted,#777777)]">{day}</p>;
@@ -42,7 +46,9 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
         <div className="relative flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center gap-7 px-8 py-16">
           <Ornament kind="arch" />
           {kicker}
-          <Heart className="hero-beat text-[color:var(--w-accent,#b89546)]" size={22} fill="currentColor" />
+          {shownNames.length > 1
+            ? <Heart className="hero-beat text-[color:var(--w-accent,#b89546)]" size={22} fill="currentColor" />
+            : <Sparkles className="hero-beat text-[color:var(--w-accent,#b89546)]" size={22} />}
           {names}
           {date}
         </div>
@@ -68,7 +74,7 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
             <div className="hero-slide absolute inset-x-7 bottom-16 bg-white p-2 shadow-xl"><Photo src={first} className="aspect-[4/5]" /></div>
             <div className="absolute inset-x-0 bottom-0 h-44 rounded-b-xl bg-[color:var(--w-accent,#b89546)] [clip-path:polygon(0_0,50%_55%,100%_0,100%_100%,0_100%)]" />
             <span className="absolute bottom-12 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-[color:var(--w-accent-soft,#e0cfa0)] text-[color:var(--w-accent,#8a6a20)] shadow-lg ring-4 ring-[color:var(--w-accent-soft,#e0cfa0)]/50">
-              <Heart size={22} fill="currentColor" />
+              {shownNames.length > 1 ? <Heart size={22} fill="currentColor" /> : <Sparkles size={22} />}
             </span>
           </div>
           {names}

@@ -1,6 +1,10 @@
-# Multi-Couple Wedding Invitation Platform
+# Invitation Platform for Weddings and Events
 
-A multi-couple wedding invitation platform built with Next.js App Router, TypeScript, MongoDB, and Mongoose. One private admin manages separate wedding workspaces, reusable invitation templates, and each couple’s guest list. Guest links use random tokens while only their SHA-256 hashes are stored.
+A multi-tenant, template-based invitation management system for weddings and other events, built with Next.js App Router, TypeScript, MongoDB, and Mongoose. Weddings are the main category; birthdays, parties, corporate, religious, seasonal and social events use the same flow. The admin creates templates, verifies payments and unlocks them; each Wedding Couple or Event Organizer sees only their own site, guests, links, RSVPs and payments.
+
+Journey: admin creates templates → organizer selects and pays → admin verifies and unlocks → organizer builds the site → adds or imports guests → each guest gets a personal link → sent by WhatsApp, email or copied link → guests view and RSVP → organizer tracks replies, attendance, messages and wishes.
+
+One private admin manages separate invitation workspaces, reusable templates, and each organizer’s guest list. Guest links use random tokens while only their SHA-256 hashes are stored.
 
 ## Project structure
 

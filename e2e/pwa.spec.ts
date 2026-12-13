@@ -16,16 +16,16 @@ test("the service worker installs, keeps public pages for offline, and never sho
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("/templates");
-  await expect(page.getByRole("heading", { name: "Wedding invitation templates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Invitation templates" })).toBeVisible();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   // The first page load happened before the worker took control; load once more so it is cached.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Wedding invitation templates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Invitation templates" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Wedding invitation templates" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Invitation templates" })).toBeVisible();
   await page.goto("/couple/dashboard");
   await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
   await page.goto("/admin/payments");
