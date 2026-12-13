@@ -22,9 +22,10 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://images.unsplash.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self' data:",
-    "connect-src 'self' https://nominatim.openstreetmap.org",
+    `connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io${realtimeSources()}`,
     "media-src 'self' blob:",
-    "frame-src https://www.openstreetmap.org",
+    // Venue maps: OpenStreetMap when a pin is set, otherwise Google's map embed for the venue name.
+    "frame-src https://www.openstreetmap.org https://www.google.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -36,7 +37,25 @@ export function proxy(request: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
+  // A signed-in admin or account may see hidden template previews: never keep those in a browser or offline cache.
+  if (request.nextUrl.pathname.startsWith("/templates/") && request.cookies.getAll().some(({ name }) => /wedding_(admin|couple)_(access|refresh)$/.test(name))) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Offline-Cache", "no");
+  }
   return response;
+}
+
+/** The live-notification service the dashboards may connect to (see lib/server/realtime). Kept inline: the proxy runs before the app. */
+function realtimeSources() {
+  const kind = (process.env.REALTIME_PROVIDER ?? "").trim().toLowerCase();
+  if (kind === "ably") return " https://realtime.ably.io";
+  if (kind !== "ws") return "";
+  const url = process.env.REALTIME_PUBLIC_URL?.trim() || process.env.REALTIME_SERVER_URL?.trim();
+  try {
+    return url ? ` ${new URL(url.replace(/^http/, "ws")).origin}` : "";
+  } catch {
+    return "";
+  }
 }
 
 export const config = {

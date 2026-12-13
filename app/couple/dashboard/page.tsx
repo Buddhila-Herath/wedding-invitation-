@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import CoupleWorkspace from "@/components/account/CoupleWorkspace";
+import { findOwnedWedding, getAuthenticatedCouple, requireCouplePage } from "@/lib/server/couple-auth";
+import { isWedding } from "@/lib/wedding/events";
+
+/** "Wedding Dashboard" for a couple's wedding site, "Event Dashboard" for every other event. */
+export async function generateMetadata(): Promise<Metadata> {
+  const robots = { index: false, follow: false };
+  try {
+    const couple = await getAuthenticatedCouple();
+    const site = couple ? await findOwnedWedding(couple) : null;
+    if (site) return { title: isWedding(site) ? "Wedding Dashboard" : "Event Dashboard", robots };
+  } catch {
+    // The page itself handles a missing or expired session.
+  }
+  return { title: "Your Dashboard", robots };
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] text-sm">Checking your session...</main>}>
+      <Content />
+    </Suspense>
+  );
+}
+
+async function Content() {
+  await requireCouplePage("/couple/dashboard");
+  return <CoupleWorkspace />;
+}

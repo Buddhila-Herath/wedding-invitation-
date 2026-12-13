@@ -1,4 +1,5 @@
 import { weddingStyleSchema } from "../wedding/style.ts";
+import { isWedding } from "../wedding/events.ts";
 import { plainText } from "./plain-text.ts";
 import { z } from "zod";
 
@@ -180,6 +181,7 @@ export const weddingPageContentSchema = z.object({
     closingMessage: copy,
     closingDatePrefix: shortCopy,
     detailsUnavailable: shortCopy,
+    inviteMessage: plainText(500).optional(),
   }).strict(),
   footer: z.object({
     eyebrow: shortCopy,
@@ -195,11 +197,18 @@ export const weddingPageContentSchema = z.object({
   }).strict(),
 }).strict();
 
+const phone = z.string().trim().max(40).regex(/^[+\d][\d\s()-]*$|^$/, "Enter a valid phone number.");
+
+/**
+ * The site details an editor saves. Which names are required depends on the event type,
+ * which comes from the template on the server: see siteDetailsProblem. Fields a client may
+ * never set (eventType, category, price, accessStatus, coupleId) are not accepted at all.
+ */
 export const weddingInputSchema = z.object({
-  groomName: plainText(100).refine((v) => v.length > 0),
-  brideName: plainText(100).refine((v) => v.length > 0),
+  groomName: plainText(100),
+  brideName: plainText(100),
   weddingDate: z.union([z.iso.date(), z.literal("")]),
-  weddingTime: z.string().trim().max(40),
+  weddingTime: plainText(40),
   venueName: plainText(150),
   venueAddress: plainText(300),
   googleMapsUrl: z.string().trim().max(2048).refine((value) => {
@@ -214,16 +223,46 @@ export const weddingInputSchema = z.object({
   }, "Enter a secure Google Maps URL."),
   venueLatitude: z.number().min(-90).max(90).nullable().optional(),
   venueLongitude: z.number().min(-180).max(180).nullable().optional(),
-  dressCode: z.string().trim().max(150),
-  weddingDescription: z.string().trim().max(2000),
+  dressCode: plainText(150),
+  weddingDescription: plainText(2000),
+  eventTitle: plainText(150).optional(),
+  hostName: plainText(150).optional(),
+  eventDate: z.union([z.iso.date(), z.literal("")]).optional(),
+  eventTime: plainText(40).optional(),
+  eventDescription: plainText(2000).optional(),
+  contactName: plainText(100).optional(),
+  contactPhone: phone.optional(),
   content: weddingPageContentSchema,
 }).strict();
 
+/** A new site made by the admin. The event type comes from the chosen template. */
 export const weddingDraftSchema = z.object({
-  groomName: plainText(100).refine((v) => v.length > 0),
-  brideName: plainText(100).refine((v) => v.length > 0),
+  groomName: plainText(100).optional().default(""),
+  brideName: plainText(100).optional().default(""),
+  eventTitle: plainText(150).optional().default(""),
+  hostName: plainText(150).optional().default(""),
   templateId: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 }).strict();
+
+/** What is missing for this kind of event, or null. Weddings need both names; other events a title and host. */
+export function siteDetailsProblem(data: { groomName?: string; brideName?: string; eventTitle?: string; hostName?: string }, eventType: string | undefined) {
+  if (isWedding(eventType)) return data.groomName?.trim() && data.brideName?.trim() ? null : "Enter the groom's and bride's names.";
+  if (!data.eventTitle?.trim()) return "Enter the event title.";
+  if (!data.hostName?.trim()) return "Enter the host or organization name.";
+  return null;
+}
+
+/**
+ * Editors may send back what they read, which includes the site's event type. That echo is
+ * dropped; any other value is refused, because the event type comes only from the template.
+ */
+export function withoutEventType(input: Record<string, unknown>, ...allowed: string[]): { input: Record<string, unknown> } | { error: string } {
+  if (!("eventType" in input)) return { input };
+  const { eventType, ...rest } = input;
+  return typeof eventType === "string" && allowed.includes(eventType)
+    ? { input: rest }
+    : { error: "The kind of event comes from the template and cannot be changed here." };
+}
 
 export type WeddingPageContentInput = z.infer<typeof weddingPageContentSchema>;
 export type WeddingInput = z.infer<typeof weddingInputSchema>;

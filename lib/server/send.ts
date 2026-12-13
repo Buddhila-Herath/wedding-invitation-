@@ -1,5 +1,7 @@
+import { guestDisplayName } from "@/lib/guests/greetings";
 import { isValidObjectId } from "mongoose";
 import { NextResponse } from "next/server";
+import { notifyCouple } from "@/lib/server/notify";
 import { audit } from "@/lib/server/audit";
 import { z } from "zod";
 import { guestWeddingFilter } from "@/lib/guests/scope";
@@ -36,9 +38,7 @@ export async function listRecipients(weddingId: string) {
       whatsAppEnabled: whatsAppEnabled(),
       guests: guests.map((guest) => {
         const { id, emailStatus, whatsAppStatus, rsvpStatus } = safeGuest(guest);
-        const name = guest.secondaryGuestName
-          ? `${guest.primaryGuestName} & ${guest.secondaryGuestName}`
-          : [guest.primaryGuestName, guest.familyName].filter(Boolean).join(" ");
+        const name = guestDisplayName(guest);
         const phone = guest.phone && internationalNumber(guest.phone) ? guest.phone : "";
         return { id, name, email: guest.email ?? "", phone, emailStatus, whatsAppStatus, rsvpStatus };
       }),
@@ -61,7 +61,7 @@ export async function sendInvitations(request: Request, weddingId: string, actor
   if (!useEmail && !useWhatsApp) return jsonError("That way of sending is not set up yet.", 409);
 
   await connectToDatabase();
-  const wedding = await Wedding.findById(weddingId).select("groomName brideName").lean<{ groomName: string; brideName: string }>();
+  const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName").lean<{ eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string }>();
   if (!wedding) return jsonError("Wedding site not found.", 404);
   const guests = await Guest.find({ $and: [guestWeddingFilter(weddingId), { _id: { $in: parsed.data.ids }, invitationStatus: "active" }] }).lean<StoredGuest[]>();
   const baseUrl = getAppUrl(request);
@@ -73,7 +73,7 @@ export async function sendInvitations(request: Request, weddingId: string, actor
     const link = new URL(`/invite/${token}`, baseUrl).toString();
     if (useEmail && guest.email) {
       result.email = await emailInvitation(guest, weddingId, link);
-      if (result.email === "failed" && await sendCapReached(weddingId, "email")) result.error = "Today's email limit for this wedding is used up. Try again tomorrow.";
+      if (result.email === "failed" && await sendCapReached(weddingId, "email")) result.error = "Today's email limit for this site is used up. Try again tomorrow.";
     }
     if (useWhatsApp && internationalNumber(guest.phone ?? "")) {
       const failure = await deliverWhatsApp(guest, wedding, link, weddingId);
@@ -87,5 +87,9 @@ export async function sendInvitations(request: Request, weddingId: string, actor
   }
   const tally = (channel: "email" | "whatsapp") => results.filter((result) => result[channel] === "sent").length;
   await audit({ action: "invitations_send", outcome: "success", actor, weddingId, detail: `email ${tally("email")} sent, whatsapp ${tally("whatsapp")} sent of ${results.length}` });
+  // Tell the couple who owns this wedding how it went (on their dashboard and as a push), whoever sent it.
+  const delivered = results.filter((result) => result.email === "sent" || result.whatsapp === "sent").length;
+  const owner = await Wedding.findById(weddingId).select("coupleId").lean<{ coupleId?: string }>();
+  await notifyCouple(owner?.coupleId, delivered === results.length ? "send.completed" : "send.failed", { sent: delivered, failed: results.length - delivered, total: results.length });
   return NextResponse.json({ success: true, data: { results } });
 }

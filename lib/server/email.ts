@@ -1,7 +1,9 @@
+import { guestDisplayName } from "@/lib/guests/greetings";
 import { invitationEmail } from "@/lib/guests/invitation-email";
 import { takeSendSlot } from "@/lib/server/rate-limit";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
+import { eventHeadline, siteDate } from "@/lib/wedding/events";
 
 export function emailEnabled() {
   return Boolean(process.env.BREVO_API_KEY && process.env.EMAIL_FROM);
@@ -23,20 +25,21 @@ export async function emailInvitation(guest: Recipient, weddingId: string, link:
   let sent = false;
   try {
     // Protects the email quota: a wedding can only send so many a day.
-    if (!await takeSendSlot(weddingId, "email")) throw new Error("Daily email limit reached for this wedding.");
-    const wedding = await Wedding.findById(weddingId).select("groomName brideName weddingDate venueName content.design").lean<{
-      groomName: string; brideName: string; weddingDate?: string; venueName?: string; content?: { design?: { style?: { accentColor?: string } } };
+    if (!await takeSendSlot(weddingId, "email")) throw new Error("Daily email limit reached for this site.");
+    const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName weddingDate eventDate venueName content.design").lean<{
+      eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; weddingDate?: string; eventDate?: string; venueName?: string;
+      content?: { design?: { style?: { accentColor?: string } } };
     }>();
     if (!wedding) return undefined;
-    const name = guest.guestType === "couple"
-      ? `${guest.primaryGuestName} & ${guest.secondaryGuestName}`
-      : [guest.primaryGuestName, guest.familyName].filter(Boolean).join(" ");
-    const message = invitationEmail({ ...wedding, guestName: name, link, accentColor: wedding.content?.design?.style?.accentColor });
+    const name = guestDisplayName(guest);
+    const { content, weddingDate: _weddingDate, eventDate: _eventDate, ...site } = wedding;
+    void _weddingDate; void _eventDate;
+    const message = invitationEmail({ ...site, guestName: name, date: siteDate(wedding), link, accentColor: content?.design?.style?.accentColor });
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        sender: { email: process.env.EMAIL_FROM, name: process.env.EMAIL_FROM_NAME || `${wedding.groomName} & ${wedding.brideName}` },
+        sender: { email: process.env.EMAIL_FROM, name: process.env.EMAIL_FROM_NAME || eventHeadline(wedding) || "Invitation" },
         to: [{ email: to, name }],
         subject: message.subject,
         htmlContent: message.html,

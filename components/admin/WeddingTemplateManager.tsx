@@ -4,19 +4,31 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import StyleFields from "@/components/admin/StyleFields";
+import PhotoField from "@/components/admin/PhotoField";
+import { CATEGORY_LABELS, defaultInviteMessage, EVENT_CATEGORIES, EVENT_TYPE_INFO, EVENT_TYPES, eventTypeName, isWedding, type EventCategory, type EventType } from "@/lib/wedding/events";
 import { DEFAULT_WEDDING_TEMPLATES } from "@/lib/wedding/default-templates";
 import { request } from "@/lib/api-client";
 import type { WeddingSectionId, WeddingTemplateDefinition, WeddingTheme } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
-const sectionLabels: Record<WeddingSectionId, string> = {
+const weddingSectionLabels: Record<WeddingSectionId, string> = {
   hero: "Hero",
-  couple: "Couple profiles",
+  couple: "Couple / host profiles",
   story: "Our story",
   countdown: "Countdown",
   details: "Wedding details",
   invitation: "Invitation",
 };
-const availableSections = Object.keys(sectionLabels) as WeddingSectionId[];
+const eventSectionLabels: Record<WeddingSectionId, string> = {
+  hero: "Hero",
+  couple: "Host",
+  story: "About / story",
+  countdown: "Countdown",
+  details: "Event details",
+  invitation: "Invitation",
+};
+const availableSections = Object.keys(weddingSectionLabels) as WeddingSectionId[];
 
 function makeId(name: string) {
   return name.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "")
@@ -24,6 +36,7 @@ function makeId(name: string) {
 }
 
 export default function WeddingTemplateManager() {
+  const confirm = useConfirm();
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [draft, setDraft] = useState<WeddingTemplateDefinition | null>(null);
@@ -32,6 +45,7 @@ export default function WeddingTemplateManager() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
 
   async function loadTemplates() {
     const data = await request<{ templates: WeddingTemplateDefinition[] }>("/api/admin/templates");
@@ -71,7 +85,7 @@ export default function WeddingTemplateManager() {
   }
 
   function startNew() {
-    setDraft({ id: "", name: "", description: "", theme: "classic", sections: ["hero", "couple", "details", "invitation"] });
+    setDraft({ id: "", name: "", description: "", theme: "classic", sections: ["hero", "couple", "details", "invitation"], category: "wedding", eventType: "wedding", isPublic: true, price: 0 });
     setSelectedId("");
     setIsNew(true);
     setError("");
@@ -105,7 +119,7 @@ export default function WeddingTemplateManager() {
 
   async function deleteTemplate() {
     if (!draft || isNew) return;
-    if (!window.confirm(`Delete the template "${draft.name}"?`)) return;
+    if (!(await confirm({ title: "Delete this template?", message: `The template "${draft.name}" will be deleted.`, confirmLabel: "Delete", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {
@@ -117,6 +131,14 @@ export default function WeddingTemplateManager() {
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete template.");
     }
+  }
+
+  const sectionLabels = draft && !isWedding(draft) ? eventSectionLabels : weddingSectionLabels;
+
+  /** Picking an event type also suggests its usual category; the admin can still change it. */
+  function setEventType(eventType: EventType) {
+    if (!draft) return;
+    setDraft({ ...draft, eventType, category: EVENT_TYPE_INFO[eventType].category });
   }
 
   function moveSection(index: number, direction: -1 | 1) {
@@ -147,7 +169,7 @@ export default function WeddingTemplateManager() {
             <p className="text-xs text-[#81796C]">Compose invitation pages from reusable sections</p>
           </div>
           <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/weddings">
-            <ArrowLeft size={15} aria-hidden="true" /> Wedding sites
+            <ArrowLeft size={15} aria-hidden="true" /> Invitation sites
           </Link>
           <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/templates" target="_blank">
             View gallery
@@ -159,11 +181,9 @@ export default function WeddingTemplateManager() {
         <div className="mb-7">
           <h1 className="font-serif text-3xl sm:text-4xl">Manage invitation templates</h1>
           <p className="mt-2 max-w-3xl text-sm text-[#70695D]">
-            Reorder or hide the available page sections and choose a visual style. Templates are reusable starting points; each couple’s wording and images remain separately editable.
+            Set what kind of event each template is for, its price and visibility, then reorder its page sections and choose a visual style. Templates are reusable starting points; each customer’s wording and images remain separately editable.
           </p>
         </div>
-        {error && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {notice && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
         {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading templates...</p> : (
           <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
             <aside className="space-y-3">
@@ -172,8 +192,8 @@ export default function WeddingTemplateManager() {
               </button>
               {templates.map((template) => (
                 <button className={`block w-full rounded-xl border p-4 text-left ${selectedId === template.id ? "border-[#A88739] bg-[#FBF8EF]" : "border-[#E8E1D4] bg-white"}`} key={template.id} onClick={() => chooseTemplate(template.id)} type="button">
-                  <span className="block font-medium">{template.name}</span>
-                  <span className="mt-1 block text-xs text-[#81796C]">{template.sections.length} sections · {template.theme}</span>
+                  <span className="block font-medium">{template.name}{template.isPublic === false && <span className="ml-2 rounded-full bg-[#F1ECE2] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[#81796C]">Hidden</span>}</span>
+                  <span className="mt-1 block text-xs text-[#81796C]">{CATEGORY_LABELS[template.category ?? "wedding"]} · {eventTypeName(template)} · {template.activeSites ?? 0} active {template.activeSites === 1 ? "site" : "sites"}</span>
                 </button>
               ))}
             </aside>
@@ -193,16 +213,51 @@ export default function WeddingTemplateManager() {
                       <option value="garden">Garden Editorial (reduced motion)</option>
                     </select>
                   </label>
-                  <label className="text-sm font-medium md:col-span-2">
-                    Gallery category
-                    <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" list="template-categories" maxLength={40} onChange={(event) => setDraft({ ...draft, category: event.target.value })} value={draft.category ?? ""} />
-                    <datalist id="template-categories">
-                      {[...new Set(templates.map((template) => template.category).filter(Boolean))].map((category) => <option key={category} value={category} />)}
+                  <label className="text-sm font-medium">
+                    Price (0 = free)
+                    <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" inputMode="decimal" min={0} onChange={(event) => setDraft({ ...draft, price: Math.max(0, Number(event.target.value) || 0) })} step="any" type="number" value={draft.price ?? 0} />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Event type
+                    <select className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal" onChange={(event) => setEventType(event.target.value as EventType)} value={draft.eventType ?? "wedding"}>
+                      {EVENT_TYPES.map((type) => <option key={type} value={type}>{type === "other" ? "Other (use your own name below)" : EVENT_TYPE_INFO[type].label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Category
+                    <select className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal" onChange={(event) => setDraft({ ...draft, category: event.target.value as EventCategory })} value={draft.category ?? "wedding"}>
+                      {EVENT_CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">
+                    Event name shown to customers (optional)
+                    <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" maxLength={60} onChange={(event) => setDraft({ ...draft, eventLabel: event.target.value })} placeholder={draft.eventType === "other" ? "e.g. Client Appreciation Dinner" : EVENT_TYPE_INFO[draft.eventType ?? "wedding"].label} value={draft.eventLabel ?? ""} />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Design style label (optional)
+                    <input className="mt-2 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" list="template-styles" maxLength={40} onChange={(event) => setDraft({ ...draft, styleTag: event.target.value })} placeholder="e.g. Floral, Modern" value={draft.styleTag ?? ""} />
+                    <datalist id="template-styles">
+                      {[...new Set(templates.map((template) => template.styleTag).filter(Boolean))].map((tag) => <option key={tag} value={tag} />)}
                     </datalist>
+                  </label>
+                  <label className="flex items-center gap-3 self-end rounded-xl border border-[#E6E0D4] px-4 py-3 text-sm font-medium">
+                    <input checked={draft.isPublic !== false} onChange={(event) => setDraft({ ...draft, isPublic: event.target.checked })} type="checkbox" />
+                    <span>Public: shown in the gallery and for sale<span className="block text-xs font-normal text-[#81796C]">Hiding it stops new sales only. Sites already using it keep working.</span></span>
                   </label>
                   <label className="text-sm font-medium md:col-span-2">
                     Description
                     <textarea className="mt-2 min-h-20 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" maxLength={500} onChange={(event) => setDraft({ ...draft, description: event.target.value })} value={draft.description} />
+                  </label>
+                  <div className="md:col-span-2">
+                    <PhotoField id="template-preview-image" label="Preview image (optional; a drawn sample is used otherwise)" onChange={(previewImageUrl) => setDraft({ ...draft, previewImageUrl })} value={draft.previewImageUrl ?? ""} />
+                  </div>
+                  <label className="text-sm font-medium md:col-span-2">
+                    Default invitation wording
+                    <textarea className="mt-2 min-h-20 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" maxLength={500} onChange={(event) => setDraft({ ...draft, inviteMessage: event.target.value })} placeholder={isWedding(draft) ? "Leave empty for the classic wedding wording" : defaultInviteMessage(draft)} value={draft.inviteMessage ?? ""} />
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#81796C]">
+                      Placeholders: {"{guestName} {groomName} {brideName} {hostName} {eventTitle} {organizationName}"}. Customers can edit it.
+                      <button className="rounded-full border border-[#E6E0D4] px-3 py-1" onClick={() => setDraft({ ...draft, inviteMessage: defaultInviteMessage(draft) })} type="button">Use default for this event type</button>
+                    </span>
                   </label>
                 </div>
 

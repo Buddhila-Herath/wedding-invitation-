@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import WeddingTemplateManager from "@/components/admin/WeddingTemplateManager";
 import { requireAdminPage } from "@/lib/server/admin-page";
+
+export const metadata: Metadata = { title: "Templates | Invitation Sites Admin", robots: { index: false, follow: false } };
 
 export default function WeddingTemplatesPage() {
   return (

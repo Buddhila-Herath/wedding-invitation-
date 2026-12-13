@@ -1,14 +1,17 @@
+import { fillPinFromLink } from "@/lib/server/maps-link";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/server/audit";
 import { revalidateTag } from "next/cache";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, readJson, requireAdmin, safeWedding, verifySameOrigin } from "@/lib/server/http";
-import { weddingInputSchema } from "@/lib/validations/wedding";
+import { siteDetailsProblem, weddingInputSchema, withoutEventType } from "@/lib/validations/wedding";
+import { eventHeadline, eventTypeOf } from "@/lib/wedding/events";
 import { findWeddingTemplate } from "@/lib/wedding/templates";
 import Wedding from "@/models/Wedding";
 import Guest from "@/models/Guest";
 import Wish from "@/models/Wish";
 import { guestWeddingFilter } from "@/lib/guests/scope";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -42,16 +45,23 @@ export async function PUT(request: Request, { params }: RouteContext) {
     const { templateId, id: _bodyId, slug: _slug, ...input } = body.data as Record<string, unknown>;
     void _bodyId;
     void _slug;
-    const parsed = weddingInputSchema.safeParse(input);
-    if (!parsed.success) return jsonError("Wedding information is invalid.", 400);
     if (typeof templateId !== "string") return jsonError("Select a valid template.", 400);
     const template = await findWeddingTemplate(templateId);
     if (!template) return jsonError("The selected template does not exist.", 400);
-
+    // The kind of event follows the template, on the server only.
+    const eventType = eventTypeOf(template);
     await connectToDatabase();
+    const stored = await Wedding.findById(id).select("eventType").lean<{ eventType?: string }>();
+    const echo = withoutEventType(input, eventType, eventTypeOf(stored));
+    if ("error" in echo) return jsonError(echo.error, 400);
+    const parsed = weddingInputSchema.safeParse(echo.input);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Wedding information is invalid."), 400);
+    const problem = siteDetailsProblem(parsed.data, eventType);
+    if (problem) return jsonError(problem, 400);
+
     const wedding = await Wedding.findByIdAndUpdate(
       id,
-      { ...parsed.data, templateId },
+      { ...await fillPinFromLink(parsed.data), templateId, eventType },
       { returnDocument: "after", runValidators: true },
     ).lean();
     if (!wedding) return jsonError("Wedding site not found.", 404);
@@ -76,9 +86,9 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     await connectToDatabase();
     const wedding = await Wedding.findById(id).lean();
     if (!wedding) return jsonError("Wedding site not found.", 404);
-    // The typed names guard against deleting the wrong couple.
+    // The typed names (or event title) guard against deleting the wrong site.
     const typed = (body.data as { confirm?: unknown } | null)?.confirm;
-    if (typeof typed !== "string" || typed.trim().toLowerCase() !== `${wedding.groomName} & ${wedding.brideName}`.toLowerCase()) {
+    if (typeof typed !== "string" || typed.trim().toLowerCase() !== eventHeadline(wedding).toLowerCase()) {
       return jsonError("The names do not match. Nothing was deleted.", 400);
     }
 

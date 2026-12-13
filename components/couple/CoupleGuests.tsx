@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Copy, Download, Link2, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { Copy, Download, Link2, Link2Off as LinkOff, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { guestName, type Guest } from "@/components/admin/guest-types";
 import { request } from "@/lib/api-client";
 import SendInvitations from "@/components/guests/SendInvitations";
 import GuestImport from "@/components/admin/GuestImport";
 import CoupleTemplates from "@/components/couple/CoupleTemplates";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 type Wedding = { groomName: string; brideName: string; templateId: string; wishesEnabled: boolean };
 type Wish = { id: string; name: string; message: string };
@@ -15,7 +17,9 @@ const filters = [["all", "All"], ["accepted", "Coming"], ["declined", "Not comin
 const control = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const empty = { guestType: "individual", primaryGuestName: "", secondaryGuestName: "", familyName: "", phone: "", email: "" };
 
-export default function CoupleGuests({ token }: { token: string }) {
+/** The couple's guest list. `embedded` drops the page frame for use inside the account dashboard. */
+export default function CoupleGuests({ token, embedded = false, liveVersion = 0 }: { token: string; embedded?: boolean; liveVersion?: number }) {
+  const confirm = useConfirm();
   const [wedding, setWedding] = useState<Wedding | null>(null);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [form, setForm] = useState(empty);
@@ -26,6 +30,7 @@ export default function CoupleGuests({ token }: { token: string }) {
   const [editing, setEditing] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useStatusToasts(error, notice);
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const [canEmail, setCanEmail] = useState(false);
@@ -47,7 +52,8 @@ export default function CoupleGuests({ token }: { token: string }) {
         setError(loadError instanceof Error ? loadError.message : "Unable to load your guests.");
       });
     return () => controller.abort();
-  }, [api, version]);
+  // liveVersion: a guest replied or left a wish (see CoupleDashboard); reload so counts and rows stay current.
+  }, [api, version, liveVersion]);
 
   async function attempt(action: () => Promise<void>) {
     setError("");
@@ -96,8 +102,8 @@ export default function CoupleGuests({ token }: { token: string }) {
     document.getElementById("guest-form")?.scrollIntoView({ behavior: "smooth" });
   }
 
-  function newLink(guest: Guest) {
-    if (!window.confirm(`Make a new link for ${guestName(guest)}? The link you sent before will stop working.`)) return;
+  async function newLink(guest: Guest) {
+    if (!(await confirm({ title: "Make a new link?", message: `${guestName(guest)} gets a new link. The link you sent before will stop working.`, confirmLabel: "Make new link", tone: "danger" }))) return;
     void attempt(async () => {
       const data = await request<{ invitationUrl: string; email?: string }>(`${api}/guests/${guest.id}`, { method: "POST" });
       const { email } = data;
@@ -114,8 +120,16 @@ export default function CoupleGuests({ token }: { token: string }) {
     });
   }
 
-  function remove(guest: Guest) {
-    if (!window.confirm(`Remove ${guestName(guest)}? Their invitation link will stop working.`)) return;
+  async function setLink(guest: Guest, on: boolean) {
+    if (!on && !(await confirm({ title: "Switch off this link?", message: `${guestName(guest)}'s invitation link will show “not found” until you switch it on again. Their reply so far is kept.`, confirmLabel: "Switch off", tone: "danger" }))) return;
+    void attempt(async () => {
+      await request(`${api}/guests/${guest.id}/${on ? "reactivate" : "revoke"}`, { method: "POST" });
+      setNotice(on ? "The link works again." : "The link is switched off.");
+    });
+  }
+
+  async function remove(guest: Guest) {
+    if (!(await confirm({ title: "Remove this guest?", message: `${guestName(guest)} will be removed and their invitation link will stop working.`, confirmLabel: "Remove", tone: "danger" }))) return;
     void attempt(async () => {
       await request(`${api}/guests/${guest.id}`, { method: "DELETE" });
       setNotice("Guest removed.");
@@ -139,24 +153,28 @@ export default function CoupleGuests({ token }: { token: string }) {
   }
 
   if (!wedding) {
+    if (embedded) return <p className="py-6 text-center text-sm text-[#70695D]">{error || "Loading your guests..."}</p>;
     return <main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] px-6 text-center text-sm text-[#29251F]">{error || "Loading your guests..."}</main>;
   }
 
+  const Frame = embedded ? "div" : "main";
   const attending = guests.reduce((sum, guest) => sum + (guest.rsvpStatus === "accepted" ? guest.rsvpCount ?? 0 : 0), 0);
   const replied = (status: string) => guests.filter((guest) => (guest.rsvpStatus ?? "pending") === status).length;
-  const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && guestName(guest).toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && [guestName(guest), guest.primaryGuestName, guest.secondaryGuestName ?? ""].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const messages = [
     ...wishes.map((wish) => ({ ...wish, kind: "Wish" })),
     ...guests.filter((guest) => guest.rsvpMessage).map((guest) => ({ id: `reply-${guest.id}`, name: guestName(guest), message: guest.rsvpMessage!, kind: "With reply" })),
   ];
 
   return (
-    <main className="min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F]">
-      <div className="mx-auto max-w-xl space-y-5">
+    <Frame className={embedded ? "text-[#29251F]" : "min-h-screen bg-[#F7F4EE] px-4 py-8 text-[#29251F]"}>
+      <div className={embedded ? "space-y-5" : "mx-auto max-w-xl space-y-5"}>
+{!embedded && (
         <header className="text-center">
           <h1 className="font-serif text-3xl">{wedding.groomName} &amp; {wedding.brideName}</h1>
           <p className="mt-1 text-sm text-[#70695D]">Invite your guests. Keep this page’s link to yourselves.</p>
         </header>
+        )}
 
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {([["Invitations", guests.length], ["People coming", attending], ["Accepted", replied("accepted")], ["Not coming", replied("declined")], ["No reply", replied("pending")]] as const).map(([label, value]) => (
@@ -167,10 +185,8 @@ export default function CoupleGuests({ token }: { token: string }) {
           ))}
         </dl>
 
-        <CoupleTemplates api={api} current={wedding.templateId} onChosen={() => setVersion((current) => current + 1)} />
+        {!embedded && <CoupleTemplates api={api} current={wedding.templateId} onChosen={() => setVersion((current) => current + 1)} />}
 
-        {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
-        {notice && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
 
         {share && (
           <section className="rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4">
@@ -213,7 +229,7 @@ export default function CoupleGuests({ token }: { token: string }) {
 
         {guests.length > 0 && <a className="mr-2 inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-5 py-3 text-sm" download href={`${api}/export`}><Download aria-hidden="true" size={15} /> Download list for Excel</a>}
 
-        {guests.length > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} url={`${api}/send`} />}
+        {guests.length > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} />}
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white">
           <input aria-label="Search guests" className="w-full rounded-t-2xl border-b border-[#EEE9E0] px-4 py-3 text-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search names" value={search} />
@@ -238,6 +254,9 @@ export default function CoupleGuests({ token }: { token: string }) {
                 <div className="mt-2 flex gap-2">
                   {guest.invitationStatus === "active" && <button className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => newLink(guest)} type="button"><Link2 size={13} /> Send again</button>}
                   <button aria-label={`Edit ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E0D4] px-3" disabled={saving} onClick={() => edit(guest)} type="button"><Pencil size={14} /></button>
+                  {guest.invitationStatus === "active"
+                    ? <button aria-label={`Switch off ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => void setLink(guest, false)} type="button"><LinkOff size={13} /> Switch off link</button>
+                    : <button aria-label={`Switch on ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-emerald-200 px-3 text-xs text-emerald-800" disabled={saving} onClick={() => void setLink(guest, true)} type="button"><Link2 size={13} /> Switch on link</button>}
                   <button aria-label={`Remove ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-red-100 px-3 text-red-700" disabled={saving} onClick={() => remove(guest)} type="button"><Trash2 size={14} /></button>
                 </div>
               </li>
@@ -263,6 +282,6 @@ export default function CoupleGuests({ token }: { token: string }) {
           {!messages.length && <p className="mt-2 text-sm text-[#81796C]">Nothing yet. Messages from your guests appear here.</p>}
         </section>
       </div>
-    </main>
+    </Frame>
   );
 }

@@ -5,11 +5,49 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Eye, X } from "lucide-react";
 import Ornament from "@/components/wedding/effects/Ornament";
+import { OpeningMotif } from "@/components/wedding/effects/Opening";
+import { isOpeningId, OPENING_EXPERIENCES } from "@/lib/wedding/openings";
 import { request } from "@/lib/api-client";
 import { COVER_OPTIONS, designAttributes, PARTICLE_OPTIONS, PHOTO_MOTION_OPTIONS } from "@/lib/wedding/style";
+import { CATEGORY_LABELS, EVENT_CATEGORIES, eventTypeName, GALLERY_CATEGORIES, isEventCategory, isWedding, sampleEvent, type EventCategory } from "@/lib/wedding/events";
 import type { WeddingTemplateDefinition } from "@/lib/types";
 
+type Tab = "all" | EventCategory;
+
+/** Weddings first (the main category), then the other categories in gallery order. */
+const categoryRank = (template: WeddingTemplateDefinition) => EVENT_CATEGORIES.indexOf(template.category ?? "wedding");
+
+/** The admin's preview image when there is one, otherwise a drawn sample of the design. */
+function Preview({ template }: { template: WeddingTemplateDefinition }) {
+  if (template.previewImageUrl) {
+    return (
+      <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl bg-[#EDE8DF]">
+        <Image alt={`${template.name} preview`} className="object-cover" fill sizes="(max-width: 768px) 50vw, 25vw" src={template.previewImageUrl} unoptimized={template.previewImageUrl.startsWith("https://")} />
+      </span>
+    );
+  }
+  return <Art template={template} />;
+}
+
+/** Cards for templates with an opening experience: its drawing, the event kind and a sample title. */
+function EventArt({ template }: { template: WeddingTemplateDefinition }) {
+  const opening = template.style?.opening;
+  const sample = sampleEvent(template);
+  return (
+    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
+      <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_30%,color-mix(in_srgb,var(--w-accent,#b89546)_22%,transparent),transparent)]" />
+      <Ornament kind={template.style?.ornament} size="34%" />
+      {isOpeningId(opening) && <OpeningMotif className="relative h-[34%] w-[62%]" id={opening} />}
+      <p className="relative mt-3 font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">{eventTypeName(template)}</p>
+      <p className="relative mt-2 line-clamp-2 font-(family-name:--font-cormorant) text-xl leading-tight">{sample.eventTitle}</p>
+      <p className="relative mt-1 font-(family-name:--font-great-vibes) text-base text-[color:var(--w-accent,#b89546)]">{sample.hostName}</p>
+      <p className="relative mt-3 font-(family-name:--font-montserrat) text-[10px] tracking-widest">15 . 06 . 2027</p>
+    </div>
+  );
+}
+
 function Art({ template }: { template: WeddingTemplateDefinition }) {
+  if (isOpeningId(template.style?.opening)) return <EventArt template={template} />;
   return (
     <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
       <Ornament kind={template.style?.ornament} size="42%" />
@@ -28,38 +66,60 @@ function Art({ template }: { template: WeddingTemplateDefinition }) {
           <span className="absolute bottom-3 left-1/2 h-5 w-5 -translate-x-1/2 rounded-full bg-[color:var(--w-accent-soft,#e0cfa0)] shadow" />
         </div>
       )}
-      <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">Alex</p>
-      <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">&amp;</p>
-      <p className="font-(family-name:--font-cormorant) text-2xl">Jordan</p>
+      {isWedding(template) ? (
+        <>
+          <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">Alex</p>
+          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">&amp;</p>
+          <p className="font-(family-name:--font-cormorant) text-2xl">Jordan</p>
+        </>
+      ) : (
+        <>
+          <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">{template.eventType === "birthday" ? "Nadeesha’s" : "You’re Invited"}</p>
+          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">{eventTypeName(template)}</p>
+        </>
+      )}
       <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] tracking-widest">15 . 06 . 2027</p>
     </div>
   );
 }
 
-function features({ style = {}, sections }: WeddingTemplateDefinition) {
+function features(template: WeddingTemplateDefinition) {
+  const { style = {}, sections } = template;
   return [
+    isWedding(template) ? "Wedding details, couple profiles and your story" : `${eventTypeName(template)} details, host and agenda`,
     "Editable wording, photos and colours",
     "Personal guest names and private links",
     "Map, directions and calendar",
     "RSVP and WhatsApp sharing",
-    style.cover && style.cover !== "none" && `Opening screen: ${COVER_OPTIONS[style.cover].toLowerCase()}`,
+    isOpeningId(style.opening) ? `Opening: ${OPENING_EXPERIENCES[style.opening].label.toLowerCase()} (${OPENING_EXPERIENCES[style.opening].description.replace(/\.$/, "").toLowerCase()})`
+      : style.cover && style.cover !== "none" && `Opening screen: ${COVER_OPTIONS[style.cover].toLowerCase()}`,
     style.particles && style.particles !== "none" && `Falling ${PARTICLE_OPTIONS[style.particles].toLowerCase()}`,
     style.photoMotion && style.photoMotion !== "none" && `Photo animation: ${PHOTO_MOTION_OPTIONS[style.photoMotion].toLowerCase()}`,
     sections.includes("countdown") && "Countdown to the day",
   ].filter((item): item is string => Boolean(item));
 }
 
-export default function TemplateGallery() {
+/** Picking a template remembers it through sign-up (see CoupleAuthForm / CoupleDashboard). */
+function remember(id: string) {
+  try { sessionStorage.setItem("chosenTemplate", id); } catch { /* storage may be blocked */ }
+}
+
+/**
+ * The template gallery. `variant="section"` is the short version for the home page:
+ * the first few templates and a link to all of them.
+ */
+export default function TemplateGallery({ variant = "page", limit }: { variant?: "page" | "section"; limit?: number } = {}) {
   const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
-  const [category, setCategory] = useState("All");
+  const [category, setCategoryState] = useState<Tab>("all");
+  const [currency, setCurrency] = useState("LKR");
   const [selected, setSelected] = useState<WeddingTemplateDefinition | null>(null);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ templates: WeddingTemplateDefinition[] }>("/api/templates", { signal: controller.signal })
-      .then((data) => setTemplates(data.templates))
+    request<{ templates: WeddingTemplateDefinition[]; currency: string }>("/api/templates", { signal: controller.signal })
+      .then((data) => { setTemplates(data.templates); setCurrency(data.currency); })
       .catch((loadError: unknown) => {
         if (loadError instanceof Error && loadError.name === "AbortError") return;
         setError(loadError instanceof Error ? loadError.message : "Unable to load templates.");
@@ -71,63 +131,121 @@ export default function TemplateGallery() {
     if (selected) dialog.current?.showModal();
   }, [selected]);
 
-  const categories = ["All", ...new Set((templates ?? []).map((template) => template.category).filter((item): item is string => Boolean(item)))];
-  const shown = (templates ?? []).filter((template) => category === "All" || template.category === category);
+  // ?category=celebration&template=golden-birthday: only ids, never anything private.
+  useEffect(() => {
+    if (variant !== "page" || !templates) return;
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("category");
+    const open = params.get("template");
+    queueMicrotask(() => {
+      if (isEventCategory(wanted)) setCategoryState(wanted);
+      const found = open ? templates.find((template) => template.id === open) : undefined;
+      if (found) setSelected(found);
+    });
+  }, [templates, variant]);
+
+  function updateUrl(next: { category?: Tab; template?: string | null }) {
+    if (variant !== "page") return;
+    const params = new URLSearchParams(window.location.search);
+    if (next.category !== undefined) {
+      if (next.category === "all") params.delete("category");
+      else params.set("category", next.category);
+    }
+    if (next.template !== undefined) {
+      if (next.template) params.set("template", next.template);
+      else params.delete("template");
+    }
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }
+
+  function setCategory(next: Tab) {
+    setCategoryState(next);
+    updateUrl({ category: next });
+  }
+
+  function open(template: WeddingTemplateDefinition) {
+    setSelected(template);
+    updateUrl({ template: template.id });
+  }
+
+  const sorted = [...(templates ?? [])].sort((a, b) => categoryRank(a) - categoryRank(b));
+  const filtered = sorted.filter((template) => category === "all" || (template.category ?? "wedding") === category);
+  const shown = limit ? filtered.slice(0, limit) : filtered;
+  const section = variant === "section";
+  const Frame = section ? "section" : "main";
 
   return (
-    <main className="min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6">
+    <Frame aria-labelledby={section ? "templates-heading" : undefined} className={section ? "bg-[#F7F4EE] px-4 py-16 text-[#29251F] sm:px-6" : "min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6"} id={section ? "templates" : undefined}>
       <div className="mx-auto max-w-6xl">
         <header className="text-center">
-          <h1 className="font-serif text-3xl sm:text-4xl">Wedding invitation templates</h1>
-          <p className="mt-2 text-sm text-[#70695D]">Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed.</p>
+          {section
+            ? <h2 className="font-serif text-3xl sm:text-4xl" id="templates-heading">Make your own invitation website</h2>
+            : <h1 className="font-serif text-3xl sm:text-4xl">Invitation templates</h1>}
+          <p className="mt-2 text-sm text-[#70695D]">Weddings, birthdays, parties and more. Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed.</p>
         </header>
 
-        <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by style">
-          {categories.map((item) => (
-            <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item}</button>
+        {!section && <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by category">
+          {(["all", ...GALLERY_CATEGORIES] as Tab[]).map((item) => (
+            <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item === "all" ? "All" : CATEGORY_LABELS[item]}</button>
           ))}
-        </div>
+        </div>}
+
+        {templates && filtered.length === 0 && (
+          <p className="mt-10 text-center text-sm text-[#81796C]">{category === "all" ? "No templates yet." : `${CATEGORY_LABELS[category]} templates are coming soon.`}</p>
+        )}
 
         {error && <p className="mt-6 text-center text-sm text-red-700" role="alert">{error}</p>}
         {!templates && !error && <p className="mt-10 text-center text-sm text-[#81796C]">Loading templates...</p>}
 
         <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {shown.map((template) => (
-            <li key={template.id}>
-              <button className="group block w-full text-left" onClick={() => setSelected(template)} type="button">
+            <li className="flex flex-col" key={template.id}>
+              <button aria-label={`${template.name} details`} className="group block w-full text-left" onClick={() => open(template)} type="button">
                 <span className="block overflow-hidden rounded-xl border border-[#E8E1D4] shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
-                  <Art template={template} />
+                  <Preview template={template} />
                 </span>
                 <span className="mt-2 block text-sm font-medium">{template.name}</span>
-                <span className="block text-xs text-[#81796C]">{template.category}</span>
+                <span className="block text-xs text-[#81796C]">{[...new Set([CATEGORY_LABELS[template.category ?? "wedding"], eventTypeName(template), template.styleTag].filter(Boolean))].join(" · ")}</span>
+                {template.description && <span className="mt-1 line-clamp-2 block text-xs text-[#70695D]">{template.description}</span>}
+                <span className="block text-sm font-semibold">{template.price ? `${currency} ${template.price.toLocaleString()}` : "Free"}</span>
               </button>
+              <span className="mt-2 flex flex-wrap gap-1.5">
+                <Link className="inline-flex items-center gap-1 rounded-full border border-[#E6E0D4] bg-white px-2.5 py-1 text-xs" href={`/templates/${encodeURIComponent(template.id)}`} target="_blank"><Eye size={12} aria-hidden="true" />View Preview</Link>
+                <Link className="rounded-full bg-[#302B22] px-2.5 py-1 text-xs text-white" href={`/couple/dashboard?template=${encodeURIComponent(template.id)}`} onClick={() => remember(template.id)}>Select Template</Link>
+              </span>
             </li>
           ))}
         </ul>
+        {section && templates && templates.length > shown.length && (
+          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href="/templates">See all {templates.length} templates</Link></p>
+        )}
       </div>
 
       {selected && (
-        <dialog aria-labelledby="template-title" className="m-auto max-h-[90vh] w-[min(46rem,94vw)] overflow-y-auto rounded-2xl p-5 text-[#29251F] backdrop:bg-black/60" onClose={() => setSelected(null)} ref={dialog}>
+        <dialog aria-labelledby="template-title" className="m-auto max-h-[90vh] w-[min(46rem,94vw)] overflow-y-auto rounded-2xl p-5 text-[#29251F] backdrop:bg-black/60" onClose={() => { setSelected(null); updateUrl({ template: null }); }} ref={dialog}>
           <div className="flex justify-end">
             <button aria-label="Close" className="rounded-full border border-[#E6E0D4] p-2" onClick={() => dialog.current?.close()} type="button"><X size={16} /></button>
           </div>
           <div className="grid gap-6 sm:grid-cols-[15rem_1fr]">
-            <div className="mx-auto w-full max-w-[15rem]"><Art template={selected} /></div>
+            <div className="mx-auto w-full max-w-[15rem]"><Preview template={selected} /></div>
             <div>
               <h2 className="font-serif text-2xl" id="template-title">{selected.name}</h2>
+              <p className="text-xs uppercase tracking-[0.2em] text-[#81796C]">{CATEGORY_LABELS[selected.category ?? "wedding"]} · {eventTypeName(selected)}</p>
+              <p className="mt-1 text-lg font-semibold">{selected.price ? `${currency} ${selected.price.toLocaleString()}` : "Free"}</p>
               <p className="mt-2 text-sm text-[#70695D]">{selected.description}</p>
               <ul className="mt-4 space-y-1.5 text-sm">
                 {features(selected).map((feature) => <li className="flex gap-2" key={feature}><Check className="mt-0.5 shrink-0 text-emerald-700" size={15} />{feature}</li>)}
               </ul>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/admin/weddings?template=${encodeURIComponent(selected.id)}`} onClick={() => sessionStorage.setItem("chosenTemplate", selected.id)}>Choose this template</Link>
+                <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/couple/dashboard?template=${encodeURIComponent(selected.id)}`} onClick={() => remember(selected.id)}>Select Template</Link>
                 <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
               </div>
-              <p className="mt-3 text-xs text-[#81796C]">Choosing here needs an admin sign-in. Couples can pick a design from their private guest-list page.</p>
+              <p className="mt-3 text-xs text-[#81796C]">You will be asked to sign in or create a free account. The preview is free; editing unlocks after payment is approved.</p>
             </div>
           </div>
         </dialog>
       )}
-    </main>
+    </Frame>
   );
 }

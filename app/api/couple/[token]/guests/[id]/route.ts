@@ -9,6 +9,7 @@ import { jsonError, readJson, safeGuest, verifySameOrigin } from "@/lib/server/h
 import { guestInputSchema } from "@/lib/validations/guest";
 import Guest from "@/models/Guest";
 import Wish from "@/models/Wish";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ token: string; id: string }> };
 const missing = () => jsonError("Guest not found.", 404);
@@ -46,7 +47,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = guestInputSchema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Please check the guest's details.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Please check the guest's details."), 400);
     const guest = await Guest.findOne(guestRecordFilter(id, wedding._id));
     if (!guest) return missing();
     guest.set({ secondaryGuestName: undefined, familyName: undefined, email: undefined, phone: undefined, ...parsed.data });

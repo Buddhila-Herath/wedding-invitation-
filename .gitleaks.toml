@@ -9,4 +9,10 @@ regexTarget = "match"
 regexes = [
   # RFC 6238 appendix B sample key (base32 of 12345678901234567890), used by the unit test.
   '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+  # Made-up sign-in passwords for the throwaway accounts in the browser tests.
+  '''Collection-2027-pass''',
+  '''LiveTest-2027-pass''',
+  '''OurWedding-2027''',
+  # Made-up browser push subscription key, used by the unit test.
+  '''tBHItJI5svbpez7KI4CCXg''',
 ]

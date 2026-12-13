@@ -16,6 +16,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
+import { monogram } from "@/lib/wedding/events";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -44,6 +45,8 @@ export default function Navbar() {
 
   const navRef = useRef<HTMLElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
+  // The bottom bar sits outside the header, so it is animated by reference, never by a class lookup.
+  const bottomNavRef = useRef<HTMLElement>(null);
 
   /* ----------------------------------------------------------------
      ENTRANCE ANIMATION (Top Bar + Bottom Nav)
@@ -75,14 +78,16 @@ export default function Navbar() {
           { scale: 0.9, opacity: 0 },
           { scale: 1, opacity: 1, duration: 0.5 },
           "-=0.35"
-        )
-        // Bottom Nav Slide Up
-        .fromTo(
-          ".mobile-bottom-nav",
+        );
+      // Bottom Nav Slide Up, only when the bar is on the page.
+      if (bottomNavRef.current) {
+        tl.fromTo(
+          bottomNavRef.current,
           { y: 100, opacity: 0 },
           { y: 0, opacity: 1, duration: 0.8, ease: "back.out(1.2)" },
           "-=0.6"
         );
+      }
     },
     { scope: navRef, dependencies: [animationsEnabled], revertOnUpdate: true }
   );
@@ -179,11 +184,12 @@ export default function Navbar() {
             {/* A&B Circle - Hidden on Mobile */}
             <span className="relative hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--w-accent,#D4AF37)]/40 bg-gradient-to-br from-[color:var(--w-accent,#D4AF37)]/20 via-transparent to-[color:var(--w-accent,#D4AF37)]/10 transition-all duration-500 group-hover:border-[color:var(--w-accent,#B89546)] group-hover:from-[color:var(--w-accent,#D4AF37)]/30 lg:flex">
               <span className="font-(family-name:--font-cormorant) text-[15px] font-semibold leading-none tracking-wide text-[color:var(--w-accent,#B89546)]">
-                {wedding?.groomName.charAt(0) || "G"}
-                <span className="mx-0.5 font-(family-name:--font-great-vibes) text-[12px] font-normal text-[#A8A8A8]">
-                  &
-                </span>
-                {wedding?.brideName.charAt(0) || "B"}
+                {monogram(wedding).map((letter, index) => (
+                  <span key={`${letter}-${index}`}>
+                    {index > 0 && <span className="mx-0.5 font-(family-name:--font-great-vibes) text-[12px] font-normal text-[#A8A8A8]">&</span>}
+                    {letter}
+                  </span>
+                ))}
               </span>
             </span>
 
@@ -263,6 +269,7 @@ export default function Navbar() {
       {/* ================= APP-LIKE BOTTOM NAVIGATION (Mobile Only) ================= */}
       <nav
         aria-label="Mobile Navigation"
+        ref={bottomNavRef}
         className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-50 border-t border-[color:var(--w-accent,#D4AF37)]/20 bg-[color:var(--w-bg,#FAF9F6)]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_40px_-10px_rgba(0,0,0,0.08)] backdrop-blur-xl lg:hidden"
       >
         <div className="flex h-[70px] items-center justify-around px-2">

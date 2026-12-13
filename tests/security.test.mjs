@@ -33,6 +33,24 @@ test("every couple route looks the wedding up from the private link, never from 
   }
 });
 
+test("every couple-account route requires a signed-in couple and never takes a wedding ID from the request", () => {
+  for (const [file, text] of source("app/api/account").filter(([file]) => file.endsWith("route.ts"))) {
+    assert.ok(/requireCouple|requireActiveCoupleWedding/.test(text), `${file} is not guarded by the couple session`);
+    assert.ok(!/weddingId\s*[:=]\s*[^;\n]*(body|searchParams|params)/.test(text), `${file} takes a wedding ID from the request`);
+  }
+});
+
+test("website editing and uploads under the couple routes are for signed-in accounts only, never old private links", () => {
+  for (const [file, text] of source("app/api/couple").filter(([file]) => /\/(wedding|images|audio|wishes)\//.test(file) && file.endsWith("route.ts"))) {
+    assert.ok(/viaAccount/.test(text), `${file} lets a private guest-list link edit or upload`);
+  }
+});
+
+test("receipts are never served from the public image route", () => {
+  const text = readFileSync("app/api/images/[id]/route.ts", "utf8");
+  assert.ok(!/Receipt/.test(text));
+});
+
 test("no unsafe HTML or code execution in the app", () => {
   for (const [file, text] of [...source("app"), ...source("components"), ...source("lib")]) {
     assert.ok(!/dangerouslySetInnerHTML|\.innerHTML\s*=|document\.write|\beval\(|new Function\(/.test(text), `${file} uses an unsafe HTML or code API`);
@@ -83,4 +101,11 @@ test("free text refuses HTML tags and script links but keeps ordinary characters
   for (const ok of ["Congratulations! <3", "Tom & Jerry's day", "5 < 6 and 7 > 2", "සුභ පැතුම්", "Café \"Lé\""]) {
     assert.equal(looksLikeMarkup(ok), false, ok);
   }
+});
+
+test("the app uses its own dialogs, never the browser's confirm, alert or prompt boxes", () => {
+  const offenders = [...source("components"), ...source("app")]
+    .filter(([file, text]) => !file.endsWith("ConfirmDialog.tsx") && /(?:\bwindow\.|(?<![.\w]))(?:confirm|alert|prompt)\(/.test(text.replace(/await confirm\(/g, "")))
+    .map(([file]) => file);
+  assert.deepEqual(offenders, []);
 });

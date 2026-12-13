@@ -3,16 +3,20 @@
 import { useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
+import { useEditorApi } from "@/components/admin/EditorApi";
 import { adminFetch, type ApiResult } from "@/lib/api-client";
 import { BUILT_IN_MUSIC, MAX_MUSIC_BYTES } from "@/lib/wedding/music";
 import type { WeddingPageContent } from "@/lib/types";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 const control = "mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const small = "rounded-lg border border-[#E6E0D4] p-2 disabled:opacity-40";
 
 export default function MediaFields({ value, onChange }: { value: WeddingPageContent; onChange: (content: WeddingPageContent) => void }) {
+  const api = useEditorApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useStatusToasts(error);
   const { gallery, music } = value;
   const setPhotos = (photos: string[]) => onChange({ ...value, gallery: { ...gallery, photos } });
   const setMusic = (url: string) => onChange({ ...value, music: { url } });
@@ -35,7 +39,7 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
     }
     setBusy(true);
     try {
-      const response = await adminFetch("/api/admin/audio", { method: "POST", body: file });
+      const response = await adminFetch(api.audio, { method: "POST", body: file });
       const result = await response.json() as ApiResult<{ url: string }>;
       if (!response.ok || !result.success) throw new Error(result.success ? "Unable to upload the song." : result.error);
       setMusic(result.data.url);
@@ -83,7 +87,6 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
             <input accept="audio/mpeg,audio/mp4,.mp3,.m4a" className="mt-2 block w-full text-sm font-normal" disabled={busy} onChange={(event) => void upload(event)} type="file" />
           </label>
           <p className="mt-2 text-xs text-[#81796C]">Only upload music you have permission to use. Guests hear it after tapping “Open invitation” or the music button.</p>
-          {error && <p className="mt-2 text-sm text-red-700" role="alert">{error}</p>}
           {music.url && <audio className="mt-3 w-full" controls preload="none" src={music.url} />}
         </div>
       </div>

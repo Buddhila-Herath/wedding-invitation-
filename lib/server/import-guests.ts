@@ -2,63 +2,61 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { getAppUrl } from "@/lib/server/app-url";
 import { createInvitationToken, hashInvitationToken } from "@/lib/guests/token";
-import { parseCsv, rowsToGuests } from "@/lib/guests/import";
+import { checkGuestCsv, guestKey } from "@/lib/guests/import-check";
 import { guestWeddingFilter } from "@/lib/guests/scope";
 import { jsonError } from "@/lib/server/http";
-import { guestInputSchema, type GuestInput } from "@/lib/validations/guest";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 
-const MAX_ROWS = 300;
-
-const keyOf = (guest: { primaryGuestName?: string | null; secondaryGuestName?: string | null; familyName?: string | null }) =>
-  [guest.primaryGuestName, guest.secondaryGuestName ?? guest.familyName].map((value) => (value ?? "").trim().toLowerCase()).join("|");
+/**
+ * How an import runs:
+ * - "preview": check every row and report it, save nothing;
+ * - "valid": add the good rows, leave out rows with problems (after the person confirmed the preview);
+ * - "all" (default): add everything, or nothing if any row has a problem.
+ */
+export type ImportMode = "preview" | "valid" | "all";
+export const importMode = (value: unknown): ImportMode => (value === "preview" || value === "valid" ? value : "all");
 
 /** Adds a spreadsheet of guests. The caller has checked access to the wedding. */
-export async function importGuests(request: Request, weddingId: string, csv: unknown, maxGuests = Infinity) {
+export async function importGuests(request: Request, weddingId: string, csv: unknown, maxGuests = Infinity, mode: ImportMode = "all") {
   if (typeof csv !== "string" || csv.length > 200_000) return jsonError("Choose a CSV file under 200 KB.", 400);
-
-  const rows = rowsToGuests(parseCsv(csv));
-  if (!rows) return jsonError('The first row needs column headings, including "Name".', 400);
-  if (!rows.length) return jsonError("The file has no guests.", 400);
-  if (rows.length > MAX_ROWS) return jsonError(`Import at most ${MAX_ROWS} guests at a time.`, 400);
-
-  // Check every row first, so a mistake never leaves a half-imported list.
-  const guests: GuestInput[] = [];
-  const problems: string[] = [];
-  rows.forEach((row, index) => {
-    const parsed = guestInputSchema.safeParse(row);
-    if (parsed.success) guests.push(parsed.data);
-    else {
-      const field = String(parsed.error.issues[0]?.path[0] ?? "guestType");
-      const label: Record<string, string> = {
-        guestType: "Type must be individual, couple or family",
-        primaryGuestName: "Name is missing or too long",
-        secondaryGuestName: "A couple needs a second name",
-        email: "Email is not valid",
-      };
-      problems.push(`Row ${index + 2}: ${label[field] ?? `${field} is not valid`}.`);
-    }
-  });
-  if (problems.length) return jsonError(`Nothing was imported. ${problems.slice(0, 5).join(" ")}`, 400);
 
   await connectToDatabase();
   if (!await Wedding.exists({ _id: weddingId })) return jsonError("Wedding site not found.", 404);
   const existing = await Guest.find(guestWeddingFilter(weddingId)).select("primaryGuestName secondaryGuestName familyName").lean();
-  const seen = new Set(existing.map(keyOf));
+  const checked = checkGuestCsv(csv, existing.map(guestKey));
+  if ("error" in checked) return jsonError(checked.error, 400);
+  const { rows } = checked;
+  const problems = rows.filter((row) => row.status === "error");
+  const ready = rows.filter((row) => row.status === "ok");
+  const duplicates = rows.filter((row) => row.status === "duplicate").length;
+
+  if (mode === "preview") {
+    return NextResponse.json({
+      success: true,
+      data: {
+        rows: rows.map(({ row, name, status, ...rest }) => ({ row, name, status, problem: "problem" in rest ? rest.problem : undefined })),
+        ready: ready.length,
+        problems: problems.length,
+        duplicates,
+        room: Number.isFinite(maxGuests) ? Math.max(0, maxGuests - existing.length) : null,
+      },
+    });
+  }
+  if (mode === "all" && problems.length) {
+    return jsonError(`Nothing was imported. ${problems.slice(0, 5).map((row) => `Row ${row.row}: ${"problem" in row ? row.problem : ""}.`).join(" ")}`, 400);
+  }
+  if (!ready.length) return jsonError(problems.length ? "No rows can be imported. Fix the rows with problems and try again." : "Everyone in this file is already on the list.", 400);
+  if (existing.length + ready.length > maxGuests) return jsonError("The guest list is full.", 409);
+
   const baseUrl = getAppUrl(request);
   const created: { name: string; phone: string; invitationUrl: string }[] = [];
-  const records = [];
-  for (const guest of guests) {
-    const key = keyOf(guest);
-    if (seen.has(key)) continue;
-    seen.add(key);
+  const records = ready.map((row) => {
+    if (row.status !== "ok") throw new Error("unreachable");
     const token = createInvitationToken();
-    records.push({ ...guest, weddingId, invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" });
-    const second = "secondaryGuestName" in guest ? ` & ${guest.secondaryGuestName}` : "familyName" in guest && guest.familyName ? ` ${guest.familyName}` : "";
-    created.push({ name: `${guest.primaryGuestName}${second}`, phone: guest.phone ?? "", invitationUrl: new URL(`/invite/${token}`, baseUrl).toString() });
-  }
-  if (existing.length + records.length > maxGuests) return jsonError("The guest list is full.", 409);
-  if (records.length) await Guest.insertMany(records);
-  return NextResponse.json({ success: true, data: { created, skipped: guests.length - created.length } }, { status: 201 });
+    created.push({ name: row.name, phone: row.guest.phone ?? "", invitationUrl: new URL(`/invite/${token}`, baseUrl).toString() });
+    return { ...row.guest, weddingId, invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" };
+  });
+  await Guest.insertMany(records);
+  return NextResponse.json({ success: true, data: { created, skipped: duplicates, leftOut: problems.length } }, { status: 201 });
 }

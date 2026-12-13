@@ -1,6 +1,10 @@
-# Multi-Couple Wedding Invitation Platform
+# Invitation Platform for Weddings and Events
 
-A multi-couple wedding invitation platform built with Next.js App Router, TypeScript, MongoDB, and Mongoose. One private admin manages separate wedding workspaces, reusable invitation templates, and each couple’s guest list. Guest links use random tokens while only their SHA-256 hashes are stored.
+A multi-tenant, template-based invitation management system for weddings and other events, built with Next.js App Router, TypeScript, MongoDB, and Mongoose. Weddings are the main category; birthdays, parties, corporate, religious, seasonal and social events use the same flow. The admin creates templates, verifies payments and unlocks them; each Wedding Couple or Event Organizer sees only their own site, guests, links, RSVPs and payments.
+
+Journey: admin creates templates → organizer selects and pays → admin verifies and unlocks → organizer builds the site → adds or imports guests → each guest gets a personal link → sent by WhatsApp, email or copied link → guests view and RSVP → organizer tracks replies, attendance, messages and wishes.
+
+One private admin manages separate invitation workspaces, reusable templates, and each organizer’s guest list. Guest links use random tokens while only their SHA-256 hashes are stored.
 
 ## Project structure
 
@@ -158,6 +162,12 @@ The response contains the guest record and an `invitationUrl`. The plaintext tok
 Wedding input fields include `groomName`, `brideName`, `weddingDate` (`YYYY-MM-DD`, blank until known), `weddingTime`, `venueName`, `venueAddress`, `googleMapsUrl`, `dressCode`, `weddingDescription`, and a nested `content` object. `content.design` stores the visual style and saved section order; `content.site` stores page metadata and invitation loading/error messages. `content.story.events` supports up to 12 editable entries. Content and image URLs are validated before saving. The existing `/api/admin/wedding` routes remain for the primary-site configuration.
 
 Invitation tokens are generated using a cryptographically secure random source. MongoDB stores only the SHA-256 token hash and a unique index prevents collisions. Revoked or unknown tokens return the same not-found response. The public invitation endpoint excludes IDs, contact details, token hashes, and admin data.
+
+### Templates and pricing
+
+Built in: 12 wedding templates (LKR 8,000 each), Golden Birthday and 35 event templates (LKR 8,000; premium LKR 12,000), many with their own opening animation. The admin can edit any price; a template is free only when its price is saved as 0. Choosing a paid template never unlocks a site before the admin approves the payment. See [docs/FEATURES.md](docs/FEATURES.md).
+
+Optional setting: `COUPLE_REGISTER_LIMIT` (sign-ups per hour per address, default 10, maximum 100).
 
 ## Security notes
 

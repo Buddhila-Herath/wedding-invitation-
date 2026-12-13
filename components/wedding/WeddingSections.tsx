@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Couple from "@/components/wedding/sections/Couple";
 import Countdown from "@/components/wedding/sections/Countdown";
@@ -16,6 +16,7 @@ import Effects from "@/components/wedding/effects/Effects";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import type { WeddingSectionId } from "@/lib/types";
+import { displayNames } from "@/lib/wedding/events";
 
 const sections: Record<WeddingSectionId, React.ComponentType> = {
   hero: Hero,
@@ -26,7 +27,8 @@ const sections: Record<WeddingSectionId, React.ComponentType> = {
   invitation: Invitation,
 };
 
-export default function WeddingSections() {
+/** `beforeFooter` lets the home page add its template showcase above the footer. */
+export default function WeddingSections({ beforeFooter }: { beforeFooter?: ReactNode } = {}) {
   const content = useWeddingContent();
   const wedding = useWedding();
   const pageRef = useRef<HTMLElement>(null);
@@ -55,7 +57,7 @@ export default function WeddingSections() {
 
   return (
     <main ref={pageRef} className="relative min-h-screen bg-[color:var(--w-bg,#FAF9F6)]">
-      <Effects style={content.design.style} names={wedding ? [wedding.groomName, wedding.brideName] : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} />
       <Navbar />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-screen">
         <Ornament kind={content.design.style?.ornament} />
@@ -72,6 +74,7 @@ export default function WeddingSections() {
       {!scheduleAfter && schedule}
       <Gift gift={content.gift} />
       <Wishes wishes={content.wishes} weddingId={wedding?.id} />
+      {beforeFooter}
       <Footer />
     </main>
   );

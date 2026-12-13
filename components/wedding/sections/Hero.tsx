@@ -4,6 +4,7 @@ import Image from "next/image";
 import HeroLayout from "@/components/wedding/sections/HeroLayout";
 import { useRef, useEffect } from "react";
 import { Heart, ArrowRight, Sparkles } from "lucide-react";
+import { eventHeadline, isWedding } from "@/lib/wedding/events";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
@@ -14,6 +15,9 @@ function ClassicHero() {
   const leaf1Ref = useRef<HTMLDivElement>(null);
   const leaf2Ref = useRef<HTMLDivElement>(null);
   const wedding = useWedding();
+  // Weddings keep their heart and couple-led cover; other events name the event under "You're Invited".
+  const eventSite = Boolean(wedding) && !isWedding(wedding);
+  const headline = eventSite ? eventHeadline(wedding) : "";
   const content = useWeddingContent();
   const animationsEnabled = useWeddingAnimationsEnabled();
   const weddingDate = wedding?.weddingDate ? new Date(`${wedding.weddingDate}T00:00:00`) : null;
@@ -177,11 +181,19 @@ function ClassicHero() {
           </div>
         </div>
 
+        {headline && (
+          <h1 className="fade-in-element mt-4 max-w-2xl text-center font-(family-name:--font-cormorant) text-3xl leading-tight text-[color:var(--w-text,#2D2A26)] sm:text-4xl md:text-5xl">
+            {headline}
+          </h1>
+        )}
+
         {/* Divider & Date */}
         <div className="fade-in-element mt-6 flex flex-col items-center">
           <div className="flex items-center gap-4">
             <span className="h-[1px] w-16 bg-gradient-to-r from-transparent to-[color:var(--w-accent,#8C7355)]/60 sm:w-24" />
-            <Heart size={14} className="text-[color:var(--w-accent,#8C7355)]" fill="currentColor" strokeWidth={0} />
+            {eventSite
+              ? <Sparkles size={14} className="text-[color:var(--w-accent,#8C7355)]" aria-hidden="true" />
+              : <Heart size={14} className="text-[color:var(--w-accent,#8C7355)]" fill="currentColor" strokeWidth={0} />}
             <span className="h-[1px] w-16 bg-gradient-to-l from-transparent to-[color:var(--w-accent,#8C7355)]/60 sm:w-24" />
           </div>
           <p className="mt-6 font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8C7355)] sm:text-xs">

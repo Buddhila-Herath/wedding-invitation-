@@ -13,6 +13,7 @@ import Invitation from "@/components/wedding/sections/Invitation";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { designAttributes } from "@/lib/wedding/style";
 import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
+import { displayNames, forDisplay } from "@/lib/wedding/events";
 
 export default function InvitationPage({ token }: { token: string }) {
   const [invitation, setInvitation] = useState<PublicInvitation | null>(null);
@@ -60,6 +61,16 @@ export default function InvitationPage({ token }: { token: string }) {
   }
 
   if (state === "invalid" || state === "error" || !invitation) {
+    // A wrong, revoked or failed link tells us nothing about the event, so the wording is neutral
+    // (no couple, no wedding): it may belong to a birthday, a conference or a wedding.
+    const neutral = {
+      eyebrow: "Personal invitation",
+      title: state === "error" ? "Invitation unavailable" : "This invitation isn’t available",
+      message: state === "error"
+        ? "We couldn’t load the invitation right now. Please try again later."
+        : "This link may be incorrect or no longer active. Please contact the person who invited you.",
+      home: "Go to the home page",
+    };
     return (
       <main
         {...designAttributes(siteContent.design)}
@@ -67,20 +78,16 @@ export default function InvitationPage({ token }: { token: string }) {
       >
         <section className="max-w-xl border border-[color:var(--w-accent,#D4AF37)]/30 bg-[color:var(--w-bg-alt,#F6F2EB)] px-8 py-16 text-center shadow-xl sm:px-16">
           <p className="font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#A58A46)]">
-            {siteContent.footer.eyebrow}
+            {neutral.eyebrow}
           </p>
           <h1 className="mt-5 font-(family-name:--font-cormorant) text-5xl text-[color:var(--w-text,#222222)]">
-            {state === "error"
-              ? siteContent.site.invitationErrorTitle
-              : siteContent.site.invitationUnavailableTitle}
+            {neutral.title}
           </h1>
           <p className="mt-5 font-(family-name:--font-montserrat) text-sm leading-7 text-[color:var(--w-muted,#777777)]">
-            {state === "error"
-              ? siteContent.site.invitationErrorMessage
-              : siteContent.site.invitationUnavailableMessage}
+            {neutral.message}
           </p>
           <Link href="/" className="mt-8 inline-block font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.2em] text-[color:var(--w-accent,#8C7355)] underline underline-offset-4">
-            {siteContent.site.invitationHomeLabel}
+            {neutral.home}
           </Link>
         </section>
       </main>
@@ -88,6 +95,8 @@ export default function InvitationPage({ token }: { token: string }) {
   }
 
   const heroLayout = invitation.wedding.content.design.style?.heroLayout;
+  // Events show their own date and title wherever a wedding shows its date and names.
+  const site = forDisplay(invitation.wedding);
 
   return (
     <main
@@ -96,8 +105,8 @@ export default function InvitationPage({ token }: { token: string }) {
     >
       <Effects
         style={invitation.wedding.content.design.style}
-        names={[invitation.wedding.groomName, invitation.wedding.brideName]}
-        date={invitation.wedding.weddingDate}
+        names={displayNames(site)}
+        date={site.weddingDate}
         greeting={invitation.guest.greeting}
         music={invitation.wedding.content.music.url}
       />
@@ -106,11 +115,11 @@ export default function InvitationPage({ token }: { token: string }) {
           <HeroLayout layout={heroLayout} />
         </LoadedWeddingProvider>
       )}
-      <Invitation greeting={invitation.guest.greeting} wedding={invitation.wedding} personalized />
+      <Invitation greeting={invitation.guest.greeting} guestName={invitation.guest.guestName} wedding={invitation.wedding} personalized />
       <GuestActions invitation={invitation} token={token} />
-      {invitation.wedding.weddingDate && (
+      {site.weddingDate && (
         <div className="px-5 pt-14">
-          <MonthCalendar date={new Date(`${invitation.wedding.weddingDate}T00:00:00`)} />
+          <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} />
         </div>
       )}
       <Schedule schedule={invitation.wedding.content.schedule} />

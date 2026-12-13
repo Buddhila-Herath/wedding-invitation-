@@ -4,6 +4,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
+import { displayNames } from "@/lib/wedding/events";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -14,6 +15,7 @@ export default function Footer() {
   const footerRef = useRef<HTMLElement>(null);
   const wedding = useWedding();
   const content = useWeddingContent();
+  const names = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
   const animationsEnabled = useWeddingAnimationsEnabled();
 
   useGSAP(
@@ -61,9 +63,13 @@ export default function Footer() {
             </p>
 
             <h2 className="font-heading text-4xl font-medium text-[color:var(--w-text,#222222)] md:text-5xl">
-              {wedding?.groomName || content.couple.groomRole}{" "}
-              <span className="font-script text-[color:var(--w-accent,#D4AF37)]">&</span>{" "}
-              {wedding?.brideName || content.couple.brideRole}
+              {names[0]}
+              {names.length > 1 && (
+                <>
+                  {" "}<span className="font-script text-[color:var(--w-accent,#D4AF37)]">&</span>{" "}
+                  {names[1]}
+                </>
+              )}
             </h2>
 
             <p className="mt-3 font-body text-[10px] uppercase tracking-[0.25em] text-gray-500">
@@ -185,7 +191,7 @@ export default function Footer() {
         <div className="footer-content flex flex-col items-center justify-between gap-5 text-center md:flex-row">
 
           <p className="font-body text-[10px] tracking-wide text-gray-500">
-            © {wedding?.weddingDate.slice(0, 4) ?? ""} {wedding ? `${wedding.groomName} & ${wedding.brideName}` : `${content.couple.groomRole} & ${content.couple.brideRole}`}. {content.footer.copyrightSuffix}
+            © {wedding?.weddingDate?.slice(0, 4) ?? ""} {names.join(" & ")}. {content.footer.copyrightSuffix}
           </p>
 
           <p className="font-body text-[10px] tracking-wide text-gray-500">

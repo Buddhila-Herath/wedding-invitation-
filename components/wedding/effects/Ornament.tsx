@@ -73,6 +73,22 @@ function Art({ kind }: { kind: NonNullable<WeddingStyle["ornament"]> }) {
       </g>
     </svg>
   );
+  if (kind === "stars") return (
+    <svg viewBox="0 0 150 150" preserveAspectRatio="xMinYMin meet" className="h-full w-full">
+      {[[22, 24, 9], [58, 14, 5], [16, 64, 6], [44, 48, 4], [86, 26, 3.5], [26, 100, 3.5], [70, 56, 2.5]].map(([x, y, r]) => (
+        <path key={`${x}${y}`} d={`M${x} ${y - r * 2} Q${x} ${y} ${x + r * 2} ${y} Q${x} ${y} ${x} ${y + r * 2} Q${x} ${y} ${x - r * 2} ${y} Q${x} ${y} ${x} ${y - r * 2}Z`} fill={x === 22 ? accent : mid} />
+      ))}
+      <path d="M0 4 Q60 10 120 0" stroke={pale} strokeWidth="1" fill="none" />
+    </svg>
+  );
+  if (kind === "frame") return (
+    <svg viewBox="0 0 150 150" preserveAspectRatio="xMinYMin meet" className="h-full w-full" fill="none" stroke={accent}>
+      <path d="M10 140 V10 H140" strokeWidth="1.2" />
+      <path d="M18 120 V18 H120" strokeWidth="0.6" />
+      <rect x="6" y="6" width="8" height="8" fill={accent} stroke="none" transform="rotate(45 10 10)" />
+      <path d="M30 18 H60 M18 30 V60" strokeWidth="2.5" />
+    </svg>
+  );
   return (
     <svg viewBox="0 0 150 150" preserveAspectRatio="xMinYMin meet" className="h-full w-full" fill="none" stroke={accent}>
       {[8, 18, 28].map((inset) => <path key={inset} d={`M${inset} 140 V${inset + 22} L${inset + 22} ${inset} H140`} strokeWidth={inset === 18 ? 2 : 0.8} />)}

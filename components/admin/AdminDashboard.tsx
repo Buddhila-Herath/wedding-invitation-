@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Copy, Heart, LayoutTemplate, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, Users, X } from "lucide-react";
+import { Copy, Heart, LayoutTemplate, LogOut, MessageCircle, Plus, Settings2, ShieldCheck, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import GuestEditor from "@/components/admin/GuestEditor";
 import GuestImport from "@/components/admin/GuestImport";
@@ -14,6 +14,9 @@ import { request } from "@/lib/api-client";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { internationalNumber, whatsAppUrl } from "@/lib/guests/share";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useStatusToasts } from "@/components/ui/Toast";
+import { editableSite } from "@/lib/wedding/events";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
   loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
@@ -43,6 +46,7 @@ export default function AdminDashboard({
   weddingId: string;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [section, setSection] = useState<"guests" | "wedding">("guests");
   const [guests, setGuests] = useState<Guest[]>([]);
   const [guestTotal, setGuestTotal] = useState(0);
@@ -53,6 +57,8 @@ export default function AdminDashboard({
   const [savingWedding, setSavingWedding] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [guestsVersion, setGuestsVersion] = useState(0);
+  useStatusToasts(error, notice);
   const [query, setQuery] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
@@ -202,6 +208,7 @@ export default function AdminDashboard({
         setNotice("Guest added. Copy this invitation link now; it cannot be retrieved later." + (email === "sent" ? " The invitation was emailed too." : email === "failed" ? " The email could not be sent, so share the link yourself." : ""));
       }
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save guest.");
       throw saveError;
@@ -218,26 +225,28 @@ export default function AdminDashboard({
       });
       setNotice(`Invitation ${action === "revoke" ? "revoked" : "reactivated"}.`);
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Unable to update invitation.");
     }
   }
 
   async function deleteGuest(guest: Guest) {
-    if (!window.confirm(`Permanently delete the invitation for ${guestName(guest)}?`)) return;
+    if (!(await confirm({ title: "Delete this invitation?", message: `The invitation for ${guestName(guest)} will be deleted for good.`, confirmLabel: "Delete", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {
       await request<null>(`/api/admin/guests/${guest.id}?weddingId=${encodeURIComponent(weddingId)}`, { method: "DELETE" });
       setNotice("Guest and invitation deleted.");
       await loadGuests();
+      setGuestsVersion((current) => current + 1);
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete guest.");
     }
   }
 
   async function createNewLink(guest: Guest) {
-    if (!window.confirm(`Create a new link for ${guestName(guest)}? The old link will stop working.`)) return;
+    if (!(await confirm({ title: "Make a new link?", message: `${guestName(guest)} gets a new link. The old link will stop working.`, confirmLabel: "Make new link", tone: "danger" }))) return;
     setError("");
     setNotice("");
     try {
@@ -277,7 +286,7 @@ export default function AdminDashboard({
     try {
       await request<{ wedding: Wedding }>(`/api/admin/weddings/${encodeURIComponent(weddingId)}`, {
         method: "PUT",
-        body: JSON.stringify(wedding),
+        body: JSON.stringify(editableSite(wedding)),
       });
       setHasWedding(true);
       setNotice("Wedding details saved.");
@@ -306,7 +315,7 @@ export default function AdminDashboard({
               <Heart size={19} aria-hidden="true" />
             </span>
             <span>
-              <span className="block font-serif text-lg leading-tight">Wedding dashboard</span>
+              <span className="block font-serif text-lg leading-tight">Invitation site dashboard</span>
               <span className="text-xs text-[#81796C]">Private admin area</span>
             </span>
           </Link>
@@ -315,7 +324,7 @@ export default function AdminDashboard({
               className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white"
               href="/admin/weddings"
             >
-              Wedding sites
+              Invitation sites
             </Link>
             <Link
               className="hidden items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white sm:inline-flex"
@@ -393,22 +402,6 @@ export default function AdminDashboard({
           </button>
         </nav>
 
-        {error && (
-          <div className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-            <span>{error}</span>
-            <button aria-label="Dismiss error" onClick={() => setError("")} type="button">
-              <X size={17} />
-            </button>
-          </div>
-        )}
-        {notice && (
-          <div className="mb-5 flex items-start justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-            <span>{notice}</span>
-            <button aria-label="Dismiss notice" onClick={() => setNotice("")} type="button">
-              <X size={17} />
-            </button>
-          </div>
-        )}
         {invitationUrl && (
           <div className="mb-5 rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4 sm:p-5">
             <p className="mb-2 text-sm font-semibold">Invitation link — copy and save this now</p>
@@ -446,11 +439,11 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {section === "guests" && <GuestImport onImported={loadGuests} wedding={wedding} weddingId={weddingId} />}
+        {section === "guests" && <GuestImport onImported={async () => { await loadGuests(); setGuestsVersion((current) => current + 1); }} wedding={wedding} weddingId={weddingId} />}
 
         {section === "guests" && (
           <div className="mb-5">
-            <SendInvitations onSent={() => void loadGuests()} url={`/api/admin/guests/send?weddingId=${encodeURIComponent(weddingId)}`} />
+            <SendInvitations onSent={() => void loadGuests()} refreshKey={guestsVersion} url={`/api/admin/guests/send?weddingId=${encodeURIComponent(weddingId)}`} />
           </div>
         )}
 

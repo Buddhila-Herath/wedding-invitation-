@@ -121,8 +121,7 @@ test("spreadsheet import reads quoted, semicolon and exported files", async () =
 
 test("every built-in template, including its animation settings, is valid", async () => {
   const { weddingTemplateSchema } = await import("../lib/validations/template.ts");
-  const source = await (await import("node:fs/promises")).readFile(new URL("../lib/wedding/default-templates.ts", import.meta.url), "utf8");
-  const templates = JSON.parse(source.slice(source.indexOf("= [") + 2).trim().replace(/;$/, ""));
+  const { DEFAULT_WEDDING_TEMPLATES: templates } = await import("../lib/wedding/default-templates.ts");
   assert.equal(new Set(templates.map((template) => template.id)).size, templates.length);
   for (const template of templates) assert.ok(weddingTemplateSchema.safeParse(template).success, template.id);
   assert.equal(weddingTemplateSchema.safeParse({ ...templates[0], style: { cover: "explode" } }).success, false);
@@ -137,4 +136,37 @@ test("authenticator codes match the RFC 6238 test vector and refuse replays", as
   assert.equal(matchTotp(secret, "287082", 1, now), null, "a used step must not work twice");
   assert.equal(matchTotp(secret, "123456", 0, now), null);
   assert.equal(matchTotp(secret, "28708", 0, now), null);
+});
+
+test("wedding times and dress codes read and write cleanly", async () => {
+  const { parseTime, formatTime, toClockInput, fromClockInput } = await import("../lib/wedding/time.ts");
+  assert.deepEqual(parseTime("4:30 PM"), { hour: 4, minute: 30, period: "PM" });
+  assert.deepEqual(parseTime("16:05"), { hour: 4, minute: 5, period: "PM" });
+  assert.deepEqual(parseTime("23"), { hour: 11, minute: 0, period: "PM" });
+  assert.deepEqual(parseTime("12 am"), { hour: 12, minute: 0, period: "AM" });
+  for (const bad of ["", "soon", "25:00", "13 pm", "4:75"]) assert.equal(parseTime(bad), null, bad);
+  assert.equal(formatTime({ hour: 9, minute: 5, period: "AM" }), "9:05 AM");
+  assert.equal(toClockInput({ hour: 12, minute: 0, period: "AM" }), "00:00");
+  assert.equal(toClockInput({ hour: 4, minute: 30, period: "PM" }), "16:30");
+  assert.deepEqual(fromClockInput("00:15"), { hour: 12, minute: 15, period: "AM" });
+
+  const { parseDressCode, formatDressCode } = await import("../lib/wedding/dress-code.ts");
+  const cases = [
+    { style: "Formal", custom: "", colors: ["Ivory", "Gold"] },
+    { style: "Other", custom: "Garden party", colors: [] },
+    { style: "", custom: "", colors: ["Teal"] },
+    { style: "", custom: "", colors: [] },
+  ];
+  for (const code of cases) assert.deepEqual(parseDressCode(formatDressCode(code)), code);
+  assert.equal(formatDressCode(cases[0]), "Formal · Colours: Ivory, Gold");
+  assert.deepEqual(parseDressCode("Black tie and bow ties"), { style: "Other", custom: "Black tie and bow ties", colors: [] });
+});
+
+test("every free-text wedding field refuses markup", async () => {
+  const { weddingInputSchema } = await import("../lib/validations/wedding.ts");
+  const ok = { groomName: "A", brideName: "B", weddingDate: "", weddingTime: "4:00 PM", venueName: "", venueAddress: "", googleMapsUrl: "", dressCode: "Formal · Colours: Ivory", weddingDescription: "Join us!", content: DEFAULT_WEDDING_CONTENT };
+  assert.equal(weddingInputSchema.safeParse(ok).success, true);
+  for (const field of ["groomName", "brideName", "weddingTime", "venueName", "venueAddress", "dressCode", "weddingDescription"]) {
+    assert.equal(weddingInputSchema.safeParse({ ...ok, [field]: "<script>alert(1)</script>" }).success, false, field);
+  }
 });

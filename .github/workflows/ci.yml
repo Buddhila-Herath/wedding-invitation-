@@ -26,6 +26,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The live-notification server is its own package; its test needs these.
+      - run: npm ci --prefix realtime-server
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

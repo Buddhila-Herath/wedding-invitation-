@@ -1,4 +1,10 @@
-import { randomBytes } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import webpush from "web-push";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import mongoose from "mongoose";
@@ -16,6 +22,8 @@ const email = `admin-${randomBytes(6).toString("hex")}@example.test`;
 let password = `Test-${randomBytes(18).toString("base64url")}!`;
 const secret = randomBytes(48).toString("base64url");
 let server;
+let realtimeServer;
+const realtimeSecret = randomBytes(36).toString("base64url");
 let sessionCookie = "";
 let serverOutput = "";
 
@@ -70,6 +78,28 @@ async function expectStatus(path, options, status) {
 }
 
 const port = await getFreePort();
+const realtimePort = await getFreePort();
+
+// A fake browser push service (HTTPS with a throwaway certificate) that records what the app sends.
+const pushDir = mkdtempSync(join(tmpdir(), "wi-push-"));
+execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-days", "1", "-keyout", join(pushDir, "key.pem"), "-out", join(pushDir, "cert.pem")], { stdio: "ignore" });
+const pushed = [];
+const pushService = createHttpsServer({ key: readFileSync(join(pushDir, "key.pem")), cert: readFileSync(join(pushDir, "cert.pem")) }, (req, res) => {
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
+  req.on("end", () => {
+    pushed.push({ path: req.url, headers: req.headers, size: Buffer.concat(chunks).length });
+    res.writeHead(req.url === "/gone-device" ? 410 : 201).end();
+  });
+});
+await new Promise((resolve) => pushService.listen(0, "127.0.0.1", resolve));
+const pushHost = `localhost:${pushService.address().port}`;
+const vapid = webpush.generateVAPIDKeys();
+const deviceKeys = () => {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return { p256dh: ecdh.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
+};
 const baseUrl = `http://localhost:${port}`;
 const appEnv = {
   ...process.env,
@@ -88,9 +118,24 @@ const appEnv = {
   NODE_OPTIONS: "--import ./scripts/fake-senders.mjs",
   SEND_DAILY_CAP: "6",
   LOGIN_ATTEMPT_LIMIT: "60",
+  // Live notifications through our own WebSocket server.
+  REALTIME_PROVIDER: "ws",
+  REALTIME_SERVER_URL: `http://127.0.0.1:${realtimePort}`,
+  REALTIME_SERVER_SECRET: realtimeSecret,
+  // Web push to the fake push service above (its certificate is self-signed, so TLS checks are off for this test server only).
+  VAPID_PUBLIC_KEY: vapid.publicKey,
+  VAPID_PRIVATE_KEY: vapid.privateKey,
+  VAPID_SUBJECT: "mailto:test@example.test",
+  PUSH_TEST_HOSTS: pushHost,
+  NODE_TLS_REJECT_UNAUTHORIZED: "0",
 };
 
 try {
+  realtimeServer = spawn(process.execPath, ["realtime-server/server.mjs"], { env: { ...process.env, REALTIME_SERVER_SECRET: realtimeSecret, PORT: String(realtimePort) }, stdio: ["ignore", "pipe", "pipe"] });
+  await new Promise((resolve, reject) => {
+    realtimeServer.stdout.on("data", (chunk) => { if (String(chunk).includes("listening")) resolve(); });
+    realtimeServer.on("exit", (code) => reject(new Error(`Realtime server exited (${code}).`)));
+  });
   await run(process.execPath, ["scripts/create-admin.mjs"], appEnv);
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     env: appEnv,
@@ -207,7 +252,7 @@ try {
   }
   const familyInvitation = await expectStatus(`/api/invitations/${familyToken}`, { authenticated: false }, 200);
   const individualInvitation = await expectStatus(`/api/invitations/${individualToken}`, { authenticated: false }, 200);
-  if (familyInvitation.data.guest.greeting !== "Dear Mahesh and Family," ||
+  if (familyInvitation.data.guest.greeting !== "Dear Perera Family," ||
       individualInvitation.data.guest.greeting !== "Dear Nina,") {
     throw new Error("Family or individual invitation greeting failed.");
   }
@@ -512,7 +557,7 @@ try {
   }
   for (const page of ["/admin/security", "/admin/weddings", "/admin/templates", "/admin/weddings/primary"]) {
     const html = await (await fetch(`${baseUrl}${page}`)).text();
-    assert(/NEXT_REDIRECT|[/]admin[/]login/.test(html) && !/Two-step sign-in|Client wedding sites|Template library|Guest list/.test(html), `${page} served admin content (or no redirect) to a visitor.`);
+    assert(/NEXT_REDIRECT|[/]admin[/]login/.test(html) && !/Two-step sign-in|Client invitation sites|Client wedding sites|Template library|Guest list/.test(html), `${page} served admin content (or no redirect) to a visitor.`);
   }
 
   // 12. Headers and script policy.
@@ -688,11 +733,485 @@ try {
   const floods = await Promise.all(Array.from({ length: 160 }, () => fetch(`${baseUrl}/api/invitations/${rlToken}`).then((response) => response.status)));
   assert(floods.includes(429) && floods.includes(200), "Flooding the invitation endpoint was not limited.");
 
+  // ---- Couple accounts, template payments and approval (Phase A) ----
+  async function coupleCall(jar, path, { method = "GET", data, raw, type, origin = baseUrl } = {}) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(origin ? { origin } : {}),
+        ...(data !== undefined ? { "content-type": "application/json" } : raw ? { "content-type": type ?? "application/octet-stream" } : {}),
+        ...(jar.cookie ? { cookie: jar.cookie } : {}),
+      },
+      body: data !== undefined ? JSON.stringify(data) : raw,
+    });
+    const access = response.headers.getSetCookie().find((line) => line.startsWith("__Host-wedding_couple_access="));
+    if (access) jar.cookie = access.split(";")[0];
+    const isJson = (response.headers.get("content-type") ?? "").includes("json");
+    return { status: response.status, payload: isJson ? await response.json() : null, response };
+  }
+  async function coupleExpect(jar, path, options, status, label) {
+    const result = await coupleCall(jar, path, options);
+    if (result.status !== status) throw new Error(`${label}: expected HTTP ${status}, received ${result.status} ${JSON.stringify(result.payload)}`);
+    return result;
+  }
+  const acctPassword = `Couple-${randomBytes(9).toString("base64url")}9`;
+  const acctA = { cookie: "" };
+  const acctB = { cookie: "" };
+  const nobody = { cookie: "" };
+  const acctSignup = (name) => ({ groomName: `${name} Groom`, brideName: `${name} Bride`, email: `${name.toLowerCase()}-${randomBytes(4).toString("hex")}@example.test`, password: acctPassword, confirmPassword: acctPassword, phone: "+94 77 123 4567" });
+  const signupA = acctSignup("Kasun");
+  const signupB = acctSignup("Sandun");
+
+  await coupleExpect(nobody, "/api/account", {}, 401, "anonymous account read");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: signupA, origin: "https://evil.example" }, 403, "cross-site sign-up");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, password: "weak", confirmPassword: "weak" } }, 400, "weak password");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, groomName: "<img src=x onerror=alert(1)>" } }, 400, "markup in name");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...signupA, isAdmin: true } }, 400, "mass assignment");
+  const acctRegistered = await coupleExpect(acctA, "/api/couple-auth/register", { method: "POST", data: signupA }, 201, "couple A sign-up");
+  if (!acctA.cookie || JSON.stringify(acctRegistered.payload).includes("password")) throw new Error("Sign-up did not start a session or leaked a password.");
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: signupA }, 409, "duplicate email");
+  await coupleExpect(acctB, "/api/couple-auth/register", { method: "POST", data: signupB }, 201, "couple B sign-up");
+
+  // A couple cookie is not an admin cookie.
+  const acctCrossRole = await fetch(`${baseUrl}/api/admin/payments`, { headers: { cookie: acctA.cookie } });
+  if (acctCrossRole.status !== 401) throw new Error("A couple session was accepted by an admin route.");
+
+  // Every built-in wedding template is sold at LKR 8,000 until the admin changes it; none is free by default.
+  const builtInWeddings = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.filter((item) => item.category === "wedding");
+  if (builtInWeddings.length !== 12 || builtInWeddings.some((item) => item.price !== 8000)) throw new Error(`Built-in wedding prices: ${JSON.stringify(builtInWeddings.map((item) => [item.id, item.price]))}`);
+
+  // Price the template, then pick it.
+  const acctPriced = await expectStatus("/api/admin/templates/royal-maroon", { method: "PUT", data: { name: "Royal Maroon", description: "Paid", theme: "classic", sections: ["hero", "details", "invitation"], category: "Traditional", price: 15000 } }, 200);
+  if (acctPriced.data.template.price !== 15000) throw new Error("Template price was not saved.");
+  await expectStatus("/api/admin/payment-settings", { method: "PUT", data: { accountName: "Wedding Studio", bankName: "Test Bank", accountNumber: "1234-5678", branch: "Kandy", instructions: "Use your names as the reference.", currency: "LKR" } }, 200);
+  const acctPublicTemplates = await (await fetch(`${baseUrl}/api/templates`)).json();
+  if (acctPublicTemplates.data.templates.find((item) => item.id === "royal-maroon")?.price !== 15000) throw new Error("Public gallery does not show the price.");
+
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.4\n") }, 400, "receipt before choosing a template");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "no-such-template" } }, 404, "unknown template");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 201, "choose template");
+  let acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account read")).payload.data;
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 404) throw new Error("An unpaid draft site is visible to the public.");
+  if (acctViewA.wedding.accessStatus !== "draft" || acctViewA.template.price !== 15000 || acctViewA.bank.accountNumber !== "1234-5678") throw new Error("Draft wedding, price or bank details missing.");
+
+  // Uploads: wrong types and scripted PDFs are refused; a real photo is accepted.
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("<html><script>alert(1)</script></html>") }, 415, "html receipt");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.from("%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>") }, 415, "scripted pdf");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: Buffer.alloc(6 * 1024 * 1024, 1) }, 413, "oversized receipt");
+  // Push notifications: devices register for the signed-in person only, and only with real push services.
+  const keyInfo = await (await fetch(`${baseUrl}/api/push/key`)).json();
+  if (!keyInfo.data.enabled || keyInfo.data.publicKey !== vapid.publicKey) throw new Error("The push key is not published.");
+  const device = (path) => ({ endpoint: `https://${pushHost}${path}`, expirationTime: null, keys: deviceKeys() });
+  await coupleExpect({ cookie: "" }, "/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/x") } }, 401, "push without signing in");
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/x") } }, 401, "couple subscribing as admin");
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: { ...device("/x"), endpoint: "https://169.254.169.254/latest/meta-data" } } }, 400);
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: { ...device("/x"), endpoint: "https://internal.example/hook" } } }, 400);
+  await expectStatus("/api/push/subscribe", { method: "POST", data: { as: "admin", subscription: device("/admin-device") } }, 201);
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "couple", subscription: device("/couple-device") } }, 201, "couple device");
+  await coupleExpect(acctA, "/api/push/subscribe", { method: "POST", data: { as: "couple", subscription: device("/gone-device") } }, 201, "couple old device");
+  await coupleExpect(acctB, "/api/push/subscribe", { method: "DELETE", data: { endpoint: `https://${pushHost}/couple-device` } }, 200, "other couple removing a device");
+  const waitForPush = async (path) => {
+    for (let i = 0; i < 50 && !pushed.some((item) => item.path === path); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const found = pushed.find((item) => item.path === path);
+    if (!found) throw new Error(`No push notification reached ${path}.`);
+    if (!/^vapid t=/.test(found.headers.authorization ?? "") || found.headers["content-encoding"] !== "aes128gcm" || !found.size) throw new Error("Push was not signed and encrypted.");
+    return found;
+  };
+
+  // Live notifications: the admin dashboard and the couple dashboard each listen on their own channel only.
+  async function listenWith(cookie, as = "") {
+    const ticket = await (await fetch(`${baseUrl}/api/realtime/token${as}`, { headers: { cookie } })).json();
+    if (ticket.data?.provider !== "ws") throw new Error(`Expected a WebSocket ticket, got ${JSON.stringify(ticket)}`);
+    return new Promise((resolve, reject) => {
+      const socket = new WebSocket(ticket.data.url);
+      const received = [];
+      socket.onmessage = (message) => { const parsed = JSON.parse(message.data); if (parsed.event === "ready") resolve({ socket, received, channel: ticket.data.channel }); else received.push(parsed); };
+      socket.onerror = () => reject(new Error("Realtime connection refused."));
+    });
+  }
+  const waitFor = async (listener, event) => {
+    for (let i = 0; i < 50 && !listener.received.some((item) => item.event === event); i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    const found = listener.received.find((item) => item.event === event);
+    if (!found) throw new Error(`Live event ${event} never arrived on ${listener.channel}.`);
+    return found;
+  };
+  if ((await fetch(`${baseUrl}/api/realtime/token`)).status !== 401) throw new Error("A live ticket was issued without signing in.");
+  const adminLive = await listenWith(sessionCookie);
+  const coupleLive = await listenWith(acctA.cookie, "?as=couple");
+  if (adminLive.channel !== "admin" || !/^couple-/.test(coupleLive.channel)) throw new Error("Live channels were not assigned by role.");
+  const coupleAsAdmin = await (await fetch(`${baseUrl}/api/realtime/token`, { headers: { cookie: acctA.cookie } })).json();
+  if (coupleAsAdmin.data.channel === "admin") throw new Error("A couple was given the admin channel.");
+
+  const acctReceiptPhoto = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#ffffff" } }).jpeg().toBuffer();
+  const acctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "receipt upload");
+  if (acctSubmitted.payload.data.payment.status !== "pending" || acctSubmitted.payload.data.payment.amount !== 15000) throw new Error("Payment request was not created as pending with the template price.");
+  await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 409, "secondPay receipt while pending");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "template change while pending");
+
+  // Admin sees it; the other couple cannot.
+  const pendingList = await expectStatus("/api/admin/payments?status=pending", {}, 200);
+  const payA = pendingList.data.payments.find((item) => item.couple?.email === signupA.email);
+  if (!payA || pendingList.data.pendingCount < 1) throw new Error("Admin payments list does not show the new receipt.");
+  const receiptRes = await fetch(`${baseUrl}${payA.receiptUrl}`, { headers: { cookie: sessionCookie } });
+  if (receiptRes.status !== 200 || receiptRes.headers.get("content-type") !== "image/jpeg" || !/sandbox/.test(receiptRes.headers.get("content-security-policy") ?? "")) throw new Error("Admin cannot view the receipt safely.");
+  const acctAnonReceipt = await fetch(`${baseUrl}${payA.receiptUrl}`);
+  if (acctAnonReceipt.status !== 401) throw new Error("Receipt is visible without signing in.");
+  const acctAdminReceipt = await fetch(`${baseUrl}${payA.receiptUrl}`, { headers: { cookie: acctB.cookie } });
+  if (acctAdminReceipt.status !== 401) throw new Error("A couple can read receipts through the admin route.");
+
+  // Reject needs a reason; then the couple can resubmit.
+  await expectStatus(`/api/admin/payments/${payA.id}/reject`, { method: "POST", data: { note: "" } }, 400);
+  await expectStatus(`/api/admin/payments/${payA.id}/reject`, { method: "POST", data: { note: "Amount does not match" } }, 200);
+  await expectStatus(`/api/admin/payments/${payA.id}/approve`, { method: "POST", data: {} }, 409);
+  acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account after reject")).payload.data;
+  if (acctViewA.payment.status !== "rejected" || acctViewA.payment.adminNote !== "Amount does not match" || acctViewA.wedding.accessStatus !== "draft") throw new Error("Rejection was not shown to the couple.");
+  const reacctSubmitted = await coupleExpect(acctA, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "resubmit");
+  if (!reacctSubmitted.payload.data.resubmitted) throw new Error("Resubmission was not marked.");
+  const submittedEvent = await waitFor(adminLive, "payment.submitted");
+  if (submittedEvent.data.couple !== `${signupA.groomName} & ${signupA.brideName}` || submittedEvent.data.template !== "Royal Maroon") throw new Error("The admin's live payment event has the wrong details.");
+  await waitFor(coupleLive, "payment.rejected");
+  await waitFor(adminLive, "payment.resubmitted");
+  if (coupleLive.received.some((item) => item.event.startsWith("payment.submitted")) || adminLive.received.some((item) => item.event === "payment.rejected")) throw new Error("A live event reached the wrong channel.");
+  const secondPay = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === signupA.email);
+
+  // Approving twice at the same time approves once.
+  const approvalsLive = coupleLive.received.length;
+  const acctApprovals = await Promise.all([1, 2].map(() => request(`/api/admin/payments/${secondPay.id}/approve`, { method: "POST", data: { note: "Thanks" } })));
+  if (acctApprovals.filter((item) => item.response.status === 200).length !== 1) throw new Error("A payment could be approved twice.");
+  acctViewA = (await coupleExpect(acctA, "/api/account", {}, 200, "account after approve")).payload.data;
+  if (acctViewA.wedding.accessStatus !== "active" || acctViewA.payment.status !== "approved") throw new Error("Approval did not unlock the wedding.");
+  const approvedEvent = await waitFor(coupleLive, "payment.approved");
+  if (approvedEvent.data.template !== "Royal Maroon" || coupleLive.received.slice(approvalsLive).filter((item) => item.event === "payment.approved").length !== 1) throw new Error("The couple's approval event was wrong or sent twice.");
+  adminLive.socket.close();
+  coupleLive.socket.close();
+  await waitForPush("/admin-device");
+  if (pushed.some((item) => item.path === "/admin-device" && item.headers.authorization === undefined)) throw new Error("Unsigned push.");
+  await waitForPush("/couple-device"); // another couple's DELETE did not remove it
+  await waitForPush("/gone-device");
+  await mongoose.connect(testUri);
+  const devices = await mongoose.connection.db.collection("pushsubscriptions").find().toArray();
+  await mongoose.disconnect();
+  if (devices.some((item) => item.endpoint.endsWith("/gone-device"))) throw new Error("A device the push service reported as gone was kept.");
+  if (devices.find((item) => item.endpoint.endsWith("/admin-device"))?.ownerType !== "admin") throw new Error("The admin device was saved with the wrong owner.");
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("An approved site is not public.");
+  await coupleExpect(acctA, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "re-pick after approval");
+
+  // Tenant isolation: couple B sees only their own (empty) account and cannot read A's receipt.
+  const acctViewB = (await coupleExpect(acctB, "/api/account", {}, 200, "couple B account")).payload.data;
+  if (acctViewB.wedding || acctViewB.payment) throw new Error("Couple B can see another couple's wedding or payment.");
+  await coupleExpect(acctB, `/api/account/receipts/${randomBytes(16).toString("hex").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5")}`, {}, 404, "unknown receipt");
+
+  // ---- Couple account dashboard: guests and website editing (Phase B) ----
+  const meWedding = (await coupleExpect(acctA, "/api/couple/me/wedding", {}, 200, "couple reads own wedding")).payload.data.wedding;
+  if (meWedding.templateId !== "royal-maroon") throw new Error("Couple wedding does not use the purchased template.");
+  await coupleExpect({ cookie: "" }, "/api/couple/me", {}, 404, "me without a session");
+  await coupleExpect({ cookie: "" }, "/api/couple/me/wedding", {}, 403, "edit without a session");
+  const meEdited = { ...meWedding, templateId: "classic-gold", venueName: "Earl's Regency, Kandy", weddingDate: "2027-03-14",
+    content: { ...meWedding.content, design: { ...meWedding.content.design, sections: ["hero"], template: "rose", style: { ...meWedding.content.design.style, accentColor: "#123456" } } } };
+  const meSaved = (await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: meEdited }, 200, "couple saves website")).payload.data.wedding;
+  if (meSaved.venueName !== "Earl's Regency, Kandy" || meSaved.templateId !== "royal-maroon") throw new Error("Couple save did not keep the details or let the template change.");
+  if (meSaved.content.design.sections.join() !== meWedding.content.design.sections.join() || meSaved.content.design.template !== meWedding.content.design.template) throw new Error("Couple changed the admin's section layout.");
+  if (meSaved.content.design.style.accentColor !== "#123456") throw new Error("Couple style change was not meSaved.");
+  await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: { ...meEdited, groomName: "<script>alert(1)</script>" } }, 400, "markup in couple save");
+  // Built-in wedding templates cost LKR 8,000, so a paid site cannot hop to another one for free.
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "lotus-saffron" } }, 402, "switch to another paid wedding template");
+  // Only a price the admin deliberately sets to zero makes a template free.
+  await expectStatus("/api/admin/templates/midnight-blue", { method: "PUT", data: { name: "Midnight Blue", description: "", theme: "classic", sections: ["hero"], price: 0 } }, 200);
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "midnight-blue" } }, 200, "switch to a template the admin made free");
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "royal-maroon" } }, 200, "switch back to the purchased template");
+  await expectStatus("/api/admin/templates/midnight-blue", { method: "PUT", data: { name: "Midnight Blue", description: "", theme: "classic", sections: ["hero"], price: 9000 } }, 200);
+  await coupleExpect(acctA, "/api/couple/me", { method: "PATCH", data: { templateId: "midnight-blue" } }, 402, "switch to an unpaid template");
+
+  const mePhoto = await coupleExpect(acctA, "/api/couple/me/images", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "couple photo upload");
+  if (!/^\/api\/images\/[a-f0-9]{24}$/.test(mePhoto.payload.data.url)) throw new Error("Couple photo upload returned an unexpected URL.");
+  await coupleExpect(acctA, "/api/couple/me/images", { method: "POST", raw: Buffer.from("<svg onload=alert(1)>") }, 415, "couple svg upload");
+  await coupleExpect(acctA, "/api/couple/me/audio", { method: "POST", raw: Buffer.from("not audio") }, 415, "couple bad audio");
+
+  const meAddedGuest = await coupleExpect(acctA, "/api/couple/me", { method: "POST", data: { guestType: "individual", primaryGuestName: "Sandun", email: "", phone: "+94 71 000 0000" } }, 201, "couple adds a guest");
+  const meInviteUrl = new URL(meAddedGuest.payload.data.invitationUrl);
+  if (!/^\/invite\/[A-Za-z0-9_-]{43}$/.test(meInviteUrl.pathname)) throw new Error("Guest link has an unexpected form.");
+  const meImported = await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: "Name,Type,Phone\nSamantha,individual,+94 77 111 2222\nPerera,family," } }, 201, "couple imports guests");
+  if (meImported.payload.data.created.length !== 2) throw new Error(`Couple import added ${meImported.payload.data.created.length} guests instead of 2.`);
+  // Import preview: rows are checked and nothing is saved; then only the good rows are added.
+  const previewCsv = ["Name,Type,Email", "Kumari,individual,", "Ruwan,couple,", "Samantha,individual,", "Nadun,individual,bad-email"].join("\n");
+  const meBefore = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "count before preview")).payload.data.guests.length;
+  const mePreview = (await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv, mode: "preview" } }, 200, "import preview")).payload.data;
+  if (mePreview.ready !== 1 || mePreview.problems !== 2 || mePreview.duplicates !== 1) throw new Error(`Import preview counted wrong: ${JSON.stringify(mePreview)}`);
+  if (mePreview.rows.find((row) => row.row === 3)?.status !== "error" || mePreview.rows.find((row) => row.row === 4)?.status !== "duplicate") throw new Error("Import preview rows are wrong.");
+  if ((await coupleExpect(acctA, "/api/couple/me", {}, 200, "count after preview")).payload.data.guests.length !== meBefore) throw new Error("A preview saved guests.");
+  await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv } }, 400, "strict import with bad rows");
+  const meValid = (await coupleExpect(acctA, "/api/couple/me/import", { method: "POST", data: { csv: previewCsv, mode: "valid" } }, 201, "import valid rows")).payload.data;
+  if (meValid.created.length !== 1 || meValid.created[0].name !== "Kumari" || meValid.leftOut !== 2) throw new Error(`Valid-rows import was wrong: ${JSON.stringify(meValid)}`);
+
+  // A couple switches one guest's link off and on again; another couple cannot.
+  const kumari = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "find Kumari")).payload.data.guests.find((guest) => guest.primaryGuestName === "Kumari");
+  // (Whether the link itself opens is checked in the browser tests: this suite has used up the per-address invitation read limit.)
+  const kumariStatus = async () => (await coupleExpect(acctA, "/api/couple/me", {}, 200, "guest status")).payload.data.guests.find((guest) => guest.id === kumari.id).invitationStatus;
+  await coupleExpect(acctB, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 404, "blocked couple revoking another couple's guest");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST", origin: "https://evil.example" }, 403, "cross-site revoke");
+  await coupleExpect(acctA, `/api/couple/me/guests/ffffffffffffffffffffffff/revoke`, { method: "POST" }, 404, "unknown guest");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 200, "couple revokes a link");
+  if (await kumariStatus() !== "revoked") throw new Error("The link was not switched off.");
+  await coupleExpect(acctA, `/api/couple/me/guests/${kumari.id}/reactivate`, { method: "POST" }, 200, "couple switches the link on");
+  if (await kumariStatus() !== "active") throw new Error("The link was not switched on again.");
+
+  const meListed = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "couple lists guests")).payload.data;
+  if (meListed.guests.length !== 4) throw new Error("Couple guest list has the wrong number of guests.");
+  const meExported = await coupleCall(acctA, "/api/couple/me/export");
+  if (meExported.status !== 200 || !(await meExported.response.text()).includes("Samantha")) throw new Error("Couple export failed.");
+  // Another couple's session sees none of these guests.
+  await coupleExpect({ cookie: acctB.cookie }, "/api/couple/me", {}, 404, "blocked couple guest list");
+
+  // ---- Venue from a Google Maps link, suspend / reactivate, sending results (round 3) ----
+  const fullLink = "https://www.google.com/maps/place/Earl's+Regency+Hotel/@7.2906,80.6337,17z";
+  await coupleExpect({ cookie: "" }, "/api/maps/resolve", { method: "POST", data: { url: fullLink } }, 401, "map link check without signing in");
+  await coupleExpect(acctA, "/api/maps/resolve", { method: "POST", data: { url: "https://evil.example/maps" } }, 400, "non-Google link");
+  const resolved = (await coupleExpect(acctA, "/api/maps/resolve", { method: "POST", data: { url: fullLink } }, 200, "Google link")).payload.data;
+  if (resolved.point?.lat !== 7.2906 || resolved.place !== "Earl's Regency Hotel") throw new Error(`Map link read wrongly: ${JSON.stringify(resolved)}`);
+  const current = (await coupleExpect(acctA, "/api/couple/me/wedding", {}, 200, "wedding for map")).payload.data.wedding;
+  const withLink = (await coupleExpect(acctA, "/api/couple/me/wedding", { method: "PUT", data: { ...current, googleMapsUrl: fullLink, venueLatitude: null, venueLongitude: null } }, 200, "save with only a link")).payload.data.wedding;
+  if (withLink.venueLatitude !== 7.2906 || withLink.venueLongitude !== 80.6337) throw new Error("Saving only a Google Maps link did not set the map pin.");
+
+  // Sending invitations tells the couple how it went (push to their device here).
+  const pushesBeforeSend = pushed.filter((item) => item.path === "/couple-device").length;
+  const sandun = (await coupleExpect(acctA, "/api/couple/me", {}, 200, "guests for send")).payload.data.guests.find((guest) => guest.phone);
+  await coupleExpect(acctA, "/api/couple/me/send", { method: "POST", data: { ids: [sandun.id], channels: ["whatsapp"] } }, 200, "couple sends an invitation");
+  for (let i = 0; i < 50 && pushed.filter((item) => item.path === "/couple-device").length === pushesBeforeSend; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (pushed.filter((item) => item.path === "/couple-device").length === pushesBeforeSend) throw new Error("The couple was not told that sending finished.");
+
+  // The admin suspends a live site: hidden from everyone, the couple cannot manage it, until reactivated.
+  const weddingIdA = acctViewA.wedding.id;
+  await coupleExpect(acctA, `/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 401, "couple suspending");
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "deleted" } }, 400);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "active" } }, 409);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 200);
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "suspended" } }, 409);
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 404) throw new Error("A suspended site is still public.");
+  await coupleExpect(acctA, "/api/couple/me", {}, 404, "suspended couple guest list");
+  await coupleExpect(acctA, "/api/couple/me/wedding", {}, 403, "suspended couple editor");
+  if ((await coupleExpect(acctA, "/api/account", {}, 200, "suspended account")).payload.data.wedding.accessStatus !== "suspended") throw new Error("The couple does not see that the site is suspended.");
+  const listedSites = (await expectStatus("/api/admin/weddings", {}, 200)).data.weddings;
+  if (listedSites.find((item) => item.id === weddingIdA)?.accessStatus !== "suspended") throw new Error("The admin list does not show the suspended site.");
+  await expectStatus(`/api/admin/weddings/${weddingIdA}/status`, { method: "PATCH", data: { status: "active" } }, 200);
+  if ((await fetch(`${baseUrl}/api/wedding/${acctViewA.wedding.slug}`)).status !== 200) throw new Error("A reactivated site is not public.");
+  await coupleExpect(acctA, "/api/couple/me", {}, 200, "reactivated couple guest list");
+
+  // A free template unlocks at once.
+  await expectStatus("/api/admin/templates/free-test", { method: "PUT", data: { name: "Free Test", description: "", theme: "rose", sections: ["hero"], price: 0 } }, 200);
+  await coupleExpect(acctB, "/api/account/wedding", { method: "POST", data: { templateId: "free-test" } }, 201, "free template");
+  if ((await coupleExpect(acctB, "/api/account", {}, 200, "free account")).payload.data.wedding.accessStatus !== "active") throw new Error("A free template did not unlock straight away.");
+
+  // Blocking signs the couple out and stops sign-in.
+  const accountList = await expectStatus("/api/admin/couples", {}, 200);
+  const listedAcctB = accountList.data.couples.find((item) => item.email === signupB.email);
+  await expectStatus(`/api/admin/couples/${listedAcctB.id}`, { method: "PATCH", data: { status: "blocked" } }, 200);
+  await coupleExpect(acctB, "/api/account", {}, 401, "blocked couple session");
+  await coupleExpect({ cookie: "" }, "/api/couple-auth/login", { method: "POST", data: { email: signupB.email, password: acctPassword } }, 403, "blocked sign-in");
+  await coupleExpect({ cookie: "" }, "/api/couple-auth/login", { method: "POST", data: { email: signupA.email, password: "wrong-password-1" } }, 401, "wrong couple password");
+  const acctRelogin = { cookie: "" };
+  await coupleExpect(acctRelogin, "/api/couple-auth/login", { method: "POST", data: { email: signupA.email, password: acctPassword } }, 200, "couple sign-in");
+  await coupleExpect(acctRelogin, "/api/couple-auth/logout", { method: "POST" }, 200, "couple sign-out");
+  await coupleExpect(acctRelogin, "/api/account", {}, 401, "after sign-out");
+
+  // ---- Weddings and other events (multi-event phase) ----
+  // D5: an old style category is converted before it is saved.
+  if (acctPriced.data.template.category !== "wedding" || acctPriced.data.template.styleTag !== "Traditional" || acctPriced.data.template.eventType !== "wedding") throw new Error(`A legacy category was not converted on save: ${JSON.stringify(acctPriced.data.template)}`);
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("weddingtemplates").insertOne({ _id: "legacy-floral", name: "Legacy Floral", description: "", theme: "rose", sections: ["hero"], category: "Floral", price: 0 });
+  await mongoose.disconnect();
+  const migrate = (label) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--experimental-strip-types", "scripts/migrate-template-categories.mjs"], { env: { ...process.env, MONGODB_URI: testUri }, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { output += chunk; });
+    child.on("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`${label} failed: ${output}`)));
+  });
+  const firstMigration = await migrate("first migration");
+  if (!/converted: [1-9]/.test(firstMigration)) throw new Error(`The migration converted nothing: ${firstMigration}`);
+  const secondMigration = await migrate("second migration");
+  if (!/converted: 0\./.test(secondMigration)) throw new Error(`The migration is not idempotent: ${secondMigration}`);
+  const adminTemplates = (await expectStatus("/api/admin/templates", {}, 200)).data.templates;
+  const legacy = adminTemplates.find((item) => item.id === "legacy-floral");
+  if (legacy?.category !== "wedding" || legacy.styleTag !== "Floral") throw new Error("A migrated template lost its style label.");
+  if (adminTemplates.find((item) => item.id === "royal-maroon")?.activeSites !== 1) throw new Error("The admin template list does not count active sites.");
+
+  // The public gallery shows categories and the first non-wedding template.
+  const galleryTemplates = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates;
+  const birthdayTemplate = galleryTemplates.find((item) => item.id === "golden-birthday");
+  if (birthdayTemplate?.category !== "celebration" || birthdayTemplate.eventType !== "birthday") throw new Error("Golden Birthday is not in the public gallery as a Celebration / Birthday.");
+
+  // Event Organizer sign-up: a name, no groom or bride.
+  const organizer = (name) => ({ organizerName: name, email: `${name.toLowerCase().replace(/\W+/g, "-")}-${randomBytes(4).toString("hex")}@example.test`, password: acctPassword, confirmPassword: acctPassword });
+  const acctC = { cookie: "" };
+  const acctD = { cookie: "" };
+  const acctE = { cookie: "" };
+  await coupleExpect(nobody, "/api/couple-auth/register", { method: "POST", data: { ...organizer("Nadeesha"), groomName: "Only One" } }, 400, "one wedding name only");
+  await coupleExpect(acctC, "/api/couple-auth/register", { method: "POST", data: organizer("Nadeesha") }, 201, "organizer C sign-up");
+  await coupleExpect(acctD, "/api/couple-auth/register", { method: "POST", data: organizer("ABC Company") }, 201, "organizer D sign-up");
+  await coupleExpect(acctE, "/api/couple-auth/register", { method: "POST", data: organizer("කසුන් පෙරේරා") }, 201, "organizer E sign-up (Sinhala name)");
+
+  // Birthday journey: select → pay → approve → a Birthday workspace.
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday", eventType: "wedding" } }, 400, "client-sent event type on selection");
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday" } }, 201, "organizer selects Golden Birthday");
+  let viewC = (await coupleExpect(acctC, "/api/account", {}, 200, "organizer account")).payload.data;
+  if (viewC.wedding.eventType !== "birthday" || viewC.template.category !== "celebration" || viewC.template.eventType !== "birthday" || viewC.couple.displayName !== "Nadeesha") throw new Error(`The organizer's draft is not a Birthday: ${JSON.stringify(viewC)}`);
+  if (!/^birthday-[a-f0-9]{8}$/.test(viewC.wedding.slug)) throw new Error(`Unexpected event address: ${viewC.wedding.slug}`);
+  await coupleExpect(acctC, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "organizer receipt");
+  const payC = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === viewC.couple.email);
+  if (payC?.category !== "celebration" || payC.eventType !== "birthday" || payC.eventTypeName !== "Birthday" || payC.couple.name !== "Nadeesha" || payC.amount !== 8000) throw new Error(`The admin payment row lacks the event details: ${JSON.stringify(payC)}`);
+  await expectStatus(`/api/admin/payments/${payC.id}/approve`, { method: "POST", data: {} }, 200);
+  viewC = (await coupleExpect(acctC, "/api/account", {}, 200, "organizer after approval")).payload.data;
+  if (viewC.wedding.accessStatus !== "active" || viewC.wedding.eventType !== "birthday") throw new Error("Approval did not unlock a Birthday workspace.");
+
+  // The Birthday editor: event fields, no groom/bride; the event type cannot be changed.
+  const siteC = (await coupleExpect(acctC, "/api/couple/me/wedding", {}, 200, "organizer reads site")).payload.data.wedding;
+  if (siteC.eventType !== "birthday" || siteC.groomName || siteC.brideName) throw new Error("The Birthday site has wedding fields.");
+  const birthdayEdit = { ...siteC, eventTitle: "Nadeesha's 30th Birthday", hostName: "Nadeesha", eventDate: "2027-05-01", eventTime: "7:00 PM", contactName: "Nadeesha", contactPhone: "+94 77 555 1234", eventDescription: "Dinner and music." };
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventTitle: "" } }, 400, "birthday without a title");
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventType: "wedding" } }, 400, "organizer changes the event type");
+  for (const field of ["category", "price", "accessStatus", "coupleId"]) {
+    await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, [field]: field === "price" ? 0 : "active" } }, 400, `organizer sends ${field}`);
+  }
+  const savedC = (await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: birthdayEdit }, 200, "organizer saves Birthday details")).payload.data.wedding;
+  if (savedC.eventType !== "birthday" || savedC.eventTitle !== "Nadeesha's 30th Birthday" || savedC.contactPhone !== "+94 77 555 1234") throw new Error("Birthday details were not saved.");
+  const publicC = await (await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`)).json();
+  if (publicC.data?.wedding?.eventTitle !== "Nadeesha's 30th Birthday" || publicC.data.wedding.eventType !== "birthday") throw new Error("The public Birthday site does not show the event.");
+  await coupleExpect(acctC, "/api/couple/me", { method: "POST", data: { guestType: "family", primaryGuestName: "Sandun", familyName: "Perera" } }, 201, "organizer adds a guest");
+  // Tenant isolation between a wedding couple and an event organizer.
+  if ((await coupleExpect(acctC, "/api/couple/me", {}, 200, "organizer guests")).payload.data.guests.some((guest) => guest.primaryGuestName === "Kumari")) throw new Error("The organizer can see the wedding couple's guests.");
+  if ((await coupleExpect(acctA, "/api/couple/me", {}, 200, "couple guests")).payload.data.guests.some((guest) => guest.familyName === "Perera" && guest.primaryGuestName === "Sandun")) throw new Error("The wedding couple can see the organizer's guests.");
+  await coupleExpect(acctC, `/api/couple/me/guests/${kumari.id}/revoke`, { method: "POST" }, 404, "organizer revokes a couple's guest");
+  await coupleExpect(acctC, `/api/account/receipts/${payA.id}`, {}, 404, "organizer reads a couple's receipt");
+
+  // D1: ownership comes from the site's owner, not only the account's pointer; still one site per account.
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("coupleaccounts").updateOne({ email: viewC.couple.email }, { $unset: { weddingId: "" } });
+  await mongoose.disconnect();
+  const pointerless = (await coupleExpect(acctC, "/api/account", {}, 200, "account without a site pointer")).payload.data;
+  if (pointerless.wedding?.id !== viewC.wedding.id) throw new Error("The owner's site was not found from its owner id.");
+  await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "classic-gold" } }, 409, "a second site for one account");
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "other account")).payload.data.wedding) throw new Error("Another account resolved a site it does not own.");
+
+  // D3: hiding a template stops new sales only.
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000, isPublic: false } }, 200);
+  if ((await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.some((item) => item.id === "golden-birthday")) throw new Error("A hidden template is in the public list.");
+  if ((await fetch(`${baseUrl}/api/templates/golden-birthday`)).status !== 404) throw new Error("A hidden template is previewable by the public.");
+  if ((await fetch(`${baseUrl}/api/templates/golden-birthday`, { headers: { cookie: sessionCookie } })).status !== 200) throw new Error("The admin cannot preview a hidden template.");
+  await coupleExpect(acctC, "/api/templates/golden-birthday", {}, 200, "owner previews a hidden template");
+  await coupleExpect(acctE, "/api/templates/golden-birthday", {}, 404, "another account previews a hidden template");
+  await coupleExpect(acctE, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday" } }, 404, "buying a hidden template");
+  // The preview page itself: a real 404 for unknown and (to the public) hidden templates; admin and owner still see it, never cached.
+  const previewPage = async (path, cookie) => { const response = await fetch(`${baseUrl}${path}`, { headers: cookie ? { cookie } : {} }); return { status: response.status, cache: response.headers.get("cache-control") ?? "", html: await response.text() }; };
+  if ((await previewPage("/templates/no-such-template")).status !== 404) throw new Error("An unknown template preview is not a 404.");
+  const hiddenPublic = await previewPage("/templates/golden-birthday");
+  if (hiddenPublic.status !== 404 || /Golden Birthday/.test(hiddenPublic.html)) throw new Error("A hidden template preview is open to the public.");
+  if ((await previewPage("/templates/golden-birthday", acctE.cookie)).status !== 404) throw new Error("Another account can open a hidden template preview.");
+  const hiddenAdmin = await previewPage("/templates/golden-birthday", sessionCookie);
+  if (hiddenAdmin.status !== 200 || !/no-store/.test(hiddenAdmin.cache)) throw new Error(`The admin's hidden preview is missing or cacheable: ${hiddenAdmin.status} ${hiddenAdmin.cache}`);
+  const hiddenOwner = await previewPage("/templates/golden-birthday", acctC.cookie);
+  if (hiddenOwner.status !== 200 || !/no-store/.test(hiddenOwner.cache)) throw new Error(`The owner's hidden preview is missing or cacheable: ${hiddenOwner.status} ${hiddenOwner.cache}`);
+  if ((await previewPage("/templates/candle-wish")).status !== 200) throw new Error("A public template preview is not served.");
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, eventDescription: "Still editable." } }, 200, "owner edits after hiding");
+  if ((await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`)).status !== 200) throw new Error("Hiding a template took down a live site.");
+  await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
+
+  // D6: a wedding template needs the couple's names; the organizer completes them first.
+  const incomplete = await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 409, "organizer picks a wedding template");
+  if (incomplete.payload.code !== "profile_incomplete" || !incomplete.payload.needs?.includes("groomName")) throw new Error("The server did not ask for the couple's names.");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Kasun" } }, 400, "only one name");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { email: "x@example.test" } }, 400, "profile email change");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Ruwan", brideName: "Dilini" }, origin: "https://evil.example" }, 403, "cross-site profile change");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { groomName: "Ruwan", brideName: "Dilini" } }, 200, "complete the names");
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon" } }, 201, "wedding template after completing names");
+  const siteD = (await coupleExpect(acctD, "/api/account", {}, 200, "organizer D draft")).payload.data;
+  if (siteD.wedding.eventType !== "wedding" || !/^ruwan-dilini-[a-f0-9]{8}$/.test(siteD.wedding.slug)) throw new Error("The wedding draft was not made from the names.");
+  // A paid wedding template never unlocks without an approved payment, whatever the client sends.
+  if (siteD.wedding.accessStatus !== "draft" || !(siteD.template.price > 0)) throw new Error(`A paid wedding template unlocked without payment: ${JSON.stringify(siteD.wedding)}`);
+  await coupleExpect(acctD, "/api/couple/me", {}, 404, "guests before payment");
+  await coupleExpect(acctD, "/api/couple/me/wedding", {}, 403, "editor before payment");
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "royal-maroon", accessStatus: "active", price: 0 } }, 400, "forged unlock on selection");
+  await coupleExpect(acctD, "/api/account", { method: "PATCH", data: { accessStatus: "active" } }, 400, "forged unlock on profile");
+  await coupleExpect(acctD, "/api/account/payments", { method: "POST", raw: acctReceiptPhoto, type: "image/jpeg" }, 201, "wedding receipt");
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "wedding receipt pending")).payload.data.wedding.accessStatus !== "payment_pending") throw new Error("A receipt alone unlocked the wedding site.");
+  const payD = (await expectStatus("/api/admin/payments?status=pending", {}, 200)).data.payments.find((item) => item.couple?.email === siteD.couple.email);
+  if (payD?.amount !== siteD.template.price || payD.eventType !== "wedding") throw new Error(`The wedding payment request is wrong: ${JSON.stringify(payD)}`);
+  // Rejecting keeps it locked (approval unlocking a paid site is covered by the receipt flows above and below).
+  await expectStatus(`/api/admin/payments/${payD.id}/reject`, { method: "POST", data: { note: "Amount does not match" } }, 200);
+  if ((await coupleExpect(acctD, "/api/account", {}, 200, "wedding rejected")).payload.data.wedding.accessStatus !== "draft") throw new Error("A rejected wedding payment unlocked the site.");
+  await coupleExpect(acctD, "/api/couple/me/wedding", {}, 403, "editor after a rejected payment");
+
+  // D2: a new kind of event with no code change: Corporate / Other / "Client Appreciation Dinner".
+  await expectStatus("/api/admin/templates/client-dinner", { method: "PUT", data: { name: "Client Night", description: "", theme: "classic", sections: ["hero", "details", "invitation"], category: "corporate", eventType: "other", eventLabel: "Client Appreciation Dinner", price: 0 } }, 200);
+  await coupleExpect(acctD, "/api/account/wedding", { method: "POST", data: { templateId: "client-dinner" } }, 200, "switch the draft to the custom event");
+  const viewD = (await coupleExpect(acctD, "/api/account", {}, 200, "custom event account")).payload.data;
+  if (viewD.wedding.accessStatus !== "active" || viewD.wedding.eventType !== "other" || viewD.template.eventLabel !== "Client Appreciation Dinner" || viewD.template.category !== "corporate") throw new Error(`The custom event did not unlock as Corporate / Other: ${JSON.stringify(viewD)}`);
+  const siteDEdit = (await coupleExpect(acctD, "/api/couple/me/wedding", {}, 200, "custom event site")).payload.data.wedding;
+  await coupleExpect(acctD, "/api/couple/me/wedding", { method: "PUT", data: { ...siteDEdit, eventTitle: "ABC Client Night 2027", hostName: "ABC Company" } }, 200, "custom event details");
+
+  // Template preview tab titles come from the template on the server, never "A Celebration of Love".
+  for (const [id, expected] of [
+    ["royal-maroon", "Royal Maroon Wedding Invitation Template"],
+    ["golden-birthday", "Golden Birthday Invitation Template"],
+    ["executive-annual-dinner", "Executive Annual Dinner Invitation Template"],
+    ["lotus-blessings", "Lotus Blessings Invitation Template"],
+    ["client-dinner", "Client Night — Client Appreciation Dinner Invitation Template"],
+  ]) {
+    const html = await (await fetch(`${baseUrl}/templates/${id}`)).text();
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1]?.replace(/&amp;/g, "&").replace(/&#x2014;|&mdash;/g, "—");
+    if (title !== expected) throw new Error(`Preview title for ${id} was ${JSON.stringify(title)}, expected ${JSON.stringify(expected)}`);
+  }
+
+  // D7 + D10: admin-made sites take the event type from the template; Sinhala titles get a safe address.
+  await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", eventTitle: "Party", hostName: "Admin", eventType: "wedding" } }, 400);
+  const adminBirthday = (await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", eventTitle: "කසුන්ගේ උපන්දිනය", hostName: "කසුන්" } }, 201)).data.wedding;
+  if (adminBirthday.eventType !== "birthday" || !/^event-[a-f0-9]{8}$/.test(adminBirthday.slug)) throw new Error(`Admin-made Birthday is wrong: ${adminBirthday.eventType} ${adminBirthday.slug}`);
+  await expectStatus("/api/admin/weddings", { method: "POST", data: { templateId: "golden-birthday", groomName: "A", brideName: "B" } }, 400);
+  const adminEdit = await expectStatus(`/api/admin/weddings/${adminBirthday.id}`, { method: "PUT", data: { ...adminBirthday, eventType: "conference" } }, 400);
+  void adminEdit;
+  const adminSaved = (await expectStatus(`/api/admin/weddings/${adminBirthday.id}`, { method: "PUT", data: { ...adminBirthday, eventDate: "2027-06-01" } }, 200)).data.wedding;
+  if (adminSaved.eventType !== "birthday" || adminSaved.eventDate !== "2027-06-01") throw new Error("Admin edit of a Birthday site failed.");
+  const sitesList = (await expectStatus("/api/admin/couples", {}, 200)).data.couples.find((item) => item.email === viewC.couple.email);
+  if (sitesList?.name !== "Nadeesha" || sitesList.sites?.[0]?.id !== viewC.wedding.id) throw new Error("The admin's account list does not join sites by owner.");
+
+  // ---- Template collection and opening experiences ----
+  const catalog = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates;
+  for (const category of ["celebration", "party", "corporate", "religious", "seasonal", "social"]) {
+    if (catalog.filter((item) => item.category === category).length < 6) throw new Error(`The ${category} tab has fewer than six public templates.`);
+  }
+  const awards = catalog.find((item) => item.id === "red-carpet-awards");
+  if (awards?.style?.opening !== "clapperboard-flash" || awards.price !== 12000 || awards.eventType !== "award_ceremony") throw new Error(`Red Carpet Awards is wrong: ${JSON.stringify(awards)}`);
+  // Only registered opening ids can be saved, by the admin or by an organizer.
+  const { id: _awardsId, ...awardsBody } = awards;
+  void _awardsId;
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "custom-script" } } }, 400);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "<img src=x onerror=alert(1)>" } } }, 400);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: { ...awardsBody, style: { ...awards.style, opening: "vault-open" } } }, 200);
+  await expectStatus("/api/admin/templates/red-carpet-awards", { method: "PUT", data: awardsBody }, 200);
+  await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, content: { ...siteC.content, design: { ...siteC.content.design, style: { opening: "evil-effect" } } } } }, 400, "organizer saves an unknown opening");
+  const organizerOpening = (await coupleExpect(acctC, "/api/couple/me/wedding", { method: "PUT", data: { ...birthdayEdit, content: { ...siteC.content, design: { ...siteC.content.design, style: { ...siteC.content.design.style, opening: "balloon-pop" } } } } }, 200, "organizer picks an opening")).payload.data.wedding;
+  if (organizerOpening.content.design.style.opening !== "balloon-pop") throw new Error("The organizer's opening choice was not saved.");
+  // Old records with an id that is no longer registered still load, without it.
+  await mongoose.connect(testUri);
+  await mongoose.connection.db.collection("weddingtemplates").updateOne({ _id: "legacy-floral" }, { $set: { "style.opening": "retired-effect", "style.ornament": "floral" } });
+  await mongoose.connection.db.collection("weddings").updateOne({ _id: viewC.wedding.id }, { $set: { "content.design.style.opening": "retired-effect" } });
+  await mongoose.disconnect();
+  const legacyTemplate = (await expectStatus("/api/admin/templates", {}, 200)).data.templates.find((item) => item.id === "legacy-floral");
+  if (!legacyTemplate || "opening" in (legacyTemplate.style ?? {}) || legacyTemplate.style.ornament !== "floral") throw new Error("A stored unknown opening was not dropped from the template.");
+  const oldSite = await fetch(`${baseUrl}/api/wedding/${viewC.wedding.slug}`);
+  const oldSiteData = await oldSite.json();
+  if (oldSite.status !== 200 || "opening" in (oldSiteData.data.wedding.content.design.style ?? {})) throw new Error("A site with an unknown stored opening did not load safely.");
+  // A new event type from the collection goes through selection with its own type and category.
+  await coupleExpect(acctE, "/api/account/wedding", { method: "POST", data: { templateId: "red-carpet-awards" } }, 201, "organizer selects Red Carpet Awards");
+  const viewE = (await coupleExpect(acctE, "/api/account", {}, 200, "awards account")).payload.data;
+  if (viewE.wedding.eventType !== "award_ceremony" || viewE.template.category !== "corporate" || viewE.template.price !== 12000 || viewE.wedding.accessStatus !== "draft") throw new Error(`Awards draft is wrong: ${JSON.stringify(viewE)}`);
+
   const logout = await request("/api/auth/logout", { method: "POST" });
   if (logout.response.status !== 200) throw new Error("Admin logout failed.");
   sessionCookie = "";
   await expectStatus("/api/auth/me", { authenticated: false }, 401);
 
+  const adminPushesBeforeLockout = pushed.filter((item) => item.path === "/admin-device").length;
   // Repeated wrong passwords lock the account for 15 minutes, and a right password no longer works while locked.
   let locked = false;
   for (let attempt = 0; attempt < 80 && !locked; attempt += 1) {
@@ -701,14 +1220,20 @@ try {
     if (!locked && result.response.status !== 401) throw new Error(`Unexpected login status ${result.response.status}.`);
   }
   if (!locked) throw new Error("Repeated wrong passwords were never locked out.");
+  // Security alerts also reach the admin's devices as a push notification.
+  for (let i = 0; i < 50 && pushed.filter((item) => item.path === "/admin-device").length === adminPushesBeforeLockout; i += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (pushed.filter((item) => item.path === "/admin-device").length !== adminPushesBeforeLockout + 1) throw new Error("The lock-out alert was not pushed to the admin's device exactly once.");
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
 
-  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens).");
+  console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push, venue links, suspending sites, sending results, security alert push, weddings and other events: Birthday journey, custom event types, hidden templates, profile completion, server-derived event types, template migration, preview titles).");
 } catch (error) {
   if (serverOutput) console.error(serverOutput.slice(-5000));
   throw error;
 } finally {
+  if (realtimeServer && realtimeServer.exitCode === null) realtimeServer.kill();
+  pushService.close();
+  rmSync(pushDir, { recursive: true, force: true });
   if (server && server.exitCode === null) {
     server.kill("SIGTERM");
     await new Promise((resolve) => server.once("exit", resolve));

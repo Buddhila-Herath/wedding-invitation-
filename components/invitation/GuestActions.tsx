@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarPlus, Check, MapPin } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { googleCalendarUrl, icsFile } from "@/lib/wedding/calendar";
 import { googleDirectionsUrl, toPoint } from "@/lib/wedding/location";
 import type { PublicInvitation } from "@/lib/types";
+import { useToast } from "@/components/ui/Toast";
+import SaveTheDate from "@/components/invitation/SaveTheDate";
+import { isWedding } from "@/lib/wedding/events";
 
 const outline = "inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--w-accent,#B89546)] px-5 py-3 text-sm";
 const field = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-[#222222]";
@@ -19,13 +21,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
   const [message, setMessage] = useState(invitation.guest.rsvpMessage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const event = {
-    title: `${wedding.groomName} & ${wedding.brideName} — Wedding`,
-    date: wedding.weddingDate,
-    time: wedding.weddingTime,
-    location: [wedding.venueName, wedding.venueAddress].filter(Boolean).join(", "),
-  };
+  const toast = useToast();
 
   const point = toPoint(wedding.venueLatitude, wedding.venueLongitude);
   const directionsUrl = wedding.googleMapsUrl || (point ? googleDirectionsUrl(`${point.lat},${point.lng}`) : "");
@@ -41,20 +37,12 @@ export default function GuestActions({ token, invitation }: { token: string; inv
       );
       setReply({ ...reply, ...saved });
       setEditing(false);
+      toast.success(attending ? "Your reply is saved. We cannot wait to see you!" : "Your reply is saved. Thank you for letting us know.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save your reply.");
     } finally {
       setSaving(false);
     }
-  }
-
-  function downloadCalendar() {
-    const url = URL.createObjectURL(new Blob([icsFile(event)], { type: "text/calendar" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "wedding.ics";
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   return (
@@ -91,7 +79,7 @@ export default function GuestActions({ token, invitation }: { token: string; inv
               </label>
             )}
             <label className="block">
-              Message for the couple (optional)
+              {isWedding(wedding) ? "Message for the couple" : "Message for the host"} (optional)
               <textarea className={field} maxLength={500} onChange={(e) => setMessage(e.target.value)} rows={3} value={message} />
             </label>
             {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-red-700" role="alert">{error}</p>}
@@ -101,18 +89,11 @@ export default function GuestActions({ token, invitation }: { token: string; inv
           </form>
         )}
 
-        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-          {wedding.weddingDate && (
-            <>
-              <a className={outline} href={googleCalendarUrl(event)} rel="noreferrer" target="_blank"><CalendarPlus size={16} aria-hidden="true" /> Google Calendar</a>
-              <button className={outline} onClick={downloadCalendar} type="button"><CalendarPlus size={16} aria-hidden="true" /> Apple / Outlook</button>
-            </>
-          )}
-          {directionsUrl && (
-            <a className={outline} href={directionsUrl} rel="noreferrer" target="_blank"><MapPin size={16} aria-hidden="true" /> Directions</a>
-          )}
-        </div>
+        {directionsUrl && (
+          <a className={`mt-7 ${outline}`} href={directionsUrl} rel="noreferrer" target="_blank"><MapPin size={16} aria-hidden="true" /> Directions</a>
+        )}
       </div>
+      <SaveTheDate wedding={wedding} />
     </section>
   );
 }

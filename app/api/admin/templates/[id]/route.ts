@@ -5,6 +5,8 @@ import { weddingTemplateSchema } from "@/lib/validations/template";
 import WeddingTemplate from "@/models/WeddingTemplate";
 import Wedding from "@/models/Wedding";
 import { DEFAULT_WEDDING_TEMPLATES } from "@/lib/wedding/default-templates";
+import { invalidMessage } from "@/lib/validations/plain-text";
+import { normalizeTemplateBody, templateFields, templateView } from "@/lib/server/template-admin";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,25 +18,19 @@ export async function PUT(request: Request, { params }: RouteContext) {
     const { id } = await params;
     const body = await readJson(request);
     if (body.error) return body.error;
-    const parsed = weddingTemplateSchema.safeParse({ ...body.data, id });
-    if (!parsed.success) return jsonError("Template information is invalid.", 400);
+    const incoming = normalizeTemplateBody(body.data);
+    const parsed = weddingTemplateSchema.safeParse(typeof incoming === "object" && incoming !== null ? { ...incoming, id } : incoming);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Template information is invalid."), 400);
 
     await connectToDatabase();
+    // Every field is written, so a stored legacy category can never survive an edit.
     const template = await WeddingTemplate.findByIdAndUpdate(
       id,
-      { name: parsed.data.name, description: parsed.data.description, theme: parsed.data.theme, sections: parsed.data.sections, style: parsed.data.style ?? {}, category: parsed.data.category ?? "" },
+      { $set: templateFields(parsed.data) },
       { returnDocument: "after", runValidators: true, upsert: true, setDefaultsOnInsert: true },
-    ).lean();
+    ).lean<Record<string, unknown>>();
     if (!template) throw new Error("Template upsert returned no document.");
-    return NextResponse.json({ success: true, data: { template: {
-      id: template._id,
-      name: template.name,
-      description: template.description,
-      theme: template.theme,
-      sections: template.sections,
-      style: template.style ?? {},
-      category: template.category,
-    } } });
+    return NextResponse.json({ success: true, data: { template: templateView(template) } });
   } catch (error) {
     console.error("Updating wedding template failed:", error);
     return jsonError("Unable to update template.", 500);

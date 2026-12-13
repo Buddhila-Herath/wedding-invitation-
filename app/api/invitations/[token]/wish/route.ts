@@ -9,6 +9,9 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 import Wish from "@/models/Wish";
+import { notifyCouple } from "@/lib/server/notify";
+import { guestDisplayName } from "@/lib/guests/greetings";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 const schema = z.object({ message: plainText(300).refine((value) => value.length > 0, "Write a message first") }).strict();
 
@@ -22,17 +25,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const body = await readJson(request);
     if (body.error) return body.error;
     const parsed = schema.safeParse(body.data);
-    if (!parsed.success) return jsonError("Write a wish of up to 300 characters.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Write a wish of up to 300 characters."), 400);
 
     await connectToDatabase();
     const guest = await Guest.findOne({ invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" }).lean();
     if (!guest) return jsonError("Invitation not found.", 404);
     const weddingId = guest.weddingId ?? "primary";
     const wedding = safeWedding(await Wedding.findById(weddingId).lean());
-    if (!wedding?.content.wishes.enabled) return jsonError("Wishes are not open for this wedding.", 403);
+    if (!wedding?.content.wishes.enabled) return jsonError("Wishes are not open for this invitation.", 403);
 
-    const name = [guest.primaryGuestName, guest.secondaryGuestName].filter(Boolean).join(" & ") || guest.familyName || "A guest";
+    const name = guestDisplayName(guest);
     await Wish.findOneAndUpdate({ guestId: guest._id }, { weddingId, name, message: parsed.data.message }, { upsert: true, runValidators: true });
+    const owner = await Wedding.findById(weddingId).select("coupleId").lean<{ coupleId?: string }>();
+    await notifyCouple(owner?.coupleId, "wish.received", { name });
     return NextResponse.json({ success: true, data: { name, message: parsed.data.message } });
   } catch (error) {
     console.error("Saving a wish failed:", error);

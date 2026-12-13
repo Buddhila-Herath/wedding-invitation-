@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
 import { SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 
 const choices = [
   { value: "email", label: "Email", channels: ["email"] },
@@ -14,7 +16,9 @@ const choices = [
 const pill = "rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs disabled:opacity-40";
 
 /** Pick guests and send their invitations by email, WhatsApp or both. */
-export default function SendInvitations({ url, onSent }: { url: string; onSent: () => void }) {
+export default function SendInvitations({ url, onSent, refreshKey }: { url: string; onSent: () => void; /** Changes whenever the guest list changes, so this panel can update itself. */ refreshKey: number }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [options, setOptions] = useState<SendOptions | null>(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -23,19 +27,36 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
   const [results, setResults] = useState<Map<string, SendResult>>(new Map());
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const known = useRef<Set<string>>(new Set());
+  const openRef = useRef(false);
+  const firstKey = useRef(refreshKey);
 
   const channels: Channel[] = choices.find((item) => item.value === choice)!.channels;
   const enabled = (channel: Channel) => (channel === "email" ? options?.emailEnabled : options?.whatsAppEnabled);
   const routes = (guest: SendRecipient) => channels.filter((channel) => enabled(channel) && (channel === "email" ? guest.email : guest.phone));
 
-  async function load() {
+  /** Loads the list. With pickNew, guests that were not on the list before are ticked for you. */
+  async function load(pickNew = false) {
     const data = await request<SendOptions>(url);
+    const fresh = pickNew ? data.guests.filter((guest) => !known.current.has(guest.id)).map((guest) => guest.id) : [];
+    known.current = new Set(data.guests.map((guest) => guest.id));
     setOptions(data);
+    if (fresh.length) setPicked((current) => new Set([...current, ...fresh]));
     return data;
   }
 
+  // A guest was added, edited or removed elsewhere on the page: bring this list up to date.
+  useEffect(() => {
+    if (refreshKey === firstKey.current || !openRef.current) return;
+    firstKey.current = refreshKey;
+    load(true).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load only reads the url and refs
+  }, [refreshKey]);
+
   async function show() {
     setOpen(true);
+    openRef.current = true;
+    known.current = new Set();
     setPicked(new Set());
     setResults(new Map());
     setMessage("");
@@ -44,7 +65,7 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
       const data = await load();
       setChoice(data.emailEnabled ? "email" : "whatsapp");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to load the guests.");
+      toast.error(error instanceof Error ? error.message : "Unable to load the guests.");
     }
   }
 
@@ -66,7 +87,7 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
   async function send() {
     const parts = channels.filter(enabled).map((channel) => `${count(channel)} by ${channel === "email" ? "email" : "WhatsApp"}`);
     const skipped = chosen.length - reachable.length;
-    if (!window.confirm(`Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""} Each person gets a new link, so a link sent to them before stops working.`)) return;
+    if (!(await confirm({ title: "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""} Each person gets a new link, so a link sent to them before stops working.`, confirmLabel: "Send" }))) return;
     setSending(true);
     setResults(new Map());
     const all = new Map<string, SendResult>();
@@ -84,9 +105,12 @@ export default function SendInvitations({ url, onSent }: { url: string; onSent: 
       const total = (channel: Channel, status: string) => values.filter((result) => result[channel] === status).length;
       const summary = channels.filter(enabled).map((channel) => `${channel === "email" ? "Email" : "WhatsApp"}: ${total(channel, "sent")} sent, ${total(channel, "failed")} failed`);
       const left = reachable.length - all.size;
-      setMessage(`${summary.join(". ")}.${left ? ` Stopped early: ${left} not tried.` : ""}`);
+      setMessage("");
+      const text = `${summary.join(". ")}.${left ? ` Stopped early: ${left} not tried.` : ""}`;
+      if (values.some((result) => result.email === "failed" || result.whatsapp === "failed") || left) toast.error(text); else toast.success(text);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to send the invitations.");
+      setMessage("");
+      toast.error(error instanceof Error ? error.message : "Unable to send the invitations.");
     } finally {
       await load().catch(() => undefined);
       setSending(false);

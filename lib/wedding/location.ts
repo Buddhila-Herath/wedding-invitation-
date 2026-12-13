@@ -35,3 +35,52 @@ export function osmEmbedUrl({ lat, lng }: Point) {
   });
   return `https://www.openstreetmap.org/export/embed.html?${params}`;
 }
+
+/** Hosts a Google Maps link may use (the same list the wedding form accepts). */
+export const GOOGLE_MAPS_HOSTS = ["google.com", "www.google.com", "maps.google.com", "maps.google.lk", "www.google.lk", "maps.app.goo.gl"];
+
+export function isGoogleMapsUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && GOOGLE_MAPS_HOSTS.includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Short share links (maps.app.goo.gl/…) hide the place; the server has to open them to find it. */
+export const isShortMapsLink = (value: string) => /^https:\/\/maps\.app\.goo\.gl\//i.test(value.trim());
+
+/** The place name in a full Google Maps link: /maps/place/<name>/… or ?q=<name>. */
+export function placeFromMapsUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const place = /\/maps\/place\/([^/]+)/.exec(url.pathname)?.[1];
+    const text = place ? decodeURIComponent(place.replace(/\+/g, " ")) : url.searchParams.get("q") ?? url.searchParams.get("query") ?? "";
+    const clean = text.trim();
+    return clean && !pointFromText(clean) ? clean.slice(0, 200) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type VenueMap = { source: "pin" | "link" | "address" | null; embedUrl: string | null; directionsUrl: string | null };
+
+/**
+ * One rule for where the venue is, used by the invitation page. Any ONE of these is enough:
+ * 1. a map pin / typed coordinates (exact),
+ * 2. a Google Maps link (its coordinates, or the place it names),
+ * 3. the venue name and address.
+ */
+export function venueMap(wedding: { venueLatitude?: number | null; venueLongitude?: number | null; googleMapsUrl?: string; venueName?: string; venueAddress?: string } | null | undefined): VenueMap {
+  const link = wedding?.googleMapsUrl?.trim() || "";
+  const point = toPoint(wedding?.venueLatitude, wedding?.venueLongitude) ?? (link ? pointFromText(link) : null);
+  const address = `${wedding?.venueName ?? ""} ${wedding?.venueAddress ?? ""}`.trim();
+  const googleEmbed = (query: string) => `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
+  if (point) return { source: "pin", embedUrl: osmEmbedUrl(point), directionsUrl: link || googleDirectionsUrl(`${point.lat},${point.lng}`) };
+  const place = link ? placeFromMapsUrl(link) : null;
+  if (place) return { source: "link", embedUrl: googleEmbed(address ? `${place}, ${address}` : place), directionsUrl: link };
+  if (address) return { source: "address", embedUrl: googleEmbed(address), directionsUrl: link || googleDirectionsUrl(address) };
+  // A short link alone: no map can be drawn until it is opened, but Directions still works.
+  return { source: null, embedUrl: null, directionsUrl: link || null };
+}

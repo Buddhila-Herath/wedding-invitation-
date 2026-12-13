@@ -1,10 +1,13 @@
 "use client";
 
+import { useEditorApi } from "@/components/admin/EditorApi";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
 import { request } from "@/lib/api-client";
 import type { WeddingPageContent } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import TimePicker from "@/components/ui/TimePicker";
 
 const control = "mt-2 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const box = "rounded-xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 sm:p-5";
@@ -13,6 +16,8 @@ type Props = { value: WeddingPageContent; onChange: (content: WeddingPageContent
 
 export default function ExtrasFields({ value, onChange, weddingId }: Props) {
   const { schedule, wishes, gift } = value;
+  const confirm = useConfirm();
+  const api = useEditorApi();
   const [received, setReceived] = useState<{ id: string; name: string; message: string }[]>([]);
   const setItems = (items: WeddingPageContent["schedule"]["items"]) => onChange({ ...value, schedule: { ...schedule, items } });
   const setGift = (patch: Partial<WeddingPageContent["gift"]>) => onChange({ ...value, gift: { ...gift, ...patch } });
@@ -27,8 +32,8 @@ export default function ExtrasFields({ value, onChange, weddingId }: Props) {
   }, [weddingId]);
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this wish?")) return;
-    await request(`/api/admin/wishes/${id}`, { method: "DELETE" });
+    if (!(await confirm({ title: "Delete this wish?", message: "It will be removed from the wishes list.", confirmLabel: "Delete", tone: "danger" }))) return;
+    await request(api.wish(id), { method: "DELETE" });
     setReceived((current) => current.filter((wish) => wish.id !== id));
   }
 
@@ -40,7 +45,7 @@ export default function ExtrasFields({ value, onChange, weddingId }: Props) {
           <label className="block text-sm font-medium">Heading<input className={control} maxLength={300} onChange={(event) => onChange({ ...value, schedule: { ...schedule, title: event.target.value } })} value={schedule.title} /></label>
           {schedule.items.map((item, index) => (
             <div className="flex flex-wrap items-end gap-2" key={index}>
-              <label className="w-28 text-sm font-medium">Time<input className={control} maxLength={40} onChange={(event) => setItems(schedule.items.map((entry, at) => (at === index ? { ...entry, time: event.target.value } : entry)))} value={item.time} /></label>
+              <div className="text-sm font-medium">Time<TimePicker label={`Schedule item ${index + 1} time`} onChange={(time) => setItems(schedule.items.map((entry, at) => (at === index ? { ...entry, time } : entry)))} value={item.time} /></div>
               <label className="min-w-0 flex-1 text-sm font-medium">What happens<input className={control} maxLength={300} onChange={(event) => setItems(schedule.items.map((entry, at) => (at === index ? { ...entry, label: event.target.value } : entry)))} value={item.label} /></label>
               <button aria-label={`Remove schedule item ${index + 1}`} className="rounded-lg border border-red-200 p-3 text-red-700" onClick={() => setItems(schedule.items.filter((_, at) => at !== index))} type="button"><Trash2 size={15} /></button>
             </div>

@@ -1,10 +1,16 @@
+"use client";
+
 import type { FormEvent } from "react";
+import { useEditorApi } from "@/components/admin/EditorApi";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import LocationPicker from "@/components/admin/LocationPicker";
 import StyleFields from "@/components/admin/StyleFields";
 import WeddingContentEditor from "@/components/admin/WeddingContentEditor";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
+import TimePicker from "@/components/ui/TimePicker";
+import DressCodeField from "@/components/admin/DressCodeField";
+import { defaultInviteMessage, detailsHeading, fillWording, isWedding } from "@/lib/wedding/events";
 
 type Props = {
   wedding: WeddingInfo;
@@ -18,6 +24,19 @@ type Props = {
 export default function WeddingDetailsForm({
   wedding, setWedding, templates, hasWedding, saving, onSubmit,
 }: Props) {
+  const { templatesLocked } = useEditorApi();
+  const weddingSite = isWedding(wedding);
+  const invitation = wedding.content.invitation;
+  const wording = invitation.inviteMessage ?? "";
+  const setWording = (inviteMessage: string) => setWedding({ ...wedding, content: { ...wedding.content, invitation: { ...invitation, inviteMessage } } });
+  const sample = fillWording(wording || (weddingSite ? "" : defaultInviteMessage(wedding)), {
+    guestName: "Sandun",
+    groomName: wedding.groomName,
+    brideName: wedding.brideName,
+    hostName: wedding.hostName ?? "",
+    eventTitle: wedding.eventTitle ?? "",
+    organizationName: wedding.hostName ?? "",
+  });
   return (
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-8">
           <div className="mb-7 flex items-start gap-3">
@@ -25,17 +44,34 @@ export default function WeddingDetailsForm({
               <CalendarDays size={19} aria-hidden="true" />
             </span>
             <div>
-              <h2 className="font-serif text-xl">Wedding information</h2>
+              <h2 className="font-serif text-xl">{detailsHeading({ eventType: wedding.eventType, eventLabel: templates.find((item) => item.id === wedding.templateId)?.eventLabel })}</h2>
               <p className="mt-1 text-sm text-[#81796C]">
-                These details appear on the public wedding page and invitations.
+                These details appear on your invitation site and on every guest’s invitation.
               </p>
             </div>
           </div>
           <form className="grid gap-5 md:grid-cols-2" onSubmit={onSubmit}>
-            <TextField label="Groom's name" value={wedding.groomName} onChange={(value) => setWedding({ ...wedding, groomName: value })} required />
-            <TextField label="Bride's name" value={wedding.brideName} onChange={(value) => setWedding({ ...wedding, brideName: value })} required />
-            <TextField label="Wedding date" type="date" value={wedding.weddingDate} onChange={(value) => setWedding({ ...wedding, weddingDate: value })} />
-            <TextField label="Wedding time" value={wedding.weddingTime} onChange={(value) => setWedding({ ...wedding, weddingTime: value })} placeholder="e.g. 4:30 PM" />
+            {weddingSite ? (
+              <>
+                <TextField label="Groom's name" value={wedding.groomName} onChange={(value) => setWedding({ ...wedding, groomName: value })} required />
+                <TextField label="Bride's name" value={wedding.brideName} onChange={(value) => setWedding({ ...wedding, brideName: value })} required />
+                <TextField label="Wedding date" type="date" value={wedding.weddingDate} onChange={(value) => setWedding({ ...wedding, weddingDate: value })} />
+                <div className="block text-sm font-medium">
+                  Wedding time
+                  <TimePicker label="Wedding time" onChange={(value) => setWedding({ ...wedding, weddingTime: value })} value={wedding.weddingTime} />
+                </div>
+              </>
+            ) : (
+              <>
+                <TextField label="Event title" maxLength={150} placeholder="e.g. Nadeesha's Birthday Celebration" value={wedding.eventTitle ?? ""} onChange={(value) => setWedding({ ...wedding, eventTitle: value })} required />
+                <TextField label="Host or organization name" maxLength={150} value={wedding.hostName ?? ""} onChange={(value) => setWedding({ ...wedding, hostName: value })} required />
+                <TextField label="Event date" type="date" value={wedding.eventDate ?? ""} onChange={(value) => setWedding({ ...wedding, eventDate: value })} />
+                <div className="block text-sm font-medium">
+                  Event time
+                  <TimePicker label="Event time" onChange={(value) => setWedding({ ...wedding, eventTime: value })} value={wedding.eventTime ?? ""} />
+                </div>
+              </>
+            )}
             <TextField label="Venue name" value={wedding.venueName} onChange={(value) => setWedding({ ...wedding, venueName: value })} />
             <TextField label="Venue address" value={wedding.venueAddress} onChange={(value) => setWedding({ ...wedding, venueAddress: value })} />
             <TextField label="Google Maps link" value={wedding.googleMapsUrl} onChange={(value) => setWedding({ ...wedding, googleMapsUrl: value })} placeholder="https://maps.google.com/..." />
@@ -47,20 +83,45 @@ export default function WeddingDetailsForm({
                 onChange={(venueLatitude, venueLongitude) => setWedding({ ...wedding, venueLatitude, venueLongitude })}
               />
             </div>
-            <TextField label="Dress code" value={wedding.dressCode} onChange={(value) => setWedding({ ...wedding, dressCode: value })} />
+            {!weddingSite && (
+              <>
+                <TextField label="Contact name" maxLength={100} value={wedding.contactName ?? ""} onChange={(value) => setWedding({ ...wedding, contactName: value })} />
+                <div>
+                  <TextField label="Public contact number shown to guests" maxLength={40} type="tel" value={wedding.contactPhone ?? ""} onChange={(value) => setWedding({ ...wedding, contactPhone: value })} />
+                  <p className="mt-1 text-xs text-[#81796C]">Leave empty to keep it private.</p>
+                </div>
+              </>
+            )}
+            <DressCodeField onChange={(value) => setWedding({ ...wedding, dressCode: value })} value={wedding.dressCode} />
             <label className="block text-sm font-medium md:col-span-2">
-              Wedding description
+              {weddingSite ? "Wedding description" : "Event description"}
               <textarea
                 className="mt-2 min-h-28 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 outline-none focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15"
                 maxLength={2000}
-                onChange={(event) => setWedding({ ...wedding, weddingDescription: event.target.value })}
-                value={wedding.weddingDescription}
+                onChange={(event) => setWedding(weddingSite ? { ...wedding, weddingDescription: event.target.value } : { ...wedding, eventDescription: event.target.value })}
+                value={weddingSite ? wedding.weddingDescription : wedding.eventDescription ?? ""}
               />
+            </label>
+            <label className="block text-sm font-medium md:col-span-2">
+              Invitation wording
+              <textarea
+                className="mt-2 min-h-20 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 outline-none focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15"
+                maxLength={500}
+                onChange={(event) => setWording(event.target.value)}
+                placeholder={weddingSite ? "Leave empty for the classic wording, or write your own" : defaultInviteMessage(wedding)}
+                value={wording}
+              />
+              <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#81796C]">
+                Use {"{guestName}"} for each guest’s name{weddingSite ? ", {groomName} and {brideName}" : ", {hostName} and {eventTitle}"}.
+                <button className="rounded-full border border-[#E6E0D4] px-3 py-1" onClick={() => setWording(defaultInviteMessage(wedding))} type="button">Use the suggested wording</button>
+              </span>
+              {sample && <span className="mt-2 block rounded-xl bg-[#FBF8F1] px-4 py-3 text-sm font-normal italic text-[#5E574B]" data-testid="wording-preview">{sample}</span>}
             </label>
             <label className="block text-sm font-medium md:col-span-2" htmlFor="wedding-template">
               Invitation template
               <select
-                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3"
+                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 disabled:opacity-70"
+                disabled={templatesLocked}
                 id="wedding-template"
                 onChange={(event) => {
                   const selected = templates.find((template) => template.id === event.target.value);
@@ -68,6 +129,8 @@ export default function WeddingDetailsForm({
                   setWedding({
                     ...wedding,
                     templateId: selected.id,
+                    // Shown at once; the server sets the real event type from the template when saving.
+                    eventType: selected.eventType ?? "wedding",
                     content: {
                       ...wedding.content,
                       design: { template: selected.theme, sections: selected.sections, style: selected.style ?? {} },
@@ -89,8 +152,7 @@ export default function WeddingDetailsForm({
                 >
                   Preview this template
                 </a>
-                {" · "}
-                <Link className="underline" href="/admin/templates">Manage template layouts</Link>
+                {templatesLocked ? " · Your purchased template. Colours, fonts and effects can still be changed below." : <>{" · "}<Link className="underline" href="/admin/templates">Manage template layouts</Link></>}
               </span>
             </label>
             <div className="md:col-span-2">
@@ -98,9 +160,9 @@ export default function WeddingDetailsForm({
                 value={wedding.content.design.style ?? {}}
                 onChange={(style) => setWedding({ ...wedding, content: { ...wedding.content, design: { ...wedding.content.design, style } } })}
               />
-              <p className="mt-2 text-xs text-[#81796C]">These apply to this couple only. Save, then reload their site to see the change.</p>
+              <p className="mt-2 text-xs text-[#81796C]">{templatesLocked ? "Save, then reload your site to see the change." : "These apply to this site only. Save, then reload it to see the change."}</p>
             </div>
-            <WeddingContentEditor weddingId={wedding.id}
+            <WeddingContentEditor eventType={wedding.eventType} weddingId={wedding.id}
               value={wedding.content}
               onChange={(content) => setWedding({ ...wedding, content })}
             />
@@ -114,7 +176,7 @@ export default function WeddingDetailsForm({
                 disabled={saving}
                 type="submit"
               >
-                {saving ? "Saving..." : hasWedding ? "Save wedding details" : "Create wedding details"}
+                {saving ? "Saving..." : hasWedding ? (weddingSite ? "Save wedding details" : "Save event details") : (weddingSite ? "Create wedding details" : "Create event details")}
                 <ArrowUpRight size={16} aria-hidden="true" />
               </button>
             </div>
@@ -130,6 +192,7 @@ function TextField({
   required = false,
   type = "text",
   placeholder,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -137,6 +200,7 @@ function TextField({
   required?: boolean;
   type?: string;
   placeholder?: string;
+  maxLength?: number;
 }) {
   const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
@@ -145,6 +209,7 @@ function TextField({
       <input
         className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 outline-none focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15"
         id={id}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         required={required}

@@ -2,8 +2,10 @@
 
 import { useState, type ChangeEvent } from "react";
 import { Upload } from "lucide-react";
+import { useEditorApi } from "@/components/admin/EditorApi";
 import { adminFetch, type ApiResult } from "@/lib/api-client";
 import { checkPhotoFile, checkPhotoSize, PHOTO_HINT, PHOTO_RULES } from "@/lib/wedding/photo-rules";
+import { useStatusToasts } from "@/components/ui/Toast";
 
 /** Shrinks large phone photos in the browser before uploading. */
 async function shrink(file: File) {
@@ -22,8 +24,10 @@ async function shrink(file: File) {
 }
 
 export default function PhotoField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (url: string) => void }) {
+  const api = useEditorApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useStatusToasts(error);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.target;
@@ -39,7 +43,7 @@ export default function PhotoField({ id, label, value, onChange }: { id: string;
     try {
       const body = await shrink(file);
       if (body.size > PHOTO_RULES.maxUploadBytes) throw new Error("This photo is still over 2 MB after shrinking. Choose another.");
-      const response = await adminFetch("/api/admin/images", { method: "POST", headers: { "Content-Type": body.type }, body });
+      const response = await adminFetch(api.images, { method: "POST", headers: { "Content-Type": body.type }, body });
       const result = await response.json() as ApiResult<{ url: string }>;
       if (!result.success) throw new Error(result.error);
       onChange(result.data.url);
@@ -73,7 +77,6 @@ export default function PhotoField({ id, label, value, onChange }: { id: string;
         </label>
       </div>
       <p className="mt-1 text-xs font-normal text-[#81796C]">{PHOTO_HINT}</p>
-      {error && <p className="mt-1 text-xs font-normal text-red-700" role="alert">{error}</p>}
     </div>
   );
 }

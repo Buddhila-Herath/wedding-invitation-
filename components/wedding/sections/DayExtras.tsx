@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Gift as GiftIcon, Heart } from "lucide-react";
 import { request } from "@/lib/api-client";
 import type { WeddingPageContent } from "@/lib/types";
+import { useToast } from "@/components/ui/Toast";
 
 const heading = "text-center font-(family-name:--font-cormorant) text-4xl text-[color:var(--w-text,#222222)] md:text-5xl";
 const body = "font-(family-name:--font-montserrat) text-[color:var(--w-text,#222222)]";
@@ -60,7 +61,7 @@ type Wish = { id: string; name: string; message: string };
 export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageContent["wishes"]; weddingId?: string; token?: string }) {
   const [list, setList] = useState<Wish[]>([]);
   const [message, setMessage] = useState("");
-  const [status, setStatus] = useState("");
+  const toast = useToast();
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
 
@@ -78,14 +79,13 @@ export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageConten
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
-    setStatus("");
     try {
       await request(`/api/invitations/${encodeURIComponent(token ?? "")}/wish`, { method: "POST", body: JSON.stringify({ message }) });
       setMessage("");
-      setStatus("Thank you, your wish is on the page.");
+      toast.success("Thank you, your wish is on the page.");
       setVersion((current) => current + 1);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Unable to send your wish.");
+      toast.error(error instanceof Error ? error.message : "Unable to send your wish.");
     } finally {
       setSaving(false);
     }
@@ -101,7 +101,6 @@ export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageConten
             <label className="text-sm font-medium" htmlFor="wish-message">Your wish</label>
             <textarea className="mt-1 min-h-24 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-sm text-[#222222]" id="wish-message" maxLength={300} onChange={(event) => setMessage(event.target.value)} required value={message} />
             <button className="mt-2 w-full rounded-full bg-[color:var(--w-accent,#b89546)] px-6 py-3 text-sm text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? "Sending..." : "Send wish"}</button>
-            {status && <p className="mt-2 text-center text-sm" role="status">{status}</p>}
           </form>
         )}
         <ul className="mt-6 max-h-96 space-y-3 overflow-y-auto">

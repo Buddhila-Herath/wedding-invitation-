@@ -6,6 +6,7 @@ import { jsonError, readJson, requireAdmin, safeGuest, verifySameOrigin } from "
 import { guestInputSchema } from "@/lib/validations/guest";
 import Guest from "@/models/Guest";
 import { guestRecordFilter } from "@/lib/guests/scope";
+import { invalidMessage } from "@/lib/validations/plain-text";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -61,7 +62,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (updatedGuest.guestType !== "couple") delete updatedGuest.secondaryGuestName;
     if (updatedGuest.guestType !== "family") delete updatedGuest.familyName;
     const parsed = guestInputSchema.safeParse(updatedGuest);
-    if (!parsed.success) return jsonError("Guest information is invalid.", 400);
+    if (!parsed.success) return jsonError(invalidMessage(parsed.error, "Guest information is invalid."), 400);
     guest.set(parsed.data);
     if (parsed.data.guestType !== "couple") guest.secondaryGuestName = undefined;
     if (parsed.data.guestType !== "family") guest.familyName = undefined;
