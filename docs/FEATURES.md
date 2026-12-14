@@ -27,7 +27,7 @@ Last updated after the **multi-event phase** (on top of phase D: couple accounts
 ### Pages
 | Route | Purpose |
 | --- | --- |
-| `/` | Primary wedding site (the wedding with `showOnHome`, or the legacy "primary" record), plus 8 template cards above the footer |
+| `/` | Landing page: templates by category (preview, price, select) and how it works. No couple's invitation is shown here |
 | `/weddings/[slug]` | Public site of one couple |
 | `/invite/[token]` | Guest's personalised invitation |
 | `/couple/[token]` | Couple's guest dashboard via private link |
@@ -66,6 +66,7 @@ Last updated after the **multi-event phase** (on top of phase D: couple accounts
 | --- | --- |
 | `_id` | `"primary"` for legacy site, otherwise generated |
 | `slug` | unique, kebab-case, used in `/weddings/<slug>` |
+| `content.design.hidden` | sections the owner switched off under "Sections to show"; empty = everything shown |
 | `showOnHome` | bool, this wedding is served at `/` |
 | `coupleAccessHash` | hash of couple link token (hidden) |
 | `templateId` | default `classic-gold` |
@@ -182,7 +183,7 @@ Fields: **Name**, **Id** (kebab-case slug, auto from name), **Description**, **E
 
 Section blocks available: `hero`, `couple`, `story`, `countdown`, `details`, `invitation`.
 
-Built-in templates (13): Golden Birthday (Celebration / Birthday, LKR 8,000), Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Blush Hearts (Romantic), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
+Built-in templates (12 weddings and Golden Birthday): Golden Birthday (Celebration / Birthday, LKR 8,000), Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
 
 ### 4.4 Security (`SecurityPanel`)
 - **Two-step sign-in:** set up (QR / secret), enable with code (gets recovery codes), disable (needs password + current code). TOTP RFC 6238, replay-protected by `totpLastStep`.
@@ -229,7 +230,7 @@ Couple page (`CoupleGuests`, `CoupleTemplates`):
 1. Link resolves only if token hash exists and invitation is `active`. Revoked/unknown tokens return the same not-found page (custom messages editable, see below).
 2. Personalised greeting (individual / "A & B" / family) on the template's sections, opening cover, music, countdown, details, map, schedule, gift, gallery, wishes.
 3. **RSVP form:** Attending yes/no, **Number of guests** (1-20, defaults 2 for couples), **Message** (max 500). Can change reply later. Thank-you text shown after.
-4. **Save the Date card:** date, names and venue with "Add to Google Calendar" and Apple / Outlook (.ics). A wedding is saved as "Groom & Bride's Wedding". Directions (Google Maps) sits under the RSVP.
+4. **Save the Date card:** date, names and venue with "Add to Calendar" and Apple / Outlook (.ics). A wedding is saved as "Groom & Bride's Wedding". Directions (Google Maps) sits under the RSVP.
 5. **Wish form** (when enabled): name + message (max 300), one wish per guest.
 6. WhatsApp share button.
 
@@ -302,12 +303,12 @@ Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Weddin
 | Event | Who hears it | What they see |
 | --- | --- | --- |
 | Receipt sent / corrected receipt | Admin (`admin` channel) | Toast "New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”.", chime, Payments badge and list update |
-| Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, chime, dashboard updates |
+| Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, dashboard updates |
 | Guest RSVP / wish | The owning couple | Toast "Sandun replied: coming (2)." / "… left you a wish."; counts, guest rows, messages and wishes reload by themselves (events close together cause one reload) |
 
 - Provider chosen with `REALTIME_PROVIDER`: **ws** (own server, `realtime-server/`, Node + `ws`, deployable on Render/Railway/VPS), **ably** (Ably REST publish + server-signed token, browsers use Ably's SSE endpoint, no SDK), **none** (default). If the connection fails or is `none`, dashboards check every 30 s instead.
 - `/api/realtime/token` gives a signed-in admin or couple a 1-hour ticket for **its own channel only**. The WebSocket server checks the ticket, accepts publishes only with `REALTIME_SERVER_SECRET`, drops dead connections every 30 s. CSP `connect-src` allows only the configured service.
-- **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page and the couple dashboard. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
+- **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page. The receipt chime and pop-up work on every signed-in admin page, also when checking every 30 seconds. The couple dashboard has no sound. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
 
 ## 9.2 Installable app and push notifications (phase D)
 - **Install:** `app/manifest.ts` (name "Wedding Invitations", standalone, theme `#302B22`, icons 192/512 + maskable, shortcuts to "My wedding" and "Admin payments"), Apple touch icon and web-app meta. **Install app** button on Android/desktop Chrome and Edge; on iPhone a hint: Share → "Add to Home Screen". Icons are drawn by `scripts/make-icons.mjs`.
@@ -393,3 +394,66 @@ View your personal invitation here:
 - Admin: Template editor → Style → "Opening experience" is a labelled visual picker with Play preview and "Preview with reduced motion". The old cover styles are still available when no opening is chosen.
 - New event types: `party`, `award_ceremony`, `seasonal_event`.
 - `COUPLE_REGISTER_LIMIT` (default 10 per window, maximum 100) is the account sign-up rate limit. The e2e suite raises it.
+
+## 17. Other / Custom Event
+
+The "Other / Custom Event" tab (home page and `/templates`) offers three separate paths, all on `/couple/custom` after sign in:
+
+1. **Build My Own Website**: event name, type and description create a site on the `custom-starter` template. Normal payment and approval.
+2. **Request a Custom Template**: the admin quotes a price, then assigns a private template to that account.
+3. **Request a Complete Website**: the admin quotes a price, assigns a draft site, and builds it in the site editor after payment.
+
+- **Statuses**: pending, under review, needs info, approved, rejected, completed. Up to 3 open requests and 3 reference files each.
+- **Data**: `CustomRequest` collection; `Wedding.eventLabel` and `Wedding.quotedPrice` (charged instead of the template price); `WeddingTemplate.ownerCoupleId` (private template, hidden from everyone but its owner and the admin).
+- **User API**: `/api/account/requests`, `/[id]`, `/[id]/files`, `/[id]/files/[fileId]`, always limited to the signed-in account.
+- **Admin**: `/admin/requests` page and `/api/admin/requests` (status, private note, message, price, assign). New requests sound the admin alert.
+- **Assigning** needs an approved, priced request. It is refused if the account has a paid site or a receipt waiting for review.
+
+## 18. Page designs
+
+`style.layout` + `style.variant` give a template a whole page of its own (`components/wedding/layouts`). Without `layout`, a site uses the classic page, so all earlier templates are unchanged.
+
+| Layout | First version | Second version |
+|---|---|---|
+| stories | Birthday Stories | Festive Stories |
+| bento | Keepsake Grid | Launch Board |
+| poster | Gig Poster | Holiday Poster |
+| pass | Backstage Pass | Boarding Reunion |
+| magazine | Annual Report | Sacred Journal |
+| timeline | Pilgrim Path | Years Together |
+
+- `shared.tsx` holds the data, section order, section tick boxes, wishes, gift box, photo viewer and countdown. Each design file holds only looks and composition.
+- A guest's link shows the invitation, RSVP and calendar, countdown, programme, gallery, gifts and wishes in the same design.
+- Admins can pick "Page design" and "Design version" in the template and site style fields.
+- Every non-wedding category now has eight templates.
+- `e2e/layouts.spec.ts` checks all 12 at phone, tablet and desktop width.
+- The new designs use the owner's editable wording (menu names, headings, descriptions, footer links). Non-wedding previews use drawn sample pictures in `public/images/samples`, chosen by category.
+- `e2e/designs-journey.spec.ts` runs sign-up to guest wish for each design with a real paid account.
+
+## 19. Dashboards, sign-up, email notices and logs
+
+- **Admin > Dashboard**: money received, templates sold, approvals and rejections, with charts and a "Show as table" view.
+- **Account > Overview**: the owner's guest and reply charts.
+- A signed-out visitor who picks a template or a custom event choice sees **Create account** first. An already registered email shows a "Sign in to continue" message.
+- **Email notices** (Brevo; needs `BREVO_API_KEY` and `EMAIL_FROM`, links need `APP_URL`):
+  - Owner: welcome, receipt received, payment approved or rejected, request received or updated, site suspended or restored.
+  - Admin: new or corrected receipt, new request or reply. Sent to `ADMIN_NOTIFY_EMAIL`, else the admin sign-in email.
+  - Guest replies and wishes are not emailed, to keep the daily quota for invitations.
+- **Admin > Logs**: activity records, filtered by type, result and date, one page at a time.
+- Payments, organizer accounts and custom requests lists are paged and searchable.
+
+## 20. Files: compression, safety and cleanup
+
+- Photos are shrunk in the browser and again by the server (1600px; receipts 2400px). Songs are compressed to MP3 in the browser (30 MB in, 4 MB stored, about 8 minutes).
+- Receipts and request files are private. PDFs with scripts, attachments or a password are refused.
+- New photo and song links are random and cannot be guessed. Anyone holding a link can open it, so guests can see the invitation without signing in.
+- Once a day, when an admin opens the dashboard or payments: unused photos and songs (after 7 days), and files of payments rejected or requests closed 180 days ago, are deleted. Approved and waiting receipts are kept.
+
+## 21. Email check and account deletion
+
+- Sign-up refuses an email whose domain cannot receive mail. With email sending set up, it also emails a 6-digit code (15 minutes, 5 tries) and creates the account only after it is typed back. Existing accounts are not affected.
+- **Delete my account** (bottom of the customer dashboard, needs the password): removes sites, guests, wishes, requests and sign-ins. Refused while a receipt is waiting. Approved payments and receipts are kept.
+
+## 22. Forgot password
+
+Sign in > **Forgot password?** emails a 6-digit code (15 minutes, 5 tries) and sets a new password, signing out other devices. The answer is the same whether or not the email has an account. Needs email sending to be set up; until then the page asks the customer to contact you.

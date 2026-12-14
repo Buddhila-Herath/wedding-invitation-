@@ -1,24 +1,33 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, requireAdmin } from "@/lib/server/http";
+import { cleanOldFiles } from "@/lib/server/cleanup";
+import { accountSearch, dateRange, PAGE_SIZE, pageCount, pageOf, searchPattern } from "@/lib/server/listing";
 import { paymentView } from "@/lib/server/payments";
 import CoupleAccount from "@/models/CoupleAccount";
 import PaymentRequest from "@/models/PaymentRequest";
 import Receipt from "@/models/Receipt";
 import { organizerName } from "@/lib/wedding/events";
 
-const PAGE_SIZE = 20;
-
 /** Payment requests, newest first, with the organizer's name and contact details. */
 export async function GET(request: Request) {
   try {
     const auth = await requireAdmin();
     if (auth.error) return auth.error;
+    // Runs after the reply, at most once a day.
+    after(cleanOldFiles);
     const params = new URL(request.url).searchParams;
     const status = params.get("status");
-    const page = Math.max(1, Math.trunc(Number(params.get("page"))) || 1);
-    const filter = status === "pending" || status === "approved" || status === "rejected" ? { status } : {};
+    const page = pageOf(params);
+    const submittedAt = dateRange(params);
+    const search = searchPattern(params);
     await connectToDatabase();
+    const matches = search ? await CoupleAccount.find(accountSearch(search)).select("_id").limit(500).lean<{ _id: string }[]>() : undefined;
+    const filter = {
+      ...((status === "pending" || status === "approved" || status === "rejected") && { status }),
+      ...(submittedAt && { submittedAt }),
+      ...(search && { $or: [{ coupleId: { $in: (matches ?? []).map((match) => match._id) } }, { templateNameSnapshot: search }] }),
+    };
     const [payments, total, pendingCount] = await Promise.all([
       PaymentRequest.find(filter).sort({ submittedAt: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean<Record<string, unknown>[]>(),
       PaymentRequest.countDocuments(filter),
@@ -43,7 +52,8 @@ export async function GET(request: Request) {
           };
         }),
         page,
-        pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+        pageCount: pageCount(total),
+        total,
         pendingCount,
       },
     });

@@ -64,10 +64,10 @@ export function verifySameOrigin(request: Request) {
 }
 
 export function safeGuest(guest: Record<string, unknown>) {
-  const { _id, weddingId, guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus, rsvpCount, rsvpMessage, createdAt, updatedAt, emailSentTo, emailFailedTo, whatsAppSentTo, whatsAppFailedTo } = guest;
+  const { _id, weddingId, guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus, rsvpCount, rsvpMessage, createdAt, updatedAt, emailSentTo, emailFailedTo, whatsAppSentTo, whatsAppFailedTo, rsvpAt } = guest;
   const whatsAppStatus: "sent" | "failed" | undefined = !phone ? undefined : phone === whatsAppSentTo ? "sent" : phone === whatsAppFailedTo ? "failed" : undefined;
   const emailStatus: "sent" | "failed" | undefined = !email ? undefined : email === emailSentTo ? "sent" : email === emailFailedTo ? "failed" : undefined;
-  return { id: String(_id), weddingId: typeof weddingId === "string" ? weddingId : "primary", guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus: rsvpStatus ?? "pending", rsvpCount: rsvpCount ?? 0, rsvpMessage, createdAt, updatedAt, emailStatus, whatsAppStatus };
+  return { id: String(_id), weddingId: typeof weddingId === "string" ? weddingId : "primary", guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus: rsvpStatus ?? "pending", rsvpCount: rsvpCount ?? 0, rsvpMessage, createdAt, updatedAt, emailStatus, whatsAppStatus, rsvpAt };
 }
 
 export function safeWedding(wedding: Record<string, unknown> | null) {
@@ -82,6 +82,7 @@ export function safeWedding(wedding: Record<string, unknown> | null) {
     slug: typeof slug === "string" ? slug : String(_id) === "primary" ? "main" : undefined,
     templateId: typeof templateId === "string" ? templateId : "classic-gold",
     eventType: eventTypeOf(wedding),
+    eventLabel: str(wedding.eventLabel),
     groomName: str(groomName),
     brideName: str(brideName),
     weddingDate,

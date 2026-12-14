@@ -166,7 +166,7 @@ export async function requireCouple() {
   return { couple, error: null } as const;
 }
 
-type OwnedWedding = { _id: string; slug?: string; templateId?: string; eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; coupleId: string; accessStatus?: string };
+type OwnedWedding = { _id: string; slug?: string; templateId?: string; eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; coupleId: string; accessStatus?: string; eventLabel?: string; quotedPrice?: number };
 
 /**
  * For couple API routes that change their wedding: the couple's own wedding, but only once the
@@ -181,7 +181,7 @@ export async function requireActiveCoupleWedding() {
   return { couple: auth.couple, wedding, error: null } as const;
 }
 
-const OWNED_FIELDS = "slug templateId eventType groomName brideName eventTitle hostName coupleId accessStatus";
+const OWNED_FIELDS = "slug templateId eventType groomName brideName eventTitle hostName coupleId accessStatus eventLabel quotedPrice";
 
 /**
  * The account's invitation site. Ownership is the site's own coupleId: the account's weddingId is only
@@ -203,10 +203,14 @@ export async function countOwnedWeddings(coupleId: string) {
   return Wedding.countDocuments({ coupleId });
 }
 
-/** For couple pages: the signed-in couple, or a redirect to sign in (renewing an expired token first). */
-export async function requireCouplePage(path: string) {
+/**
+ * For couple pages: the signed-in couple, or a redirect (renewing an expired token first). Most people who
+ * arrive signed out are new, so they get "Create your account", which links to "Sign in".
+ */
+export async function requireCouplePage(path: string, customChoice?: string) {
   const couple = await getAuthenticatedCouple();
   if (couple) return couple;
-  if (await hasCoupleRefreshCookie()) redirect(`${REFRESH_PATH}/refresh?next=${encodeURIComponent(path)}`);
-  redirect(`/couple/login?next=${encodeURIComponent(path)}`);
+  if (await hasCoupleRefreshCookie()) redirect(`${REFRESH_PATH}/refresh?next=${encodeURIComponent(customChoice ? `${path}?path=${customChoice}` : path)}`);
+  // "for" only names the choice in the sign-up page's tab title.
+  redirect(`/couple/register?next=${encodeURIComponent(path)}${customChoice ? `&for=${customChoice}` : ""}`);
 }

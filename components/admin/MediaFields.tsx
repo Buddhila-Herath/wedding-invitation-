@@ -1,5 +1,6 @@
 "use client";
 
+import { compressSong, MAX_SONG_SOURCE_BYTES } from "@/components/admin/compress-song";
 import { useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import PhotoField from "@/components/admin/PhotoField";
@@ -32,14 +33,16 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
     const file = input.files?.[0];
     if (!file) return;
     setError("");
-    if (file.size > MAX_MUSIC_BYTES) {
-      setError(`This file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 4 MB.`);
+    if (file.size > MAX_SONG_SOURCE_BYTES) {
+      setError(`This file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 30 MB.`);
       input.value = "";
       return;
     }
     setBusy(true);
     try {
-      const response = await adminFetch(api.audio, { method: "POST", body: file });
+      const body = await compressSong(file, MAX_MUSIC_BYTES);
+      if (body.size > MAX_MUSIC_BYTES) throw new Error("This song is still over 4 MB after compressing. Choose a shorter one.");
+      const response = await adminFetch(api.audio, { method: "POST", body });
       const result = await response.json() as ApiResult<{ url: string }>;
       if (!response.ok || !result.success) throw new Error(result.success ? "Unable to upload the song." : result.error);
       setMusic(result.data.url);
@@ -83,7 +86,7 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
             </select>
           </label>
           <label className="mt-3 block text-sm font-medium">
-            {busy ? "Uploading..." : "Or upload your own song (MP3 or M4A, up to 4 MB)"}
+            {busy ? "Compressing and uploading..." : "Or upload your own song (MP3 or M4A, up to 30 MB and 8 minutes; made smaller for you)"}
             <input accept="audio/mpeg,audio/mp4,.mp3,.m4a" className="mt-2 block w-full text-sm font-normal" disabled={busy} onChange={(event) => void upload(event)} type="file" />
           </label>
           <p className="mt-2 text-xs text-[#81796C]">Only upload music you have permission to use. Guests hear it after tapping “Open invitation” or the music button.</p>

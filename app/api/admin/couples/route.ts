@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, requireAdmin } from "@/lib/server/http";
+import { accountSearch, PAGE_SIZE, pageCount, pageOf, searchPattern } from "@/lib/server/listing";
 import { eventTypeOf, organizerName } from "@/lib/wedding/events";
 import CoupleAccount from "@/models/CoupleAccount";
 import Wedding from "@/models/Wedding";
@@ -12,12 +13,15 @@ export async function GET(request: Request) {
   try {
     const auth = await requireAdmin();
     if (auth.error) return auth.error;
-    const page = Math.max(1, Math.trunc(Number(new URL(request.url).searchParams.get("page"))) || 1);
+    const params = new URL(request.url).searchParams;
+    const page = pageOf(params);
+    const search = searchPattern(params);
+    const filter = search ? accountSearch(search) : {};
     await connectToDatabase();
     const [couples, total] = await Promise.all([
-      CoupleAccount.find().sort({ createdAt: -1 }).skip((page - 1) * 20).limit(20)
+      CoupleAccount.find(filter).sort({ createdAt: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
         .select("groomName brideName organizerName email phone status weddingId createdAt").lean<{ _id: string; groomName?: string; brideName?: string; organizerName?: string; email: string; phone?: string; status: string; weddingId?: string; createdAt: Date }[]>(),
-      CoupleAccount.countDocuments(),
+      CoupleAccount.countDocuments(filter),
     ]);
     const sites = await Wedding.find({ coupleId: { $in: couples.map((c) => c._id) } })
       .sort({ updatedAt: -1 })
@@ -34,7 +38,7 @@ export async function GET(request: Request) {
           wedding: current ? view(current) : null,
           sites: owned.map(view) };
       }),
-      page, pageCount: Math.max(1, Math.ceil(total / 20)),
+      page, pageCount: pageCount(total),
     } });
   } catch (error) {
     console.error("Listing couples failed:", error);

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { showAllTemplates } from "./gallery";
 import sharp from "sharp";
 import { ADMIN } from "./env";
 
@@ -22,7 +23,7 @@ const consoleErrors: string[] = [];
 async function openPage(browser: Browser, options = {}) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()}`); });
+  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()} (${message.location().url})`); });
   return page;
 }
 
@@ -60,12 +61,12 @@ test("admin signs in, prices a template and sets bank details", async () => {
 
 test("a visitor sees the price, selects the template and signs up", async () => {
   await couplePage.goto("/templates");
+  await showAllTemplates(couplePage);
   await expect(couplePage.getByText("LKR 15,000").first()).toBeVisible();
   await couplePage.getByRole("button", { name: /Royal Maroon/ }).click();
   await couplePage.getByRole("dialog").getByRole("link", { name: "Select Template" }).click();
-  await expect(couplePage).toHaveURL(/\/couple\/login/);
+  await expect(couplePage).toHaveURL(/\/couple\/register/);
 
-  await couplePage.getByRole("link", { name: "Create an account" }).click();
   await couplePage.locator("input[name=groomName]").fill(couple.groom);
   await couplePage.locator("input[name=brideName]").fill(couple.bride);
   await couplePage.locator("input[name=email]").fill(couple.email);
@@ -143,6 +144,25 @@ test("the couple edits the website and uploads a photo", async ({ request }) => 
   expect(site.templateId).toBe("royal-maroon");
 });
 
+test("every section is ticked at first; an unticked one leaves the website and its menu", async ({ browser }) => {
+  const boxes = couplePage.getByRole("group", { name: "Sections to show" }).getByRole("checkbox");
+  for (const box of await boxes.all()) await expect(box).toBeChecked();
+
+  const countdown = couplePage.getByRole("checkbox", { name: "Countdown", exact: true });
+  await countdown.uncheck();
+  await couplePage.getByRole("button", { name: "Save wedding details" }).click();
+  const visitor = await openPage(browser, PHONE);
+  await visitor.goto(`/weddings/${siteSlug}`);
+  await expect(visitor.locator("#story")).toBeAttached();
+  await expect(visitor.locator("#countdown")).toHaveCount(0);
+  await expect(visitor.locator('a[href="#countdown"]')).toHaveCount(0);
+
+  await countdown.check();
+  await couplePage.getByRole("button", { name: "Save wedding details" }).click();
+  await expect.poll(async () => { await visitor.reload(); return visitor.locator("#countdown").count(); }).toBe(1);
+  await visitor.context().close();
+});
+
 test("the couple adds a guest and gets a private link", async () => {
   await couplePage.getByRole("tab", { name: "Guests & Invitations" }).click();
   await couplePage.getByRole("textbox", { name: "Guest name" }).fill("Sandun");
@@ -190,7 +210,7 @@ test("signing out ends the couple session", async () => {
   await couplePage.getByRole("button", { name: "Sign out" }).click();
   await expect(couplePage).toHaveURL(/\/couple\/login/);
   await couplePage.goto("/couple/dashboard");
-  await expect(couplePage).toHaveURL(/\/couple\/login/);
+  await expect(couplePage).toHaveURL(/\/couple\/register/);
 });
 
 test("no browser errors were logged along the way", () => {

@@ -199,7 +199,7 @@ After sign-up they are signed in straight away and taken to their dashboard, whe
 
 1. **Choose your template**: a list of all templates with prices, Preview and Select buttons.
 2. **Pay for your template**: a card with the template, the amount, the bank account name, bank, account number, branch, the reference to use (their names) and the admin's instructions.
-3. **Upload payment receipt**: a JPG, PNG, WebP or PDF of the bank slip, up to 5 MB.
+3. **Upload payment receipt**: a JPG, PNG, WebP or PDF of the bank slip, up to 4 MB (large photos are made smaller first).
 4. The banner changes to **"Pending verification"**. The site cannot be edited yet and is not visible to the public.
 
 A free template (price 0) skips payment and unlocks at once.
@@ -246,7 +246,7 @@ If the dashboard is closed but the admin turned on notifications on their phone 
 
 **When approved:**
 - The payment becomes `approved`, and the wedding becomes `active` with the paid template's design.
-- The couple is told instantly: *"Your payment has been approved. Your “Royal Maroon” wedding template is now unlocked."* (on screen with a chime, or as a push notification).
+- The couple is told instantly: *"Your payment has been approved. Your “Royal Maroon” wedding template is now unlocked."* (on screen, or as a push notification).
 - Their dashboard opens up the website editor and the guest list.
 - The site becomes visible to the public.
 
@@ -350,7 +350,7 @@ When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's s
 
 ## 16. Chapter 12: The replies come back
 
-**What the couple sees.** The moment Sandun replies, the couple's open dashboard shows *"Sandun replied: coming (2)."* with a chime, or they get a **"New RSVP"** push on their phone. The numbers update. Messages appear under **Messages and wishes**. A new wish shows *"Sandun left you a wish."*
+**What the couple sees.** The moment Sandun replies, the couple's open dashboard shows *"Sandun replied: coming (2)."* on screen, or they get a **"New RSVP"** push on their phone. The numbers update. Messages appear under **Messages and wishes**. A new wish shows *"Sandun left you a wish."*
 
 **Behind the screen.** The RSVP and wish routes find which couple owns the wedding and call `notifyCouple(...)`. Only that couple's channel and devices get it.
 

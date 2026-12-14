@@ -1,4 +1,5 @@
 import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from "@playwright/test";
+import { showAllTemplates } from "./gallery";
 import sharp from "sharp";
 import { ADMIN, E2E_PORT } from "./env";
 
@@ -34,20 +35,24 @@ test("the home page shows template cards with price, View Preview and Select Tem
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/");
   const section = visitor.locator("#templates");
-  await expect(section.getByRole("heading", { name: "Make your own invitation website" })).toBeVisible();
+  await expect(section.getByRole("heading", { name: "Invitations your guests will remember" })).toBeVisible();
   const cards = section.getByRole("listitem");
   await expect(cards).toHaveCount(8);
+  // The landing page is nobody's invitation: no opening screen, and templates can be filtered by category.
+  await expect(visitor.getByRole("button", { name: "Open invitation" })).toHaveCount(0);
+  await expect(section.getByRole("group", { name: "Filter by category" })).toBeVisible();
   const card = cards.first();
   await expect(card.getByText(/^(LKR [\d,]+|Free)$/)).toBeVisible();
   const preview = await card.getByRole("link", { name: "View Preview" }).getAttribute("href");
   expect(preview).toMatch(/^\/templates\/[a-z0-9-]+$/);
   await expect(section.getByRole("link", { name: /See all \d+ templates/ })).toBeVisible();
-  // Select goes through sign-in and keeps the choice.
+  // Select goes through sign-up and keeps the choice.
   await card.getByRole("link", { name: "Select Template" }).click();
-  await expect(visitor).toHaveURL(/\/couple\/login/);
+  await expect(visitor).toHaveURL(/\/couple\/register/);
   expect(await visitor.evaluate(() => sessionStorage.getItem("chosenTemplate"))).toBe(preview!.split("/").pop());
   // The full gallery cards have the same buttons.
   await visitor.goto("/templates");
+  await showAllTemplates(visitor);
   const priced = visitor.getByRole("listitem").filter({ hasText: "Features Test" });
   await expect(priced.getByText("LKR 5,000")).toBeVisible();
   await expect(priced.getByRole("link", { name: "Select Template" })).toBeVisible();

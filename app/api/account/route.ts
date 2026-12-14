@@ -39,10 +39,10 @@ export async function GET() {
         template: template ? {
           id: template.id,
           name: template.name,
-          price: template.price ?? 0,
+          price: wedding?.quotedPrice ?? template.price ?? 0,
           category: template.category ?? "wedding",
           eventType: template.eventType ?? "wedding",
-          eventLabel: template.eventLabel ?? "",
+          eventLabel: wedding?.eventLabel || template.eventLabel || "",
         } : null,
         payment: payment ? paymentView(payment) : null,
         bank: settings,

@@ -21,6 +21,8 @@ export interface WeddingTemplateDefinition {
   eventLabel?: string;
   /** The design style ("Floral", "Modern"); was stored in category before event types existed. */
   styleTag?: string;
+  /** A template made for one account only. */
+  ownerCoupleId?: string;
   /** Shown in the public gallery and selectable for new purchases. Missing = true. */
   isPublic?: boolean;
   previewImageUrl?: string;
@@ -53,6 +55,8 @@ export interface WeddingPageContent {
   design: {
     template: WeddingTheme;
     sections: WeddingSectionId[];
+    /** Sections the owner switched off (lib/wedding/visibility.ts). */
+    hidden?: ("couple" | "story" | "countdown" | "details" | "gallery" | "schedule" | "gift")[];
     style?: WeddingStyle;
   };
   site: {

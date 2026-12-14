@@ -18,6 +18,11 @@ async function canSeeHidden(templateId: string) {
 export async function findViewableTemplate(id: string): Promise<WeddingTemplateDefinition | null> {
   const template = await findWeddingTemplate(id);
   if (!template) return null;
+  if (template.ownerCoupleId) {
+    // Made for one account: only that account and the admin, whatever "public" says.
+    if (await getAuthenticatedAdmin()) return template;
+    return (await getAuthenticatedCouple())?._id === template.ownerCoupleId ? template : null;
+  }
   if (template.isPublic === false && !await canSeeHidden(template.id)) return null;
   return template;
 }

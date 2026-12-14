@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Heart, Sparkles } from "lucide-react";
+import { ArrowDown, Heart, Sparkles } from "lucide-react";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import { displayNames } from "@/lib/wedding/events";
@@ -15,7 +15,7 @@ function Photo({ src, className }: { src: string; className: string }) {
 }
 
 /** The alternative first screens. "classic" is handled by Hero itself. */
-export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "envelope" }) {
+export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "envelope" | "cover" }) {
   const wedding = useWedding();
   const content = useWeddingContent();
   const shownNames = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
@@ -39,6 +39,42 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
     </h1>
   );
   const date = <p className="font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em] text-[color:var(--w-muted,#777777)]">{day}</p>;
+
+  if (layout === "cover") {
+    const photo = content.hero.imageUrl || first;
+    const date = wedding?.weddingDate ? new Date(`${wedding.weddingDate}T00:00:00`) : null;
+    return (
+      <section id="home" className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-[color:var(--w-accent,#5b4262)] px-5 py-24 text-center text-white">
+        {photo && <Image alt={content.hero.imageAlt} className="-z-20 object-cover" fill priority sizes="100vw" src={photo} unoptimized={photo.startsWith("https://")} />}
+        {/* Tinted veil so the white text stays readable over any photo. */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--w-accent,#5b4262)_72%,transparent),color-mix(in_srgb,var(--w-accent,#5b4262)_55%,transparent)_45%,color-mix(in_srgb,var(--w-accent,#5b4262)_88%,black))]" />
+        <div className="hero-rise flex w-full max-w-2xl flex-col items-center">
+          <p className="font-(family-name:--font-montserrat) text-[11px] font-semibold uppercase tracking-[0.4em]">{content.hero.titleLineOne} {content.hero.titleLineTwo}</p>
+          <h1 className="mt-6 break-words font-(family-name:--font-cormorant) text-6xl leading-[0.95] sm:text-8xl">
+            {shownNames[0]}
+            {shownNames.length > 1 && (
+              <>
+                <span className="my-1 block font-(family-name:--font-great-vibes) text-4xl sm:text-5xl">&amp;</span>
+                {shownNames[1]}
+              </>
+            )}
+          </h1>
+          {date ? (
+            <p className="mt-10 flex items-center gap-4 border-y border-white/40 py-3">
+              <span className="font-(family-name:--font-cormorant) text-6xl leading-none">{date.getDate()}</span>
+              <span className="text-left font-(family-name:--font-montserrat) text-[11px] uppercase leading-5 tracking-[0.3em]">
+                {date.toLocaleDateString("en", { month: "long" })}<br />{date.getFullYear()}
+              </span>
+            </p>
+          ) : <p className="mt-10 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em]">{day}</p>}
+          <a href="#invitation" className="mt-10 inline-flex min-h-12 items-center gap-3 bg-white px-8 py-4 font-(family-name:--font-montserrat) text-[11px] font-semibold uppercase tracking-[0.25em] text-[color:var(--w-accent,#5b4262)] shadow-lg transition hover:-translate-y-0.5">
+            {content.hero.invitationLabel}
+            <ArrowDown aria-hidden="true" size={14} />
+          </a>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="home" className="relative flex min-h-screen flex-col items-center justify-center gap-7 overflow-hidden bg-[color:var(--w-bg,#faf9f6)] px-5 pb-28 pt-28 text-center">

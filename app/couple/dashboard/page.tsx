@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { pageTitle } from "@/lib/page-titles";
 import CoupleWorkspace from "@/components/account/CoupleWorkspace";
 import { findOwnedWedding, getAuthenticatedCouple, requireCouplePage } from "@/lib/server/couple-auth";
 import { isWedding } from "@/lib/wedding/events";
@@ -10,11 +11,11 @@ export async function generateMetadata(): Promise<Metadata> {
   try {
     const couple = await getAuthenticatedCouple();
     const site = couple ? await findOwnedWedding(couple) : null;
-    if (site) return { title: isWedding(site) ? "Wedding Dashboard" : "Event Dashboard", robots };
+    if (site) return { title: pageTitle(isWedding(site) ? "Wedding Dashboard" : "Event Dashboard"), robots };
   } catch {
     // The page itself handles a missing or expired session.
   }
-  return { title: "Your Dashboard", robots };
+  return { title: pageTitle("Your Dashboard"), robots };
 }
 
 export default function Page() {

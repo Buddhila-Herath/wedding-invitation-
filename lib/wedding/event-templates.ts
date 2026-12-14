@@ -6,7 +6,7 @@ import type { OpeningId } from "./openings.ts";
 /**
  * The built-in collection for celebrations, parties, corporate, religious, seasonal and social events.
  * Each one picks registered options only (colours, fonts, first screen, decoration, ambient effect and
- * a reusable opening experience): no template has code of its own. Prices are starting prices; the
+ * a reusable opening experience): only the page designs at the end of the list have code of their own. Prices are starting prices; the
  * admin can change every one. The wedding templates and Golden Birthday are unchanged.
  */
 
@@ -40,6 +40,8 @@ function template(fields: {
     style: { ...fields.look, cover: "none", opening: fields.opening },
   };
 }
+
+const ALL: Section[] = ["hero", "couple", "story", "countdown", "details", "invitation"];
 
 const serif = { headingFont: "playfair", bodyFont: "montserrat", scriptFont: "great-vibes" } as const;
 const soft = { headingFont: "cormorant", bodyFont: "lora", scriptFont: "great-vibes" } as const;
@@ -267,5 +269,79 @@ export const EVENT_TEMPLATES: WeddingTemplateDefinition[] = [
     description: "Dignified navy and gold for a charity dinner and its supporters.",
     look: { ...serif, accentColor: "#c9a85a", backgroundColor: "#0f1a2e", textColor: "#eef2f8", heroLayout: "frame", ornament: "frame" },
     inviteMessage: "Dear {guestName}, {hostName} invites you to an evening of giving at the {eventTitle}.",
+  }),
+
+  // ---------- Page designs: each has its own cover, menu and sections (components/wedding/layouts) ----------
+  template({
+    id: "birthday-stories", name: "Birthday Stories", category: "celebration", eventType: "birthday", styleTag: "Stories", opening: "balloon-pop", price: 12000, theme: "rose", sections: ALL,
+    description: "Full-screen photo stories with sticker captions, a huge day counter and a polaroid wall.",
+    look: { ...modern, accentColor: "#e0457b", backgroundColor: "#fff4ef", textColor: "#2b1d33", layout: "stories", variant: "a" },
+    inviteMessage: "Dear {guestName}, swipe up: you're invited to {hostName}'s birthday!",
+  }),
+  template({
+    id: "keepsake-grid", name: "Keepsake Grid", category: "celebration", eventType: "anniversary", styleTag: "Scrapbook", opening: "envelope-open", price: 8000, sections: ALL,
+    description: "A scrapbook of uneven tiles, taped photos and handwritten headings.",
+    look: { ...soft, accentColor: "#b4633f", backgroundColor: "#f8f1e7", textColor: "#35251b", layout: "bento", variant: "a" },
+    inviteMessage: "Dear {guestName}, help {hostName} fill one more page at {eventTitle}.",
+  }),
+  template({
+    id: "gig-poster", name: "Gig Poster", category: "party", eventType: "party", eventLabel: "Live Music Night", styleTag: "Street", opening: "vinyl-reveal", price: 12000, sections: ALL,
+    description: "A screen-printed gig poster: giant stacked type and a line-up style programme.",
+    look: { ...modern, accentColor: "#ff4d1c", backgroundColor: "#f4efe2", textColor: "#17130f", layout: "poster", variant: "a" },
+    inviteMessage: "Dear {guestName}, you're on the list: {hostName} presents {eventTitle}.",
+  }),
+  template({
+    id: "backstage-pass", name: "Backstage Pass", category: "party", eventType: "party", eventLabel: "VIP Night", styleTag: "Backstage", opening: "ticket-tear", price: 8000, sections: ALL,
+    description: "A lanyard badge with a barcode, a set-list programme and a film-strip gallery.",
+    look: { ...modern, accentColor: "#c6f24e", backgroundColor: "#131417", textColor: "#f1f3ea", layout: "pass", variant: "a" },
+    inviteMessage: "Dear {guestName}, your all access pass to {eventTitle} is here.",
+  }),
+  template({
+    id: "annual-report", name: "Annual Report", category: "corporate", eventType: "conference", eventLabel: "Annual Review", styleTag: "Editorial", opening: "vault-open", price: 12000, sections: ALL,
+    description: "A business magazine with a side index, numbered chapters and large figures.",
+    look: { ...serif, accentColor: "#0b7a75", backgroundColor: "#fbfaf6", textColor: "#16201f", layout: "magazine", variant: "a" },
+    inviteMessage: "Dear {guestName}, you are invited to the {eventTitle}.",
+  }),
+  template({
+    id: "launch-board", name: "Launch Board", category: "corporate", eventType: "product_launch", styleTag: "Dashboard", opening: "gatefold-open", price: 12000, sections: ALL,
+    description: "A sharp dashboard grid with spec tiles, a T-minus counter and an agenda table.",
+    look: { ...modern, accentColor: "#5b7cfa", backgroundColor: "#0f1320", textColor: "#e8ecf8", layout: "bento", variant: "b" },
+    inviteMessage: "Dear {guestName}, {organizationName} has saved you a seat at the {eventTitle}.",
+  }),
+  template({
+    id: "pilgrim-path", name: "Pilgrim Path", category: "religious", eventType: "religious_event", eventLabel: "Pilgrimage Blessing", styleTag: "Journey", opening: "lantern-glow", price: 8000, sections: ALL,
+    description: "A winding dotted path with calm stations for each part of the day.",
+    look: { ...soft, accentColor: "#b9731f", backgroundColor: "#fbf5e8", textColor: "#3a2a16", layout: "timeline", variant: "a" },
+    inviteMessage: "Dear {guestName}, {hostName} invites you to walk with us at the {eventTitle}.",
+  }),
+  template({
+    id: "sacred-journal", name: "Sacred Journal", category: "religious", eventType: "religious_event", eventLabel: "Thanksgiving Service", styleTag: "Journal", opening: "scroll-unroll", price: 12000, sections: ALL,
+    description: "One quiet column like a handwritten journal, with drop capitals and framed plates.",
+    look: { ...soft, accentColor: "#8a3b2a", backgroundColor: "#f6efdd", textColor: "#33271a", layout: "magazine", variant: "b" },
+    inviteMessage: "Dear {guestName}, {hostName} humbly invites you to the {eventTitle}.",
+  }),
+  template({
+    id: "festive-stories", name: "Festive Stories", category: "seasonal", eventType: "christmas_party", styleTag: "Winter Window", opening: "gift-unwrap", price: 8000, sections: ALL,
+    description: "Framed window panels with an advent-style countdown and round photo baubles.",
+    look: { ...serif, accentColor: "#a51f2b", backgroundColor: "#f7f3ea", textColor: "#173526", layout: "stories", variant: "b" },
+    inviteMessage: "Dear {guestName}, come in from the cold: {hostName} invites you to {eventTitle}.",
+  }),
+  template({
+    id: "holiday-poster", name: "Holiday Poster", category: "seasonal", eventType: "seasonal_event", eventLabel: "Holiday Gathering", styleTag: "Vintage Print", opening: "fireworks-reveal", price: 8000, sections: ALL,
+    description: "A vintage holiday print with a double frame, an arched photo and postcard gallery.",
+    look: { ...serif, accentColor: "#1f5f8b", backgroundColor: "#fbf1dc", textColor: "#24303a", layout: "poster", variant: "b" },
+    inviteMessage: "Dear {guestName}, season's greetings! {hostName} invites you to {eventTitle}.",
+  }),
+  template({
+    id: "boarding-reunion", name: "Boarding Reunion", category: "social", eventType: "reunion", styleTag: "Travel", opening: "map-journey", price: 12000, sections: ALL,
+    description: "Boarding passes from then to now, an itinerary and photos as postage stamps.",
+    look: { ...modern, accentColor: "#d1495b", backgroundColor: "#eef4f7", textColor: "#1c2b39", layout: "pass", variant: "b" },
+    inviteMessage: "Dear {guestName}, final call! Come aboard for {eventTitle}.",
+  }),
+  template({
+    id: "years-together", name: "Years Together", category: "social", eventType: "reunion", eventLabel: "Anniversary Reunion", styleTag: "Memory Reel", opening: "projector-slides", price: 8000, sections: ALL,
+    description: "A dated timeline you can slide through, from the first year to this one.",
+    look: { ...serif, accentColor: "#7a5c2e", backgroundColor: "#f3ede2", textColor: "#251f17", layout: "timeline", variant: "b" },
+    inviteMessage: "Dear {guestName}, another year, another memory: join us for {eventTitle}.",
   }),
 ];

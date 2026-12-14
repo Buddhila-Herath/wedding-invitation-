@@ -8,12 +8,12 @@ import { eventTypeName } from "@/lib/wedding/events";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { DateRange, listQuery, Pager, SearchBox, type Range } from "@/components/admin/ListTools";
 import SoundToggle from "@/components/realtime/SoundToggle";
 import EnableNotifications from "@/components/pwa/EnableNotifications";
 import InstallApp from "@/components/pwa/InstallApp";
-import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert, securityAlert } from "@/lib/realtime/messages";
+import { paymentAlert } from "@/lib/realtime/messages";
 
 type Payment = {
   id: string; status: "pending" | "approved" | "rejected"; templateName: string; categoryName: string; eventTypeName: string; amount: number; currency: string;
@@ -33,6 +33,15 @@ export default function PaymentsManager() {
   const [filter, setFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
   const [payments, setPayments] = useState<Payment[] | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState({ pageCount: 1, total: 0 });
+  const [search, setSearch] = useState("");
+  const [range, setRange] = useState<Range>({ from: "", to: "" });
+  const [couplePage, setCouplePage] = useState(1);
+  const [couplePages, setCouplePages] = useState(1);
+  const [coupleSearch, setCoupleSearch] = useState("");
+  const searchPayments = useCallback((text: string) => { setSearch(text); setPage(1); }, []);
+  const searchCouples = useCallback((text: string) => { setCoupleSearch(text); setCouplePage(1); }, []);
   const [open, setOpen] = useState<Payment | null>(null);
   const [note, setNote] = useState("");
   const [couples, setCouples] = useState<Couple[] | null>(null);
@@ -40,13 +49,17 @@ export default function PaymentsManager() {
   const [busy, setBusy] = useState(false);
 
   const loadPayments = useCallback(() => {
-    request<{ payments: Payment[]; pendingCount: number }>(`/api/admin/payments${filter === "all" ? "" : `?status=${filter}`}`)
-      .then((data) => { setPayments(data.payments); setPendingCount(data.pendingCount); })
+    request<{ payments: Payment[]; pendingCount: number; pageCount: number; total: number }>(`/api/admin/payments${listQuery({ status: filter, q: search, ...range, page })}`)
+      .then((data) => {
+        setPayments(data.payments); setPendingCount(data.pendingCount); setPages(data);
+        // Approving the last one on a page leaves it empty.
+        if (page > data.pageCount) setPage(data.pageCount);
+      })
       .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Unable to load payments."));
-  }, [filter, toast]);
+  }, [filter, search, range, page, toast]);
   const loadCouples = useCallback(() => {
-    request<{ couples: Couple[] }>("/api/admin/couples").then((data) => setCouples(data.couples)).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Unable to load couples."));
-  }, [toast]);
+    request<{ couples: Couple[]; pageCount: number }>(`/api/admin/couples${listQuery({ q: coupleSearch, page: couplePage })}`).then((data) => { setCouples(data.couples); setCouplePages(data.pageCount); }).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Unable to load couples."));
+  }, [coupleSearch, couplePage, toast]);
 
   useEffect(loadPayments, [loadPayments]);
 
@@ -63,19 +76,8 @@ export default function PaymentsManager() {
   }, [wanted, payments, router]);
   const live = useLiveEvents({
     as: "admin",
-    onEvent: (message: LiveEvent) => {
-      const alarm = securityAlert(message);
-      if (alarm) {
-        toast.error(alarm, { label: "Open Security", href: "/admin/security" });
-        playChime();
-        return;
-      }
-      const text = paymentAlert(message);
-      if (!text) return;
-      toast.info(text, { label: "View Payment", href: `/admin/payments${typeof message.data.paymentId === "string" ? `?open=${encodeURIComponent(message.data.paymentId)}` : ""}` });
-      playChime();
-      loadPayments();
-    },
+    // AdminAlerts shows the pop-up and plays the sound; this page only refreshes its list.
+    onEvent: (message: LiveEvent) => { if (paymentAlert(message)) loadPayments(); },
     poll: loadPayments,
   });
   useEffect(() => { if (tab === "couples") loadCouples(); }, [tab, loadCouples]);
@@ -143,18 +145,22 @@ export default function PaymentsManager() {
 
         {tab === "payments" && (
           <section className="mt-6">
-            <label className="text-sm">Show{" "}
-              <select className="ml-1 rounded-lg border border-[#E6E0D4] bg-white px-3 py-1.5" onChange={(event) => setFilter(event.target.value as typeof filter)} value={filter}>
-                <option value="pending">Waiting for review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option>
-              </select>
-            </label>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm">Show
+                <select className="mt-1 block rounded-lg border border-[#E6E0D4] bg-white px-3 py-1.5" onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); }} value={filter}>
+                  <option value="pending">Waiting for review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All</option>
+                </select>
+              </label>
+              <SearchBox label="Name, email or template" onSearch={searchPayments} />
+              <DateRange onChange={(value) => { setRange(value); setPage(1); }} value={range} />
+            </div>
             {!payments ? <p className="mt-6 text-sm text-[#81796C]">Loading...</p> : payments.length === 0 ? <p className="mt-6 text-sm text-[#81796C]">No payments here.</p> : (
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {payments.map((payment) => (
                   <li className="rounded-2xl border border-[#E8E1D4] bg-white p-4" key={payment.id}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-medium">{payment.couple?.name || "Unknown organizer"}</p>
+                        <p className="font-medium">{payment.couple?.name || "Deleted account"}</p>
                         <p className="text-xs text-[#81796C]">{payment.couple?.email}{payment.couple?.phone ? ` · ${payment.couple.phone}` : ""}</p>
                       </div>
                       <span className={`rounded-full px-2.5 py-1 text-xs capitalize ${STATUS_STYLE[payment.status]}`}>{payment.status}</span>
@@ -168,11 +174,14 @@ export default function PaymentsManager() {
                 ))}
               </ul>
             )}
+            {payments && <Pager onPage={setPage} page={page} pageCount={pages.pageCount} total={pages.total} />}
           </section>
         )}
 
         {tab === "couples" && (
-          <section className="mt-6 overflow-x-auto rounded-2xl border border-[#E8E1D4] bg-white">
+          <div className="mt-6">
+          <SearchBox label="Name or email" onSearch={searchCouples} />
+          <section className="mt-3 overflow-x-auto rounded-2xl border border-[#E8E1D4] bg-white">
             {!couples ? <p className="p-4 text-sm">Loading...</p> : couples.length === 0 ? <p className="p-4 text-sm text-[#81796C]">No organizer accounts yet.</p> : (
               <table className="w-full min-w-[40rem] text-left text-sm">
                 <thead className="bg-[#FBF8F1] text-xs uppercase text-[#81796C]"><tr><th className="p-3">Organizer</th><th className="p-3">Contact</th><th className="p-3">Site</th><th className="p-3">Account</th></tr></thead>
@@ -191,6 +200,8 @@ export default function PaymentsManager() {
               </table>
             )}
           </section>
+          <Pager onPage={setCouplePage} page={couplePage} pageCount={couplePages} />
+          </div>
         )}
 
         {tab === "bank" && (

@@ -17,6 +17,7 @@ export const isValidChannel = (value: string) => value === ADMIN_CHANNEL || /^co
 export type RealtimeEvent =
   | "payment.submitted" | "payment.resubmitted"
   | "payment.approved" | "payment.rejected"
+  | "request.submitted" | "request.updated"
   | "rsvp.received" | "wish.received"
   | "send.completed" | "send.failed"
   | "security.alert"

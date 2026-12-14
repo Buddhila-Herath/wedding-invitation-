@@ -35,6 +35,7 @@ export async function listWeddingTemplates(): Promise<WeddingTemplateDefinition[
       eventLabel: text(template.eventLabel),
       styleTag: text(fixed.styleTag),
       isPublic: fixed.isPublic,
+      ...(template.ownerCoupleId ? { ownerCoupleId: String(template.ownerCoupleId) } : {}),
       previewImageUrl: text(template.previewImageUrl),
       // A saved built-in without its own wording keeps the built-in's.
       inviteMessage: text(template.inviteMessage) || builtIn?.inviteMessage || "",
@@ -48,7 +49,7 @@ export async function listWeddingTemplates(): Promise<WeddingTemplateDefinition[
 
 /** Templates anyone may see and buy. Hidden ones stay usable by the sites already on them. */
 export async function listPublicTemplates(): Promise<WeddingTemplateDefinition[]> {
-  return (await listWeddingTemplates()).filter((template) => template.isPublic !== false);
+  return (await listWeddingTemplates()).filter((template) => template.isPublic !== false && !template.ownerCoupleId);
 }
 
 /** Any template by id, hidden or not: approval, editing and rendering of existing sites need it. */

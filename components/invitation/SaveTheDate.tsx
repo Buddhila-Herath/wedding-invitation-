@@ -46,7 +46,7 @@ export default function SaveTheDate({ wedding }: { wedding: PublicInvitation["we
         rel="noreferrer"
         target="_blank"
       >
-        <CalendarPlus size={18} aria-hidden="true" /> Add to Google Calendar
+        <CalendarPlus size={18} aria-hidden="true" /> Add to Calendar
       </a>
       <button className="mt-3 text-sm underline underline-offset-4" onClick={downloadCalendar} type="button">
         Apple / Outlook calendar

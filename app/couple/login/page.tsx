@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { authTitle } from "@/lib/page-titles";
 import CoupleAuthForm from "@/components/account/CoupleAuthForm";
 import { getAuthenticatedCouple } from "@/lib/server/couple-auth";
 
-export const metadata: Metadata = { title: "Couple & Organizer Sign In", robots: { index: false, follow: false } };
+/** Says what the visitor is signing in for, when they came from one of the custom event choices. */
+export async function generateMetadata({ searchParams }: PageProps<"/couple/login">): Promise<Metadata> {
+  return { title: authTitle("Sign in", (await searchParams).for), robots: { index: false, follow: false } };
+}
 
 export default function Page() {
   return (

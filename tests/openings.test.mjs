@@ -74,12 +74,12 @@ test("only registered opening ids pass validation; unknown ids on old records ar
   assert.equal(cleanStoredContent(DEFAULT_WEDDING_CONTENT), DEFAULT_WEDDING_CONTENT);
 });
 
-test("the catalog: six templates in every non-wedding category, all valid", () => {
-  assert.equal(EVENT_TEMPLATES.length, 35);
+test("the catalog: eight templates in every non-wedding category, all valid", () => {
+  assert.equal(EVENT_TEMPLATES.length, 47);
   const ids = DEFAULT_WEDDING_TEMPLATES.map((template) => template.id);
   assert.equal(new Set(ids).size, ids.length, "template ids are unique");
   const perCategory = Object.fromEntries(EVENT_CATEGORIES.map((category) => [category, DEFAULT_WEDDING_TEMPLATES.filter((template) => template.category === category).length]));
-  assert.deepEqual(perCategory, { wedding: 12, celebration: 6, party: 6, corporate: 6, religious: 6, seasonal: 6, social: 6, other: 0 });
+  assert.deepEqual(perCategory, { wedding: 12, celebration: 8, party: 8, corporate: 8, religious: 8, seasonal: 8, social: 8, other: 1 });
 
   const placeholders = new Set(["guestName", "groomName", "brideName", "hostName", "eventTitle", "organizationName"]);
   for (const template of EVENT_TEMPLATES) {
@@ -110,6 +110,13 @@ test("the catalog: six templates in every non-wedding category, all valid", () =
     assert.ok(template.description.length > 20, label);
     assert.equal(EVENT_TYPE_INFO[template.eventType] !== undefined, true, label);
   }
+});
+
+test("the 12 page designs are all different, and no earlier template uses one", () => {
+  const designed = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.style?.layout);
+  assert.equal(designed.length, 12);
+  assert.equal(new Set(designed.map((template) => `${template.style.layout}-${template.style.variant}`)).size, 12);
+  for (const template of designed) assert.equal(template.sections.length, 6, template.id);
 });
 
 test("the 12 wedding templates keep their designs, cost LKR 8,000, and Golden Birthday is unchanged", () => {

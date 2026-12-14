@@ -66,6 +66,12 @@ body {
   border-radius: 0.25rem;
 }
 
+/* Page designs (components/wedding/layouts): the template's heading, body and script faces. */
+.lo-b { font-family: var(--font-montserrat); }
+.lo-h { font-family: var(--font-cormorant); }
+.lo-s { font-family: var(--font-great-vibes); }
+[data-layout] section[id] { scroll-margin-top: 3.5rem; }
+
 /* Opening cover */
 .cover-panel { position: absolute; top: 0; bottom: 0; width: 50.5%; background: var(--w-bg-alt, #f3eee2); transition: transform 1s ease-in-out; }
 .cover-left { left: 0; }

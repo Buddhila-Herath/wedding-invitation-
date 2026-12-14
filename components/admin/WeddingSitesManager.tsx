@@ -8,10 +8,10 @@ import PhotoCleanup from "@/components/admin/PhotoCleanup";
 import { request } from "@/lib/api-client";
 import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { useStatusToasts, useToast } from "@/components/ui/Toast";
-import { playChime } from "@/components/realtime/sound";
+import { useStatusToasts } from "@/components/ui/Toast";
+import SoundToggle from "@/components/realtime/SoundToggle";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
-import { paymentAlert, securityAlert } from "@/lib/realtime/messages";
+import { paymentAlert } from "@/lib/realtime/messages";
 import { CATEGORY_LABELS, eventHeadline, eventTypeName, isWedding } from "@/lib/wedding/events";
 
 export default function WeddingSitesManager() {
@@ -36,26 +36,13 @@ export default function WeddingSitesManager() {
   const [notice, setNotice] = useState("");
   useStatusToasts(error, notice);
   const [pendingPayments, setPendingPayments] = useState(0);
-  const toast = useToast();
   const loadPending = useCallback(() => {
     request<{ pendingCount: number }>("/api/admin/payments?status=pending").then((data) => setPendingPayments(data.pendingCount)).catch(() => undefined);
   }, []);
   useEffect(loadPending, [loadPending]);
-  useLiveEvents({
+  const live = useLiveEvents({
     as: "admin",
-    onEvent: (message: LiveEvent) => {
-      const alarm = securityAlert(message);
-      if (alarm) {
-        toast.error(alarm, { label: "Open Security", href: "/admin/security" });
-        playChime();
-        return;
-      }
-      const text = paymentAlert(message);
-      if (!text) return;
-      toast.info(text, { label: "View Payment", href: `/admin/payments${typeof message.data.paymentId === "string" ? `?open=${encodeURIComponent(message.data.paymentId)}` : ""}` });
-      playChime();
-      loadPending();
-    },
+    onEvent: (message: LiveEvent) => { if (paymentAlert(message)) loadPending(); },
     poll: loadPending,
   });
 
@@ -118,17 +105,6 @@ export default function WeddingSitesManager() {
       router.refresh();
     } catch {
       setError("Unable to sign out. Please try again.");
-    }
-  }
-
-  async function showOnHome(id: string) {
-    setError("");
-    try {
-      await request(`/api/admin/weddings/${encodeURIComponent(id)}/home`, { method: "POST" });
-      setWeddings((current) => current.map((wedding) => ({ ...wedding, showOnHome: wedding.id === id })));
-      setNotice("The home page now shows this couple.");
-    } catch (homeError) {
-      setError(homeError instanceof Error ? homeError.message : "Unable to set the home page.");
     }
   }
 
@@ -213,9 +189,18 @@ export default function WeddingSitesManager() {
             <p className="text-xs text-[#81796C]">Weddings and other events, each managed separately</p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/dashboard">
+              Dashboard
+            </Link>
             <Link className="relative rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/payments">
               Payments
               {pendingPayments > 0 && <span aria-label={`${pendingPayments} waiting`} className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{pendingPayments}</span>}
+            </Link>
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/requests">
+              Requests
+            </Link>
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/logs">
+              Logs
             </Link>
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/security">
               Security
@@ -234,6 +219,7 @@ export default function WeddingSitesManager() {
         <div>
           <h1 className="font-serif text-3xl sm:text-4xl">Client invitation sites</h1>
           <p className="mt-2 text-sm text-[#70695D]">Create one workspace per wedding couple or event organizer, then send them template previews to choose from.</p>
+          <div className="mt-4"><SoundToggle status={live} /></div>
         </div>
 
 
@@ -304,9 +290,6 @@ export default function WeddingSitesManager() {
                     {wedding.accessStatus === "suspended" && <button className="text-emerald-700 underline" onClick={() => void setSiteStatus(wedding, "active")} type="button">Reactivate site</button>}
                   </p>
                   <p className="mt-3 text-xs text-[#81796C]">Open the site to preview it, or copy its link to share.</p>
-                  {wedding.showOnHome
-                    ? <p className="mt-2 inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-700">Shown on the home page</p>
-                    : <button className="mt-2 block text-xs underline" onClick={() => void showOnHome(wedding.id!)} type="button">Show on home page</button>}
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link className="inline-flex items-center gap-1 rounded-full bg-[#302B22] px-4 py-2 text-xs text-white" href={`/admin/weddings/${encodeURIComponent(wedding.id ?? "primary")}`}>
                       Edit wedding <ArrowUpRight size={14} aria-hidden="true" />

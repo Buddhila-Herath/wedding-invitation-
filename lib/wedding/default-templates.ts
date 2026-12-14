@@ -157,34 +157,6 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     }
   },
   {
-    "id": "blush-hearts",
-    "name": "Blush Hearts",
-    "description": "Soft blush pink, handwritten accents and drifting hearts.",
-    "theme": "rose",
-    "sections": [
-      "hero",
-      "couple",
-      "story",
-      "invitation",
-      "details",
-      "countdown"
-    ],
-    "category": "wedding",
-    "eventType": "wedding",
-    "price": 8000,
-    "styleTag": "Romantic",
-    "style": {
-      "accentColor": "#c4567a",
-      "backgroundColor": "#fff5f7",
-      "scriptFont": "dancing",
-      "ornament": "floral",
-      "cover": "card",
-      "particles": "hearts",
-      "photoMotion": "float",
-      "heroLayout": "photos"
-    }
-  },
-  {
     "id": "sage-leaf",
     "name": "Sage Leaf",
     "description": "Fresh sage greens with trailing leaves, made for outdoor ceremonies.",
@@ -329,6 +301,34 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     }
   },
   {
+    "id": "plum-blossom",
+    "name": "Plum Blossom",
+    "description": "A full-photo cover in deep plum, calligraphy accents and falling petals.",
+    "theme": "classic",
+    "sections": [
+      "hero",
+      "countdown",
+      "invitation",
+      "details",
+      "story"
+    ],
+    "category": "wedding",
+    "eventType": "wedding",
+    "price": 8000,
+    "styleTag": "Romantic",
+    "style": {
+      "accentColor": "#5b4262",
+      "backgroundColor": "#fbf8fb",
+      "textColor": "#342a36",
+      "headingFont": "cormorant",
+      "scriptFont": "great-vibes",
+      "cover": "card",
+      "particles": "petals",
+      "photoMotion": "zoom",
+      "heroLayout": "cover"
+    }
+  },
+  {
     "id": "golden-birthday",
     "name": "Golden Birthday",
     "description": "A warm gold birthday invitation with sparkles, a countdown and RSVP.",
@@ -354,6 +354,20 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "particles": "sparkles",
       "heroLayout": "frame"
     }
+  },
+  // "Build My Own Website" for events that fit no category, and the starting point of a requested website.
+  {
+    "id": "custom-starter",
+    "name": "Custom Event",
+    "description": "A clean page for any kind of event, with every section ready to switch on or off.",
+    "theme": "classic",
+    "sections": ["hero", "couple", "story", "countdown", "details", "invitation"],
+    "category": "other",
+    "eventType": "other",
+    "price": 8000,
+    "styleTag": "Flexible",
+    "inviteMessage": "Dear {guestName}, {hostName} invites you to the {eventTitle}.",
+    "style": { "accentColor": "#4b5d67", "backgroundColor": "#f8f7f4", "textColor": "#232a2e", "cover": "none", "opening": "gatefold-open", "heroLayout": "classic" }
   },
   // The collection for celebrations, parties, corporate, religious, seasonal and social events.
   ...EVENT_TEMPLATES,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import LayoutPage from "@/components/wedding/layouts/LayoutPage";
 import Effects from "@/components/wedding/effects/Effects";
 import Gallery from "@/components/wedding/sections/Gallery";
 import { Gift, Schedule, Wishes } from "@/components/wedding/sections/DayExtras";
@@ -12,6 +13,7 @@ import GuestActions from "@/components/invitation/GuestActions";
 import Invitation from "@/components/wedding/sections/Invitation";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { designAttributes } from "@/lib/wedding/style";
+import { isShown } from "@/lib/wedding/visibility";
 import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
 import { displayNames, forDisplay } from "@/lib/wedding/events";
 
@@ -98,6 +100,28 @@ export default function InvitationPage({ token }: { token: string }) {
   // Events show their own date and title wherever a wedding shows its date and names.
   const site = forDisplay(invitation.wedding);
 
+  // A page design draws the whole invitation itself, around the same guest actions.
+  if (invitation.wedding.content.design.style?.layout) {
+    return (
+      <main {...designAttributes(invitation.wedding.content.design)}>
+        <Effects style={invitation.wedding.content.design.style} names={displayNames(site)} date={site.weddingDate} greeting={invitation.guest.greeting} music={invitation.wedding.content.music.url} />
+        <LoadedWeddingProvider wedding={invitation.wedding}>
+          <LayoutPage guest={{
+            token,
+            greeting: invitation.guest.greeting,
+            guestName: invitation.guest.guestName,
+            actions: (
+              <>
+                <GuestActions invitation={invitation} token={token} />
+                {site.weddingDate && <div className="px-5 pt-10"><MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} /></div>}
+              </>
+            ),
+          }} />
+        </LoadedWeddingProvider>
+      </main>
+    );
+  }
+
   return (
     <main
       {...designAttributes(invitation.wedding.content.design)}
@@ -122,9 +146,9 @@ export default function InvitationPage({ token }: { token: string }) {
           <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} />
         </div>
       )}
-      <Schedule schedule={invitation.wedding.content.schedule} />
-      <Gallery title={invitation.wedding.content.gallery.title} photos={invitation.wedding.content.gallery.photos} />
-      <Gift gift={invitation.wedding.content.gift} />
+      {isShown(invitation.wedding.content.design, "schedule") && <Schedule schedule={invitation.wedding.content.schedule} />}
+      {isShown(invitation.wedding.content.design, "gallery") && <Gallery title={invitation.wedding.content.gallery.title} photos={invitation.wedding.content.gallery.photos} />}
+      {isShown(invitation.wedding.content.design, "gift") && <Gift gift={invitation.wedding.content.gift} />}
       <Wishes wishes={invitation.wedding.content.wishes} weddingId={invitation.wedding.id} token={token} />
     </main>
   );

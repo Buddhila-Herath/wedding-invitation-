@@ -5,10 +5,9 @@ import type { ApiResult } from "@/lib/api-client";
 import { DEFAULT_WEDDING_CONTENT, defaultContentFor } from "@/lib/wedding/default-content";
 import { forDisplay, isWedding, sampleEvent } from "@/lib/wedding/events";
 import { BUILT_IN_MUSIC } from "@/lib/wedding/music";
+import { samplePhotos } from "@/lib/wedding/samples";
 import { designAttributes } from "@/lib/wedding/style";
 import type { WeddingInfo, WeddingPageContent, WeddingTemplateDefinition } from "@/lib/types";
-
-const SAMPLE_PHOTOS = ["/images/sample-1.jpg","/images/sample-2.jpg","/images/sample-3.jpg","/images/sample-4.jpg","/images/sample-5.jpg"];
 
 const WeddingContext = createContext<WeddingInfo | null>(null);
 
@@ -28,6 +27,17 @@ export function useWeddingAnimationsEnabled() {
 /** For pages that already have the wedding, such as a private invitation. */
 export function LoadedWeddingProvider({ wedding, children }: { wedding: WeddingInfo; children: ReactNode }) {
   return <WeddingContext.Provider value={forDisplay(wedding)}>{children}</WeddingContext.Provider>;
+}
+
+function sampleExtras(content: WeddingPageContent, photos: string[]): Partial<WeddingPageContent> {
+  const moment = (year: string, title: string, description: string, photo: number) => ({ id: year, year, title, subtitle: "", description, imageUrl: photos[photo], imageAlt: "", side: "left" as const, icon: "sparkles" as const });
+  return {
+    story: {
+      ...content.story,
+      events: [moment("2019", "Where it began", "A small gathering that became a tradition.", 0), moment("2023", "Growing together", "More friends, more stories, more reasons to meet.", 1), moment("2027", "This year", "We would love you to be part of it.", 2)],
+    },
+    gift: { ...content.gift, details: "Sample Bank\nAccount 000 000 0000" },
+  };
 }
 
 /** Sample details a template preview shows: a couple for weddings, a birthday-style event otherwise. */
@@ -107,8 +117,10 @@ export default function WeddingProvider({
       ...(wedding?.content ?? defaultContentFor(template, template.inviteMessage ?? "")),
       design: { template: template.theme, sections: template.sections, style: template.style },
       // Previews show off the gallery and music with sample media.
-      gallery: { title: "Photo Gallery", photos: SAMPLE_PHOTOS },
+      gallery: { title: "Photo Gallery", photos: samplePhotos(template.category) },
       music: { url: BUILT_IN_MUSIC },
+      // Page designs also preview a story and a gift box.
+      ...(template.style?.layout ? sampleExtras(defaultContentFor(template, template.inviteMessage ?? ""), samplePhotos(template.category)) : {}),
       schedule: isWedding(template)
         ? { title: "The Day's Schedule", items: [{ time: "3:30 PM", label: "Guests arrive" }, { time: "4:00 PM", label: "Ceremony" }, { time: "5:30 PM", label: "Photos and drinks" }, { time: "7:00 PM", label: "Dinner and dancing" }] }
         : { title: "Programme", items: [{ time: "7:00 PM", label: "Guests arrive" }, { time: "7:30 PM", label: "Welcome" }, { time: "8:00 PM", label: "Dinner" }, { time: "9:00 PM", label: "Celebration" }] },

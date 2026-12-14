@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canDecide, canSubmitPayment, coupleLoginSchema, coupleRegisterSchema, paymentRejectSchema, paymentSettingsSchema, startWeddingSchema } from "../lib/validations/couple.ts";
+import { deflateSync } from "node:zlib";
 import { checkPdf } from "../lib/validations/receipt.ts";
 
 const good = { groomName: "Kasun", brideName: "Nadeesha", email: " Kasun@Example.com ", password: "correct horse 42", confirmPassword: "correct horse 42" };
@@ -53,4 +54,9 @@ test("receipt PDFs: plain ones pass, scripted ones and non-PDFs do not", () => {
   assert.equal(checkPdf(enc("%PDF-1.7\n<< /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>")), "risky");
   assert.equal(checkPdf(enc("%PDF-1.4\n<< /Type /EmbeddedFile >>")), "risky");
   assert.equal(checkPdf(enc("<html>not a pdf</html>")), null);
+  // Hidden inside a compressed part, spelled with #xx, or locked with a password.
+  const packed = Buffer.concat([Buffer.from("%PDF-1.7\n1 0 obj << /Type /ObjStm /Filter /FlateDecode >>\nstream\n"), deflateSync("<< /S /JavaScript >>"), Buffer.from("\nendstream endobj")]);
+  assert.equal(checkPdf(packed), "risky");
+  assert.equal(checkPdf(enc("%PDF-1.7\n<< /S /J#61vaScript >>")), "risky");
+  assert.equal(checkPdf(enc("%PDF-1.7\ntrailer << /Encrypt 5 0 R >>")), "risky");
 });

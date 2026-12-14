@@ -113,6 +113,7 @@ const appEnv = {
   // Fake keys, and fetch is intercepted: this test never sends a real message.
   BREVO_API_KEY: "test",
   EMAIL_FROM: "sender@example.test",
+  EMAIL_DOMAIN_CHECK: "off",
   WHATSAPP_TOKEN: "test",
   WHATSAPP_PHONE_NUMBER_ID: "1",
   NODE_OPTIONS: "--import ./scripts/fake-senders.mjs",
@@ -750,7 +751,16 @@ try {
     return { status: response.status, payload: isJson ? await response.json() : null, response };
   }
   async function coupleExpect(jar, path, options, status, label) {
-    const result = await coupleCall(jar, path, options);
+    let result = await coupleCall(jar, path, options);
+    // A new account first gets a code by email: read it from the fake sender and type it back.
+    if (path === "/api/couple-auth/register" && result.status === 202) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const code = serverOutput.match(/FAKE_ALERT Your code is (\d{6})/g)?.at(-1)?.slice(-6);
+      if (!code) throw new Error(`${label}: no verification code was emailed.`);
+      const wrong = await coupleCall(jar, path, { ...options, data: { ...options.data, code: code === "000000" ? "111111" : "000000" } });
+      if (wrong.status !== 400) throw new Error(`${label}: a wrong code answered ${wrong.status}.`);
+      result = await coupleCall(jar, path, { ...options, data: { ...options.data, code } });
+    }
     if (result.status !== status) throw new Error(`${label}: expected HTTP ${status}, received ${result.status} ${JSON.stringify(result.payload)}`);
     return result;
   }
@@ -1050,6 +1060,37 @@ try {
   await coupleExpect(acctD, "/api/couple-auth/register", { method: "POST", data: organizer("ABC Company") }, 201, "organizer D sign-up");
   await coupleExpect(acctE, "/api/couple-auth/register", { method: "POST", data: organizer("කසුන් පෙරේරා") }, 201, "organizer E sign-up (Sinhala name)");
 
+  // Deleting an account: only its owner, with the password; afterwards it is gone.
+  const leaver = { cookie: "" };
+  const leaving = organizer("Leaving Soon");
+  await coupleExpect(leaver, "/api/couple-auth/register", { method: "POST", data: leaving }, 201, "leaving organizer sign-up");
+
+  // Forgot password: same answer for any email, a code only to a real account, old sessions ended.
+  const reset = "/api/couple-auth/reset";
+  const newPassword = `${acctPassword}-new`;
+  const codes = () => serverOutput.match(/FAKE_ALERT Your code is \d{6}/g) ?? [];
+  const sentBefore = codes().length;
+  await coupleExpect(nobody, reset, { method: "POST", data: { email: "nobody-here@example.test" } }, 202, "reset for an unknown email");
+  await coupleExpect(nobody, reset, { method: "POST", data: { email: leaving.email } }, 202, "reset request");
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert(codes().length === sentBefore + 1, "A reset code was not sent to exactly the real account.");
+  const resetCode = codes().at(-1).slice(-6);
+  const change = { email: leaving.email, password: newPassword, confirmPassword: newPassword };
+  await coupleExpect(nobody, reset, { method: "POST", data: { ...change, code: resetCode === "000000" ? "111111" : "000000" } }, 400, "wrong reset code");
+  const beforeReset = leaver.cookie;
+  await coupleExpect({ cookie: "" }, reset, { method: "POST", data: { ...change, code: resetCode } }, 200, "password reset");
+  await coupleExpect(nobody, reset, { method: "POST", data: { ...change, code: resetCode } }, 400, "a used reset code");
+  await coupleExpect({ cookie: beforeReset }, "/api/account", {}, 401, "a session from before the reset");
+  await coupleExpect(nobody, "/api/couple-auth/login", { method: "POST", data: { email: leaving.email, password: acctPassword } }, 401, "the old password");
+  await coupleExpect(leaver, "/api/couple-auth/login", { method: "POST", data: { email: leaving.email, password: newPassword } }, 200, "the new password");
+  await coupleExpect(nobody, "/api/account/delete", { method: "POST", data: { password: acctPassword } }, 401, "anonymous delete");
+  await coupleExpect(leaver, "/api/account/delete", { method: "POST", data: { password: acctPassword }, origin: "https://evil.example" }, 403, "cross-site delete");
+  await coupleExpect(leaver, "/api/account/delete", { method: "POST", data: { password: "Not-my-password-1" } }, 403, "delete with a wrong password");
+  const oldCookie = leaver.cookie;
+  await coupleExpect(leaver, "/api/account/delete", { method: "POST", data: { password: newPassword } }, 200, "delete own account");
+  await coupleExpect({ cookie: oldCookie }, "/api/account", {}, 401, "a deleted account's old session");
+  await coupleExpect(nobody, "/api/couple-auth/login", { method: "POST", data: { email: leaving.email, password: newPassword } }, 401, "signing in to a deleted account");
+
   // Birthday journey: select → pay → approve → a Birthday workspace.
   await expectStatus("/api/admin/templates/golden-birthday", { method: "PUT", data: { ...birthdayTemplate, price: 8000 } }, 200);
   await coupleExpect(acctC, "/api/account/wedding", { method: "POST", data: { templateId: "golden-birthday", eventType: "wedding" } }, 400, "client-sent event type on selection");
@@ -1225,6 +1266,11 @@ try {
   if (pushed.filter((item) => item.path === "/admin-device").length !== adminPushesBeforeLockout + 1) throw new Error("The lock-out alert was not pushed to the admin's device exactly once.");
   if (!serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes("Too many failed"))) throw new Error("A lockout sent no alert email.");
   await expectStatus("/api/auth/login", { method: "POST", data: { email, password }, authenticated: false }, 429);
+
+  // Notices by email: the owner hears about their receipt and the decision, the admin about the new receipt.
+  for (const phrase of ["We received your receipt", "Your payment has been approved", "selected"]) {
+    assert(serverOutput.split("\n").some((line) => line.startsWith("FAKE_ALERT") && line.includes(phrase)), `No notice email was sent containing: ${phrase}`);
+  }
 
   console.log("API integration checks passed (auth, sessions, two-step sign-in, limits, headers, leakage, uploads, tenant isolation, injection and XSS, request size, audit and alerts, CORS and bundle secrets, guest lifecycle and invitation tokens, couple accounts, payments and approval, couple dashboard guests and website editing, live notifications, web push, venue links, suspending sites, sending results, security alert push, weddings and other events: Birthday journey, custom event types, hidden templates, profile completion, server-derived event types, template migration, preview titles).");
 } catch (error) {

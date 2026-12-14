@@ -15,6 +15,7 @@ const auditEventSchema = new Schema(
   { versionKey: false },
 );
 auditEventSchema.index({ at: -1 });
+auditEventSchema.index({ action: 1, at: -1 });
 // Kept for 180 days, then removed automatically.
 auditEventSchema.index({ at: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60 });
 

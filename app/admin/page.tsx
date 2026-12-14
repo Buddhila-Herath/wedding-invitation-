@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdminPage } from "@/lib/server/admin-page";
 
 export const metadata: Metadata = {
-  title: "Admin dashboard | Invitation Sites Admin",
+  title: "Admin | Invitation Sites Admin",
   robots: { index: false, follow: false },
 };
 

@@ -22,6 +22,12 @@ export function paymentAlert({ event, data }: LiveEvent) {
   return null;
 }
 
+/** The admin's toast for a new custom request or a reply on one, or null. */
+export function requestAlert({ event, data }: LiveEvent) {
+  if (event !== "request.submitted") return null;
+  return data.reply ? `${text(data.name)} replied about “${text(data.title)}”.` : `New custom request: ${text(data.name)} asked about “${text(data.title)}”.`;
+}
+
 /** The admin's toast for a security alert, or null. */
 export function securityAlert({ event, data }: LiveEvent) {
   return event === "security.alert" ? `Security alert: ${text(data.text)}` : null;
@@ -35,6 +41,7 @@ export function coupleAlert({ event, data }: LiveEvent): { tone: "success" | "er
     return { tone: "success", text: `Your payment has been approved. Your “${text(data.template)}” ${kind} template is now unlocked.` };
   }
   if (event === "payment.rejected") return { tone: "error", text: `Your receipt was not accepted${text(data.note) ? `: ${text(data.note)}` : "."} Please upload a corrected receipt.` };
+  if (event === "request.updated") return { tone: "info", text: `Your request “${text(data.title)}” was updated: ${text(data.status)}.` };
   if (event === "rsvp.received") return { tone: "info", text: data.attending ? `${text(data.guest)} replied: coming (${Number(data.count) || 1}).` : `${text(data.guest)} replied: not coming.` };
   if (event === "wish.received") return { tone: "info", text: `${text(data.name)} left you a wish.` };
   if (event === "site.suspended") return { tone: "error", text: "Your invitation site has been suspended by the platform. Please contact us." };
@@ -52,8 +59,10 @@ export function pushMessage(message: LiveEvent): { title: string; body: string; 
   if (message.event === "payment.submitted" || message.event === "payment.resubmitted") {
     return { title: message.event === "payment.submitted" ? "New Payment Received" : "Corrected payment receipt", body: paymentLine(message.data), url: "/admin/payments", tag: `payment-${text(message.data.paymentId)}` };
   }
+  const request = requestAlert(message);
+  if (request) return { title: "Custom request", body: request, url: "/admin/requests", tag: `request-${text(message.data.requestId)}` };
   const alert = coupleAlert(message);
   if (!alert) return null;
-  const title = { "payment.approved": "Payment approved", "payment.rejected": "Receipt needs attention", "rsvp.received": "New RSVP", "wish.received": "New wish", "send.completed": "Invitations sent", "send.failed": "Some invitations failed", "site.suspended": "Site suspended", "site.reactivated": "Site live again" }[message.event] ?? "Your invitation site";
+  const title = { "request.updated": "Your request", "payment.approved": "Payment approved", "payment.rejected": "Receipt needs attention", "rsvp.received": "New RSVP", "wish.received": "New wish", "send.completed": "Invitations sent", "send.failed": "Some invitations failed", "site.suspended": "Site suspended", "site.reactivated": "Site live again" }[message.event] ?? "Your invitation site";
   return { title, body: alert.text, url: "/couple/dashboard", tag: message.event.startsWith("payment.") ? "payment" : `${message.event}-${Date.now()}` };
 }

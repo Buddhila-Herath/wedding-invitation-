@@ -6,11 +6,11 @@ import WeddingTemplate from "@/models/WeddingTemplate";
 const GRACE_MS = 24 * 60 * 60 * 1000;
 
 /** Uploaded photos no site and no template preview uses any more. */
-export async function findUnusedPhotoIds() {
+export async function findUnusedPhotoIds(graceMs = GRACE_MS) {
   const [weddings, templates, images] = await Promise.all([
     Wedding.find().select("content").lean(),
     WeddingTemplate.find().select("previewImageUrl").lean(),
-    Image.find({ createdAt: { $lt: new Date(Date.now() - GRACE_MS) } }).select("_id").lean(),
+    Image.find({ createdAt: { $lt: new Date(Date.now() - graceMs) } }).select("_id").lean(),
   ]);
   const used = new Set(JSON.stringify([weddings, templates]).match(/\/api\/images\/[a-f0-9]{24}/g) ?? []);
   return images.map((image) => String(image._id)).filter((id) => !used.has(`/api/images/${id}`));

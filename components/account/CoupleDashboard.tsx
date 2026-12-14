@@ -1,5 +1,7 @@
 "use client";
 
+import DeleteAccount from "@/components/account/DeleteAccount";
+import { MAX_RECEIPT_UPLOAD_BYTES, shrinkReceipt } from "@/components/account/shrink-receipt";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,10 +9,9 @@ import { CheckCircle2, Clock, ExternalLink, LogOut, Upload, XCircle } from "luci
 import { CoupleRequestError, coupleRequest } from "@/lib/couple-client";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
-import SoundToggle from "@/components/realtime/SoundToggle";
+import MyRequests from "@/components/account/MyRequests";
 import EnableNotifications from "@/components/pwa/EnableNotifications";
 import InstallApp from "@/components/pwa/InstallApp";
-import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
 import { coupleAlert } from "@/lib/realtime/messages";
 import type { WeddingTemplateDefinition } from "@/lib/types";
@@ -69,17 +70,19 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
   }, []);
   useEffect(() => () => { if (pendingRefresh.current) clearTimeout(pendingRefresh.current); }, []);
 
-  const live = useLiveEvents({
+  const [requestVersion, setRequestVersion] = useState(0);
+
+  useLiveEvents({
     as: "couple",
     onEvent: (message: LiveEvent) => {
       if (message.event === "rsvp.received" || message.event === "wish.received") refreshGuests();
+      if (message.event === "request.updated") setRequestVersion((current) => current + 1);
       const alert = coupleAlert(message);
       if (!alert) return;
       toast[alert.tone](alert.text);
-      playChime();
       load();
     },
-    poll: load,
+    poll: () => { load(); setRequestVersion((current) => current + 1); },
   });
 
   useEffect(() => {
@@ -120,10 +123,11 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
 
   async function upload(selected: File | undefined) {
     if (!selected) return;
-    if (selected.size > 5 * 1024 * 1024) return toast.error("Choose a receipt smaller than 5 MB.");
     setBusy(true);
     try {
-      await coupleRequest("/api/account/payments", { method: "POST", body: selected, headers: { "Content-Type": selected.type || "application/octet-stream" } });
+      const body = await shrinkReceipt(selected);
+      if (body.size > MAX_RECEIPT_UPLOAD_BYTES) throw new Error("Choose a receipt smaller than 4 MB.");
+      await coupleRequest("/api/account/payments", { method: "POST", body, headers: { "Content-Type": body.type || "application/octet-stream" } });
       toast.success("Receipt sent. We will let you know when it is checked.");
       load();
     } catch (uploadError) {
@@ -165,7 +169,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="couple" /><InstallApp /></div>
+        <div className="flex flex-wrap items-center gap-2"><EnableNotifications as="couple" /><InstallApp /></div>
         <StatusBanner account={account} />
 
         {needsNames && <CompleteNames account={account} onCancel={() => setNeedsNames("")} onSaved={() => { load(); void choose(needsNames); }} />}
@@ -186,7 +190,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
               </dl>
               <div>
                 {account.bank.instructions && <p className="whitespace-pre-line rounded-xl bg-[#FBF8F1] p-4 text-sm text-[#5E574B]">{account.bank.instructions}</p>}
-                <p className="mt-4 text-sm text-[#70695D]">After the bank transfer, upload a photo or PDF of the slip (JPG, PNG, WebP or PDF, up to 5 MB).</p>
+                <p className="mt-4 text-sm text-[#70695D]">After the bank transfer, upload a photo or PDF of the slip (JPG, PNG, WebP or PDF; large photos are made smaller for you, PDFs up to 4 MB).</p>
                 <input accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" id="receipt" onChange={(event) => void upload(event.target.files?.[0])} ref={file} type="file" />
                 <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white ${busy ? "pointer-events-none opacity-60" : ""}`} htmlFor="receipt"><Upload size={15} />{busy ? "Uploading..." : "Upload payment receipt"}</label>
               </div>
@@ -195,6 +199,8 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
         )}
 
         {status === "active" && children?.(account, liveVersion)}
+
+        <MyRequests version={requestVersion} />
 
         {canChoose && (
           <Card title={account.wedding ? "Change your template" : "Choose your template"}>
@@ -221,6 +227,8 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
             ))}
           </Card>
         )}
+
+        <DeleteAccount />
       </div>
     </main>
   );

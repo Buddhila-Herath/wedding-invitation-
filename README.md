@@ -90,7 +90,7 @@ npm run build
 
 `npm run typecheck` generates Next.js route types before running TypeScript, so it works from a fresh checkout without a prior build.
 
-Visit `http://localhost:3000`. The home page remains the legacy/primary wedding page. Each managed couple has a separate public page at `/weddings/<slug>`; an individual invitation is served at `/invite/<token>`.
+Visit `http://localhost:3000`. The home page is the platform landing page with the templates. Each managed couple has a separate public page at `/weddings/<slug>`; an individual invitation is served at `/invite/<token>`.
 
 The private admin dashboard is at `/admin`; sign in at `/admin/login` with the account created by `npm run admin:init`. Guests have no sign-up or sign-in page, and the admin sign-in is not linked from the public wedding site.
 
@@ -165,7 +165,7 @@ Invitation tokens are generated using a cryptographically secure random source. 
 
 ### Templates and pricing
 
-Built in: 12 wedding templates (LKR 8,000 each), Golden Birthday and 35 event templates (LKR 8,000; premium LKR 12,000), many with their own opening animation. The admin can edit any price; a template is free only when its price is saved as 0. Choosing a paid template never unlocks a site before the admin approves the payment. See [docs/FEATURES.md](docs/FEATURES.md).
+Built in: 13 wedding templates (LKR 8,000 each), Golden Birthday and 35 event templates (LKR 8,000; premium LKR 12,000), many with their own opening animation. The admin can edit any price; a template is free only when its price is saved as 0. Choosing a paid template never unlocks a site before the admin approves the payment. See [docs/FEATURES.md](docs/FEATURES.md).
 
 Optional setting: `COUPLE_REGISTER_LIMIT` (sign-ups per hour per address, default 10, maximum 100).
 
