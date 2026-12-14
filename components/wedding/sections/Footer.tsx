@@ -5,6 +5,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import { displayNames } from "@/lib/wedding/events";
+import { isShown } from "@/lib/wedding/visibility";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -96,7 +97,7 @@ export default function Footer() {
                 { label: content.navigation.wedding, href: "#wedding" },
                 { label: content.navigation.countdown, href: "#countdown" },
                 { label: content.navigation.invitation, href: "#invitation" },
-              ].map((item) => (
+              ].filter((item) => isShown(content.design, item.href === "#wedding" ? "details" : item.href.slice(1))).map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}
@@ -166,6 +167,31 @@ export default function Footer() {
               </a>
 
             </div>
+
+            {/* Back To Top */}
+            <button
+              onClick={scrollToTop}
+              aria-label={content.footer.backToTopLabel}
+              className="group mx-auto mt-6 flex items-center gap-2 font-body text-[10px] uppercase tracking-[0.2em] text-[color:var(--w-accent,#A88A38)] transition-colors hover:text-[color:var(--w-text,#222222)]"
+            >
+              {content.footer.backToTopLabel}
+
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--w-accent,#D4AF37)]/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:bg-[color:var(--w-accent,#D4AF37)] group-hover:text-white">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 19V5" />
+                  <path d="m5 12 7-7 7 7" />
+                </svg>
+              </span>
+            </button>
           </div>
         </div>
 
@@ -187,46 +213,6 @@ export default function Footer() {
           <div className="h-px flex-1 bg-[color:var(--w-accent,#D4AF37)]/25" />
         </div>
 
-        {/* Bottom Footer */}
-        <div className="footer-content flex flex-col items-center justify-between gap-5 text-center md:flex-row">
-
-          <p className="font-body text-[10px] tracking-wide text-gray-500">
-            © {wedding?.weddingDate?.slice(0, 4) ?? ""} {names.join(" & ")}. {content.footer.copyrightSuffix}
-          </p>
-
-          <p className="font-body text-[10px] tracking-wide text-gray-500">
-            Made with{" "}
-            <span className="mx-1 text-[color:var(--w-accent,#D4AF37)]">♥</span>
-            {" "}
-            {content.footer.craftedMessage}
-          </p>
-
-          {/* Back To Top */}
-          <button
-            onClick={scrollToTop}
-            aria-label={content.footer.backToTopLabel}
-            className="group flex items-center gap-2 font-body text-[10px] uppercase tracking-[0.2em] text-[color:var(--w-accent,#A88A38)] transition-colors hover:text-[color:var(--w-text,#222222)]"
-          >
-            {content.footer.backToTopLabel}
-
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[color:var(--w-accent,#D4AF37)]/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:bg-[color:var(--w-accent,#D4AF37)] group-hover:text-white">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 19V5" />
-                <path d="m5 12 7-7 7 7" />
-              </svg>
-            </span>
-          </button>
-
-        </div>
       </div>
     </footer>
   );

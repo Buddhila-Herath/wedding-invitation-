@@ -53,6 +53,8 @@ export interface WeddingPageContent {
   design: {
     template: WeddingTheme;
     sections: WeddingSectionId[];
+    /** Sections the owner switched off (lib/wedding/visibility.ts). */
+    hidden?: ("couple" | "story" | "countdown" | "details" | "gallery" | "schedule" | "gift")[];
     style?: WeddingStyle;
   };
   site: {

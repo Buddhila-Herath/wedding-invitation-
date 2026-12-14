@@ -7,10 +7,8 @@ import { CheckCircle2, Clock, ExternalLink, LogOut, Upload, XCircle } from "luci
 import { CoupleRequestError, coupleRequest } from "@/lib/couple-client";
 import { request } from "@/lib/api-client";
 import { useToast } from "@/components/ui/Toast";
-import SoundToggle from "@/components/realtime/SoundToggle";
 import EnableNotifications from "@/components/pwa/EnableNotifications";
 import InstallApp from "@/components/pwa/InstallApp";
-import { playChime } from "@/components/realtime/sound";
 import { useLiveEvents, type LiveEvent } from "@/components/realtime/useLiveEvents";
 import { coupleAlert } from "@/lib/realtime/messages";
 import type { WeddingTemplateDefinition } from "@/lib/types";
@@ -69,14 +67,13 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
   }, []);
   useEffect(() => () => { if (pendingRefresh.current) clearTimeout(pendingRefresh.current); }, []);
 
-  const live = useLiveEvents({
+  useLiveEvents({
     as: "couple",
     onEvent: (message: LiveEvent) => {
       if (message.event === "rsvp.received" || message.event === "wish.received") refreshGuests();
       const alert = coupleAlert(message);
       if (!alert) return;
       toast[alert.tone](alert.text);
-      playChime();
       load();
     },
     poll: load,
@@ -165,7 +162,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-2"><SoundToggle status={live} /><EnableNotifications as="couple" /><InstallApp /></div>
+        <div className="flex flex-wrap items-center gap-2"><EnableNotifications as="couple" /><InstallApp /></div>
         <StatusBanner account={account} />
 
         {needsNames && <CompleteNames account={account} onCancel={() => setNeedsNames("")} onSaved={() => { load(); void choose(needsNames); }} />}

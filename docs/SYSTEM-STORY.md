@@ -246,7 +246,7 @@ If the dashboard is closed but the admin turned on notifications on their phone 
 
 **When approved:**
 - The payment becomes `approved`, and the wedding becomes `active` with the paid template's design.
-- The couple is told instantly: *"Your payment has been approved. Your “Royal Maroon” wedding template is now unlocked."* (on screen with a chime, or as a push notification).
+- The couple is told instantly: *"Your payment has been approved. Your “Royal Maroon” wedding template is now unlocked."* (on screen, or as a push notification).
 - Their dashboard opens up the website editor and the guest list.
 - The site becomes visible to the public.
 
@@ -350,7 +350,7 @@ When Sandun opens his link, the invitation says **"Dear Sandun,"**. Samantha's s
 
 ## 16. Chapter 12: The replies come back
 
-**What the couple sees.** The moment Sandun replies, the couple's open dashboard shows *"Sandun replied: coming (2)."* with a chime, or they get a **"New RSVP"** push on their phone. The numbers update. Messages appear under **Messages and wishes**. A new wish shows *"Sandun left you a wish."*
+**What the couple sees.** The moment Sandun replies, the couple's open dashboard shows *"Sandun replied: coming (2)."* on screen, or they get a **"New RSVP"** push on their phone. The numbers update. Messages appear under **Messages and wishes**. A new wish shows *"Sandun left you a wish."*
 
 **Behind the screen.** The RSVP and wish routes find which couple owns the wedding and call `notifyCouple(...)`. Only that couple's channel and devices get it.
 

@@ -778,7 +778,7 @@ try {
 
   // Every built-in wedding template is sold at LKR 8,000 until the admin changes it; none is free by default.
   const builtInWeddings = (await (await fetch(`${baseUrl}/api/templates`)).json()).data.templates.filter((item) => item.category === "wedding");
-  if (builtInWeddings.length !== 12 || builtInWeddings.some((item) => item.price !== 8000)) throw new Error(`Built-in wedding prices: ${JSON.stringify(builtInWeddings.map((item) => [item.id, item.price]))}`);
+  if (builtInWeddings.length !== 13 || builtInWeddings.some((item) => item.price !== 8000)) throw new Error(`Built-in wedding prices: ${JSON.stringify(builtInWeddings.map((item) => [item.id, item.price]))}`);
 
   // Price the template, then pick it.
   const acctPriced = await expectStatus("/api/admin/templates/royal-maroon", { method: "PUT", data: { name: "Royal Maroon", description: "Paid", theme: "classic", sections: ["hero", "details", "invitation"], category: "Traditional", price: 15000 } }, 200);

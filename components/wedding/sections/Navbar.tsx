@@ -17,6 +17,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import { monogram } from "@/lib/wedding/events";
+import { isShown } from "@/lib/wedding/visibility";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -33,12 +34,12 @@ export default function Navbar() {
   const content = useWeddingContent();
   const animationsEnabled = useWeddingAnimationsEnabled();
   const navLinks = useMemo(
-    () => navLinkConfigs.map((link) => ({
+    () => navLinkConfigs.filter((link) => isShown(content.design, link.key === "wedding" || link.key === "location" ? "details" : link.key)).map((link) => ({
       name: content.navigation[link.key],
       href: link.href,
       icon: link.icon,
     })),
-    [content.navigation],
+    [content.design, content.navigation],
   );
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("home");

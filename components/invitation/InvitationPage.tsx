@@ -12,6 +12,7 @@ import GuestActions from "@/components/invitation/GuestActions";
 import Invitation from "@/components/wedding/sections/Invitation";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { designAttributes } from "@/lib/wedding/style";
+import { isShown } from "@/lib/wedding/visibility";
 import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
 import { displayNames, forDisplay } from "@/lib/wedding/events";
 
@@ -122,9 +123,9 @@ export default function InvitationPage({ token }: { token: string }) {
           <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} />
         </div>
       )}
-      <Schedule schedule={invitation.wedding.content.schedule} />
-      <Gallery title={invitation.wedding.content.gallery.title} photos={invitation.wedding.content.gallery.photos} />
-      <Gift gift={invitation.wedding.content.gift} />
+      {isShown(invitation.wedding.content.design, "schedule") && <Schedule schedule={invitation.wedding.content.schedule} />}
+      {isShown(invitation.wedding.content.design, "gallery") && <Gallery title={invitation.wedding.content.gallery.title} photos={invitation.wedding.content.gallery.photos} />}
+      {isShown(invitation.wedding.content.design, "gift") && <Gift gift={invitation.wedding.content.gift} />}
       <Wishes wishes={invitation.wedding.content.wishes} weddingId={invitation.wedding.id} token={token} />
     </main>
   );

@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import ExtrasFields from "@/components/admin/ExtrasFields";
 import MediaFields from "@/components/admin/MediaFields";
 import PhotoField from "@/components/admin/PhotoField";
+import SectionVisibility from "@/components/admin/SectionVisibility";
 import type { StoryEvent, WeddingPageContent } from "@/lib/types";
 
 type Props = {
@@ -231,6 +232,7 @@ export default function WeddingContentEditor({ value, onChange, weddingId, event
       </Section>
 
       <MediaFields value={value} onChange={onChange} />
+      <SectionVisibility onChange={onChange} value={value} weddingSite={weddingSite} />
       <ExtrasFields value={value} onChange={onChange} weddingId={weddingId} />
 
       <Section title={weddingSite ? "Couple profiles" : "Host section"}>
@@ -421,8 +423,6 @@ export default function WeddingContentEditor({ value, onChange, weddingId, event
         {input("footer", "instagramLabel", "Instagram accessible name", value.footer.instagramLabel)}
         {input("footer", "websiteUrl", "Website URL or #home", value.footer.websiteUrl)}
         {input("footer", "websiteLabel", "Website accessible name", value.footer.websiteLabel)}
-        {input("footer", "craftedMessage", "Footer message", value.footer.craftedMessage)}
-        {input("footer", "copyrightSuffix", "Copyright suffix", value.footer.copyrightSuffix)}
         {input("footer", "backToTopLabel", "Back-to-top label", value.footer.backToTopLabel)}
       </Section>
     </div>

@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     // A draft cannot be edited yet, so its wording is still the defaults and may follow the new template.
     const content = defaultContentFor(template, template.inviteMessage ?? "");
     content.design = design;
+    content.wishes = { ...content.wishes, enabled: true };
     const names = wedding
       ? { groomName: couple.groomName ?? "", brideName: couple.brideName ?? "" }
       : { eventTitle: eventTypeName(template), hostName: organizerName(couple) };

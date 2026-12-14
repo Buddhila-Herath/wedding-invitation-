@@ -38,7 +38,6 @@ test("both dashboards connect live", async () => {
   await expect(couple.getByRole("heading", { name: "Choose your template" })).toBeVisible();
   await couple.getByRole("listitem").filter({ hasText: "Sage Leaf" }).getByRole("button", { name: "Select" }).click();
   await expect(couple.getByRole("heading", { name: "Pay for your template" })).toBeVisible();
-  await expect(couple.getByTestId("live-status")).toHaveText(/Live updates on/);
 });
 
 test("the admin sees a new receipt at once, without reloading", async () => {
@@ -62,15 +61,16 @@ test("the couple sees the approval at once, without reloading", async () => {
   await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toBeVisible();
 });
 
-test("the sound setting is remembered and the test button works", async () => {
-  const toggle = couple.getByRole("checkbox", { name: "Enable notification sound" });
+test("the sound setting is on the admin page only, is remembered and can be tested", async () => {
+  await expect(couple.getByRole("checkbox", { name: "Enable notification sound" })).toHaveCount(0);
+  const toggle = admin.getByRole("checkbox", { name: "Enable notification sound" });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
-  await couple.reload();
-  await expect(couple.getByRole("checkbox", { name: "Enable notification sound" })).not.toBeChecked();
-  await couple.getByRole("checkbox", { name: "Enable notification sound" }).check();
-  await couple.getByRole("button", { name: "Test sound" }).click();
-  await expect(couple.getByText(/blocked the sound/)).toHaveCount(0);
+  await admin.reload();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await admin.getByRole("button", { name: "Test sound" }).click();
+  await expect(admin.getByText(/blocked the sound/)).toHaveCount(0);
 });
 
 test("guest replies and wishes appear on the open dashboard at once, with one reload each", async ({ browser }) => {

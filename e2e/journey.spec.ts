@@ -143,6 +143,25 @@ test("the couple edits the website and uploads a photo", async ({ request }) => 
   expect(site.templateId).toBe("royal-maroon");
 });
 
+test("every section is ticked at first; an unticked one leaves the website and its menu", async ({ browser }) => {
+  const boxes = couplePage.getByRole("group", { name: "Sections to show" }).getByRole("checkbox");
+  for (const box of await boxes.all()) await expect(box).toBeChecked();
+
+  const countdown = couplePage.getByRole("checkbox", { name: "Countdown", exact: true });
+  await countdown.uncheck();
+  await couplePage.getByRole("button", { name: "Save wedding details" }).click();
+  const visitor = await openPage(browser, PHONE);
+  await visitor.goto(`/weddings/${siteSlug}`);
+  await expect(visitor.locator("#story")).toBeAttached();
+  await expect(visitor.locator("#countdown")).toHaveCount(0);
+  await expect(visitor.locator('a[href="#countdown"]')).toHaveCount(0);
+
+  await countdown.check();
+  await couplePage.getByRole("button", { name: "Save wedding details" }).click();
+  await expect.poll(async () => { await visitor.reload(); return visitor.locator("#countdown").count(); }).toBe(1);
+  await visitor.context().close();
+});
+
 test("the couple adds a guest and gets a private link", async () => {
   await couplePage.getByRole("tab", { name: "Guests & Invitations" }).click();
   await couplePage.getByRole("textbox", { name: "Guest name" }).fill("Sandun");

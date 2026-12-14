@@ -1,4 +1,5 @@
 import { weddingStyleSchema } from "../wedding/style.ts";
+import { HIDEABLE_SECTIONS } from "../wedding/visibility.ts";
 import { isWedding } from "../wedding/events.ts";
 import { plainText } from "./plain-text.ts";
 import { z } from "zod";
@@ -65,6 +66,7 @@ export const weddingPageContentSchema = z.object({
       .max(6)
       .refine((sections) => new Set(sections).size === sections.length, "Template sections must be unique."),
     style: weddingStyleSchema.optional(),
+    hidden: z.array(z.enum(HIDEABLE_SECTIONS)).max(HIDEABLE_SECTIONS.length).optional(),
   }).strict(),
   site: z.object({
     pageTitle: shortCopy,

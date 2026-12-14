@@ -27,7 +27,7 @@ Last updated after the **multi-event phase** (on top of phase D: couple accounts
 ### Pages
 | Route | Purpose |
 | --- | --- |
-| `/` | Primary wedding site (the wedding with `showOnHome`, or the legacy "primary" record), plus 8 template cards above the footer |
+| `/` | Landing page: templates by category (preview, price, select) and how it works. No couple's invitation is shown here |
 | `/weddings/[slug]` | Public site of one couple |
 | `/invite/[token]` | Guest's personalised invitation |
 | `/couple/[token]` | Couple's guest dashboard via private link |
@@ -66,6 +66,7 @@ Last updated after the **multi-event phase** (on top of phase D: couple accounts
 | --- | --- |
 | `_id` | `"primary"` for legacy site, otherwise generated |
 | `slug` | unique, kebab-case, used in `/weddings/<slug>` |
+| `content.design.hidden` | sections the owner switched off under "Sections to show"; empty = everything shown |
 | `showOnHome` | bool, this wedding is served at `/` |
 | `coupleAccessHash` | hash of couple link token (hidden) |
 | `templateId` | default `classic-gold` |
@@ -302,12 +303,12 @@ Navbar, Hero (4 layouts), Couple profiles, Our Story timeline, Countdown, Weddin
 | Event | Who hears it | What they see |
 | --- | --- | --- |
 | Receipt sent / corrected receipt | Admin (`admin` channel) | Toast "New payment receipt received. Kasun & Nadeesha selected “Royal Maroon”.", chime, Payments badge and list update |
-| Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, chime, dashboard updates |
+| Payment approved / rejected | That couple only (`couple-<id>`) | Toast with the template or the reason, dashboard updates |
 | Guest RSVP / wish | The owning couple | Toast "Sandun replied: coming (2)." / "… left you a wish."; counts, guest rows, messages and wishes reload by themselves (events close together cause one reload) |
 
 - Provider chosen with `REALTIME_PROVIDER`: **ws** (own server, `realtime-server/`, Node + `ws`, deployable on Render/Railway/VPS), **ably** (Ably REST publish + server-signed token, browsers use Ably's SSE endpoint, no SDK), **none** (default). If the connection fails or is `none`, dashboards check every 30 s instead.
 - `/api/realtime/token` gives a signed-in admin or couple a 1-hour ticket for **its own channel only**. The WebSocket server checks the ticket, accepts publishes only with `REALTIME_SERVER_SECRET`, drops dead connections every 30 s. CSP `connect-src` allows only the configured service.
-- **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page and the couple dashboard. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
+- **Enable notification sound** switch, **Test sound** button and live status on the admin Payments page. The receipt chime and pop-up work on every signed-in admin page, also when checking every 30 seconds. The couple dashboard has no sound. The chime is made with Web Audio (no file); browsers only allow it after one click or tap.
 
 ## 9.2 Installable app and push notifications (phase D)
 - **Install:** `app/manifest.ts` (name "Wedding Invitations", standalone, theme `#302B22`, icons 192/512 + maskable, shortcuts to "My wedding" and "Admin payments"), Apple touch icon and web-app meta. **Install app** button on Android/desktop Chrome and Edge; on iPhone a hint: Share → "Add to Home Screen". Icons are drawn by `scripts/make-icons.mjs`.

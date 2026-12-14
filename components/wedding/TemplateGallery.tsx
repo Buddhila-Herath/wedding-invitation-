@@ -14,8 +14,12 @@ import type { WeddingTemplateDefinition } from "@/lib/types";
 
 type Tab = "all" | EventCategory;
 
-/** Weddings first (the main category), then the other categories in gallery order. */
-const categoryRank = (template: WeddingTemplateDefinition) => EVENT_CATEGORIES.indexOf(template.category ?? "wedding");
+/** One from each category in turn, so "All" shows a mix. A fixed order, so cards never jump between visits. */
+function mixed(templates: WeddingTemplateDefinition[]) {
+  const groups = EVENT_CATEGORIES.map((category) => templates.filter((template) => (template.category ?? "wedding") === category));
+  const rounds = Math.max(0, ...groups.map((group) => group.length));
+  return Array.from({ length: rounds }, (_, round) => groups.flatMap((group) => group.slice(round, round + 1))).flat();
+}
 
 /** The admin's preview image when there is one, otherwise a drawn sample of the design. */
 function Preview({ template }: { template: WeddingTemplateDefinition }) {
@@ -174,27 +178,26 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
     updateUrl({ template: template.id });
   }
 
-  const sorted = [...(templates ?? [])].sort((a, b) => categoryRank(a) - categoryRank(b));
-  const filtered = sorted.filter((template) => category === "all" || (template.category ?? "wedding") === category);
+  const filtered = mixed(templates ?? []).filter((template) => category === "all" || (template.category ?? "wedding") === category);
   const shown = limit ? filtered.slice(0, limit) : filtered;
   const section = variant === "section";
   const Frame = section ? "section" : "main";
 
   return (
-    <Frame aria-labelledby={section ? "templates-heading" : undefined} className={section ? "bg-[#F7F4EE] px-4 py-16 text-[#29251F] sm:px-6" : "min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6"} id={section ? "templates" : undefined}>
+    <Frame aria-labelledby={section ? "templates-heading" : undefined} className={section ? "bg-[#F7F4EE] px-4 pb-16 pt-10 text-[#29251F] sm:px-6" : "min-h-screen bg-[#F7F4EE] px-4 py-10 text-[#29251F] sm:px-6"} id={section ? "templates" : undefined}>
       <div className="mx-auto max-w-6xl">
         <header className="text-center">
           {section
-            ? <h2 className="font-serif text-3xl sm:text-4xl" id="templates-heading">Make your own invitation website</h2>
+            ? <h1 className="font-(family-name:--font-cormorant) text-4xl leading-tight sm:text-5xl" id="templates-heading">Invitations your guests will remember</h1>
             : <h1 className="font-serif text-3xl sm:text-4xl">Invitation templates</h1>}
-          <p className="mt-2 text-sm text-[#70695D]">Weddings, birthdays, parties and more. Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed.</p>
+          <p className="mt-2 text-sm text-[#70695D]">{section ? "Weddings, birthdays, parties and more. Pick a design, preview it, then make it yours." : "Weddings, birthdays, parties and more. Pick a design, preview it, then make it yours. Colours, fonts and animations can all be changed."}</p>
         </header>
 
-        {!section && <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by category">
+        <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by category">
           {(["all", ...GALLERY_CATEGORIES] as Tab[]).map((item) => (
             <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item === "all" ? "All" : CATEGORY_LABELS[item]}</button>
           ))}
-        </div>}
+        </div>
 
         {templates && filtered.length === 0 && (
           <p className="mt-10 text-center text-sm text-[#81796C]">{category === "all" ? "No templates yet." : `${CATEGORY_LABELS[category]} templates are coming soon.`}</p>
@@ -222,8 +225,8 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
             </li>
           ))}
         </ul>
-        {section && templates && templates.length > shown.length && (
-          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href="/templates">See all {templates.length} templates</Link></p>
+        {section && filtered.length > shown.length && (
+          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href={category === "all" ? "/templates" : `/templates?category=${category}`}>See all {filtered.length} templates</Link></p>
         )}
       </div>
 

@@ -90,7 +90,7 @@ npm run build
 
 `npm run typecheck` generates Next.js route types before running TypeScript, so it works from a fresh checkout without a prior build.
 
-Visit `http://localhost:3000`. The home page remains the legacy/primary wedding page. Each managed couple has a separate public page at `/weddings/<slug>`; an individual invitation is served at `/invite/<token>`.
+Visit `http://localhost:3000`. The home page is the platform landing page with the templates. Each managed couple has a separate public page at `/weddings/<slug>`; an individual invitation is served at `/invite/<token>`.
 
 The private admin dashboard is at `/admin`; sign in at `/admin/login` with the account created by `npm run admin:init`. Guests have no sign-up or sign-in page, and the admin sign-in is not linked from the public wedding site.
 
