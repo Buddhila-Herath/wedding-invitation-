@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import DownloadCard from "@/components/invitation/DownloadCard";
 import { Heart, Sparkles } from "lucide-react";
 
 import gsap from "gsap";
@@ -141,6 +142,23 @@ export default function Invitation({
 
       {/* ================= INVITATION CARD ================= */}
       <div className="invitation-card relative mx-auto max-w-[650px] shadow-[0_30px_80px_-20px_rgba(90,70,30,0.25)]">
+
+        {personalized && (
+          <DownloadCard
+            card={{
+              top: personalLine ? "" : greeting || content.invitation.familyLine,
+              names,
+              joiner: content.invitation.joiner,
+              invite: personalLine || content.invitation.inviteLine,
+              date: weddingDate?.toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) ?? content.invitation.dateFallback,
+              time: wedding?.weddingTime || content.invitation.timeFallback,
+              venue: wedding?.venueName || content.invitation.venueFallback,
+              address: wedding?.venueAddress || content.invitation.venueAddressFallback,
+              closing: content.invitation.receptionLine,
+            }}
+            className="absolute right-3 top-3 z-40 bg-[color:var(--w-bg,#FAF9F6)] text-[color:var(--w-text,#4A4036)]"
+          />
+        )}
 
         {/* Paper Texture Background */}
         <div

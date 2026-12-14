@@ -4,6 +4,7 @@
  * What every page design shares: the data, the section order, visibility and behaviour
  * (wishes, gift box, photo viewer, countdown). Looks and composition live in the design files.
  */
+import DownloadCard from "@/components/invitation/DownloadCard";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import { X } from "lucide-react";
@@ -305,10 +306,27 @@ export function Notes({ d, id }: { d: Invite; id: "couple" | "story" | "countdow
     details: [details.description, details.venueEyebrow, `${details.venueTitleLineOne} ${details.venueTitleLineTwo}`.trim(), details.bottomQuote, details.bottomNote],
     invitation: [invitation.eyebrow, invitation.title, invitation.description, invitation.receptionLine],
   }[id].filter(Boolean);
-  if (!lines.length) return null;
+  const download = id === "invitation" && d.guest;
+  if (!lines.length && !download) return null;
   return (
     <div className="mx-auto mt-6 w-full max-w-md space-y-1 text-center text-sm opacity-80" data-testid={`notes-${id}`}>
       {lines.map((line, index) => <p className={index || id !== "invitation" ? "" : "text-[11px] uppercase tracking-[0.3em]"} key={index}>{line}</p>)}
+      {download && (
+        <DownloadCard
+          card={{
+            top: d.personal ? "" : d.guest?.greeting || d.familyLine,
+            names: d.names.length ? d.names : [d.title],
+            joiner: invitation.joiner,
+            invite: d.personal || d.inviteLine,
+            date: [d.weekday, d.day].filter(Boolean).join(", "),
+            time: d.time,
+            venue: d.venue,
+            address: d.address,
+            closing: invitation.receptionLine,
+          }}
+          className="mt-3"
+        />
+      )}
     </div>
   );
 }

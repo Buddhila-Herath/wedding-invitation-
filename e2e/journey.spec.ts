@@ -179,6 +179,11 @@ test("the guest opens the personal invitation and replies", async ({ browser }) 
   await guest.goto(guestLink);
   await expect(guest.getByText("Dear Sandun,").first()).toBeVisible();
   await guest.getByRole("button", { name: "Open invitation" }).click();
+  const saved = guest.waitForEvent("download");
+  await guest.getByRole("button", { name: "Download invitation as PDF" }).click();
+  const card = await saved;
+  expect(card.suggestedFilename()).toBe("invitation.pdf");
+  await card.saveAs("e2e-results/invitation-card.pdf");
   await guest.getByRole("spinbutton", { name: "How many people are coming?" }).fill("2");
   await guest.getByRole("textbox", { name: /Message for the couple/ }).fill("Congratulations! We will be there.");
   await guest.getByRole("button", { name: "Send reply" }).click();
