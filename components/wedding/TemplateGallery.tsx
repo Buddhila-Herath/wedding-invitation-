@@ -50,6 +50,11 @@ function Art({ template }: { template: WeddingTemplateDefinition }) {
   if (isOpeningId(template.style?.opening)) return <EventArt template={template} />;
   return (
     <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
+      {template.style?.heroLayout === "cover" && (
+        <>
+          <Image alt="" className="object-cover opacity-25" fill sizes="(max-width: 768px) 50vw, 25vw" src="/images/sample-3.jpg" />
+        </>
+      )}
       <Ornament kind={template.style?.ornament} size="42%" />
       <p className="font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">Save the date</p>
       {template.style?.heroLayout === "photos" && (

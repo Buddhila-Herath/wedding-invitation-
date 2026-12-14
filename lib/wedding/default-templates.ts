@@ -329,6 +329,34 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     }
   },
   {
+    "id": "plum-blossom",
+    "name": "Plum Blossom",
+    "description": "A full-photo cover in deep plum, calligraphy accents and falling petals.",
+    "theme": "classic",
+    "sections": [
+      "hero",
+      "countdown",
+      "invitation",
+      "details",
+      "story"
+    ],
+    "category": "wedding",
+    "eventType": "wedding",
+    "price": 8000,
+    "styleTag": "Romantic",
+    "style": {
+      "accentColor": "#5b4262",
+      "backgroundColor": "#fbf8fb",
+      "textColor": "#342a36",
+      "headingFont": "cormorant",
+      "scriptFont": "great-vibes",
+      "cover": "card",
+      "particles": "petals",
+      "photoMotion": "zoom",
+      "heroLayout": "cover"
+    }
+  },
+  {
     "id": "golden-birthday",
     "name": "Golden Birthday",
     "description": "A warm gold birthday invitation with sparkles, a countdown and RSVP.",

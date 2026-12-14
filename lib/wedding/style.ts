@@ -16,7 +16,7 @@ export type FontKey = keyof typeof FONT_OPTIONS;
 export const TEXT_SIZES = { small: "Small", normal: "Normal", large: "Large", xlarge: "Extra large" } as const;
 export type TextSize = keyof typeof TEXT_SIZES;
 
-export const HERO_OPTIONS = { classic: "Save the date with one photo", frame: "Names inside a frame", photos: "Two tilted photos", envelope: "Photo in an envelope" } as const;
+export const HERO_OPTIONS = { classic: "Save the date with one photo", frame: "Names inside a frame", photos: "Two tilted photos", envelope: "Photo in an envelope", cover: "Full photo cover" } as const;
 export const COVER_OPTIONS = { none: "No opening screen", card: "Card that fades away", curtain: "Curtains that part", lift: "Card that lifts up" } as const;
 export const PARTICLE_OPTIONS = { none: "Nothing", petals: "Petals", hearts: "Hearts", leaves: "Leaves", sparkles: "Sparkles", snow: "Snow", confetti: "Confetti", bubbles: "Rising bubbles", embers: "Rising embers", rain: "Gentle rain" } as const;
 export const ORNAMENT_OPTIONS = { none: "No decoration", floral: "Corner flowers", leaves: "Leaf branches", arch: "Golden arch", lotus: "Lotus border", deco: "Art deco lines", stars: "Stars", frame: "Fine frame" } as const;

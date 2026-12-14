@@ -79,7 +79,7 @@ test("the catalog: six templates in every non-wedding category, all valid", () =
   const ids = DEFAULT_WEDDING_TEMPLATES.map((template) => template.id);
   assert.equal(new Set(ids).size, ids.length, "template ids are unique");
   const perCategory = Object.fromEntries(EVENT_CATEGORIES.map((category) => [category, DEFAULT_WEDDING_TEMPLATES.filter((template) => template.category === category).length]));
-  assert.deepEqual(perCategory, { wedding: 12, celebration: 6, party: 6, corporate: 6, religious: 6, seasonal: 6, social: 6, other: 0 });
+  assert.deepEqual(perCategory, { wedding: 13, celebration: 6, party: 6, corporate: 6, religious: 6, seasonal: 6, social: 6, other: 0 });
 
   const placeholders = new Set(["guestName", "groomName", "brideName", "hostName", "eventTitle", "organizationName"]);
   for (const template of EVENT_TEMPLATES) {
@@ -112,9 +112,9 @@ test("the catalog: six templates in every non-wedding category, all valid", () =
   }
 });
 
-test("the 12 wedding templates keep their designs, cost LKR 8,000, and Golden Birthday is unchanged", () => {
+test("the 13 wedding templates keep their designs, cost LKR 8,000, and Golden Birthday is unchanged", () => {
   const weddings = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.category === "wedding");
-  assert.equal(weddings.length, 12);
+  assert.equal(weddings.length, 13);
   for (const template of weddings) {
     assert.equal(template.style?.opening, undefined, template.id);
     // Sold at LKR 8,000 by default; never free unless the admin deliberately saves 0.
