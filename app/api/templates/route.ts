@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/server/http";
+import { pageOf } from "@/lib/server/listing";
+import { isEventCategory } from "@/lib/wedding/events";
+import { GALLERY_PAGE, galleryPage } from "@/lib/wedding/gallery";
 import { listPublicTemplates } from "@/lib/wedding/templates";
 import { getPaymentSettings } from "@/lib/server/payments";
 
-export async function GET() {
+/** Public templates. The gallery asks for one page of a tab (?page, ?category, ?size); without ?page, all of them. */
+export async function GET(request: Request) {
   try {
-    return NextResponse.json({ success: true, data: { templates: await listPublicTemplates(), currency: (await getPaymentSettings()).currency } }, {
+    const params = new URL(request.url).searchParams;
+    const templates = await listPublicTemplates();
+    const wanted = params.get("category");
+    const size = Math.min(24, Math.max(1, Math.trunc(Number(params.get("size"))) || GALLERY_PAGE));
+    const list = params.has("page") ? galleryPage(templates, isEventCategory(wanted) ? wanted : "all", pageOf(params), size) : { templates };
+    return NextResponse.json({ success: true, data: { ...list, currency: (await getPaymentSettings()).currency } }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

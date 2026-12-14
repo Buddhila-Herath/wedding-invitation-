@@ -44,9 +44,11 @@ export async function POST(request: Request) {
 
     const existing = await findOwnedWedding(couple);
     // Hidden templates are no longer sold; only a site already on one may keep it.
-    if (template.isPublic === false && existing?.templateId !== template.id) return jsonError("That template is not available.", 404);
+    if (template.ownerCoupleId ? template.ownerCoupleId !== couple._id : template.isPublic === false && existing?.templateId !== template.id) return jsonError("That template is not available.", 404);
 
     const eventType = eventTypeOf(template);
+    const custom = parsed.data.custom;
+    if (custom && template.category !== "other") return jsonError("Custom event details belong to a custom event website.", 400);
     const wedding = isWedding(eventType);
     if (wedding && !hasCoupleNames(couple)) return profileIncomplete(["groomName", "brideName"]);
     if (!wedding && !organizerName(couple)) return profileIncomplete(["organizerName"]);
@@ -60,7 +62,12 @@ export async function POST(request: Request) {
     content.wishes = { ...content.wishes, enabled: true };
     const names = wedding
       ? { groomName: couple.groomName ?? "", brideName: couple.brideName ?? "" }
-      : { eventTitle: eventTypeName(template), hostName: organizerName(couple) };
+      : {
+        eventTitle: custom?.eventName ?? eventTypeName(template),
+        hostName: organizerName(couple),
+        eventLabel: custom?.eventType ?? "",
+        ...(custom ? { eventDescription: custom.description } : {}),
+      };
 
     if (existing) {
       const status = existing.accessStatus ?? "active";
@@ -70,9 +77,9 @@ export async function POST(request: Request) {
       const sameKind = eventTypeOf(existing) === eventType;
       const details = wedding
         ? { groomName: existing.groomName || names.groomName, brideName: existing.brideName || names.brideName }
-        : { hostName: existing.hostName || organizerName(couple), eventTitle: (sameKind && existing.eventTitle) || eventTypeName(template) };
+        : { hostName: existing.hostName || organizerName(couple), eventTitle: (sameKind && existing.eventTitle) || eventTypeName(template), eventLabel: sameKind ? existing.eventLabel ?? "" : "", ...(custom ? names : {}) };
       const contentUpdate = sameKind ? { "content.design": design } : { content };
-      await Wedding.updateOne({ _id: existing._id, coupleId: couple._id }, { $set: { templateId: template.id, eventType, accessStatus, ...contentUpdate, ...details } });
+      await Wedding.updateOne({ _id: existing._id, coupleId: couple._id }, { $set: { templateId: template.id, eventType, accessStatus, ...contentUpdate, ...details }, $unset: { quotedPrice: 1 } });
       await audit({ action: "wedding_start", outcome: "success", actor: `account:${couple._id}`, weddingId: existing._id, detail: `template ${template.id}` });
       return NextResponse.json({ success: true, data: { weddingId: existing._id, accessStatus, eventType } });
     }

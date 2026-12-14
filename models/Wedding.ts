@@ -63,6 +63,9 @@ const weddingSchema = new Schema(
     eventDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },
     eventTime: { type: String, trim: true, maxlength: 40, default: "" },
     eventDescription: { type: String, trim: true, maxlength: 2000, default: "" },
+    // The organizer's own word for their event ("Art Exhibition"), and a price quoted for their request.
+    eventLabel: { type: String, trim: true, maxlength: 60, default: "" },
+    quotedPrice: { type: Number, min: 1 },
     contactName: { type: String, trim: true, maxlength: 100, default: "" },
     // Shown to guests when filled in.
     contactPhone: { type: String, trim: true, maxlength: 40, default: "" },

@@ -18,6 +18,8 @@ export const E2E_ENV: Record<string, string> = {
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   LOGIN_ATTEMPT_LIMIT: "100",
+  // The test addresses are made up, so their domains take no mail.
+  EMAIL_DOMAIN_CHECK: "off",
   // Each browser journey signs up a fresh organizer, all from one address.
   COUPLE_REGISTER_LIMIT: "60",
   NODE_ENV: "production",

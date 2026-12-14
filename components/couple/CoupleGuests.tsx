@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Copy, Download, Link2, Link2Off as LinkOff, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { guestName, type Guest } from "@/components/admin/guest-types";
 import { request } from "@/lib/api-client";
+import { listQuery, Pager } from "@/components/admin/ListTools";
 import SendInvitations from "@/components/guests/SendInvitations";
 import GuestImport from "@/components/admin/GuestImport";
 import CoupleTemplates from "@/components/couple/CoupleTemplates";
@@ -13,6 +14,7 @@ import { useStatusToasts } from "@/components/ui/Toast";
 
 type Wedding = { groomName: string; brideName: string; templateId: string; wishesEnabled: boolean };
 type Wish = { id: string; name: string; message: string };
+type Paging = { pageCount: number; stats: { all: number; accepted: number; declined: number; pending: number; people: number }; replyMessages: Guest[] };
 const filters = [["all", "All"], ["accepted", "Coming"], ["declined", "Not coming"], ["pending", "No reply"]] as const;
 const control = "mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 font-normal";
 const empty = { guestType: "individual", primaryGuestName: "", secondaryGuestName: "", familyName: "", phone: "", email: "" };
@@ -33,16 +35,27 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
   useStatusToasts(error, notice);
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
+  const [page, setPage] = useState(1);
+  const [paging, setPaging] = useState<Paging>({ pageCount: 1, stats: { all: 0, accepted: 0, declined: 0, pending: 0, people: 0 }, replyMessages: [] });
+  /** The search text, once typing has stopped. */
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [canEmail, setCanEmail] = useState(false);
   const [canWhatsApp, setCanWhatsApp] = useState(false);
   const api = `/api/couple/${encodeURIComponent(token)}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ wedding: Wedding; wishes: Wish[]; guests: Guest[]; emailEnabled: boolean; whatsAppEnabled: boolean }>(api, { signal: controller.signal })
+    request<Paging & { wedding: Wedding; wishes: Wish[]; guests: Guest[]; emailEnabled: boolean; whatsAppEnabled: boolean }>(`${api}${listQuery({ q: query, status: filter }) || "?"}&page=${page}`.replace("?&", "?"), { signal: controller.signal })
       .then((data) => {
         setWedding(data.wedding);
         setGuests(data.guests);
+        setPaging(data);
+        // Removing the last guest on a page leaves it empty.
+        if (page > data.pageCount) setPage(data.pageCount);
         setWishes(data.wishes);
         setCanEmail(data.emailEnabled);
         setCanWhatsApp(data.whatsAppEnabled);
@@ -53,7 +66,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
       });
     return () => controller.abort();
   // liveVersion: a guest replied or left a wish (see CoupleDashboard); reload so counts and rows stay current.
-  }, [api, version, liveVersion]);
+  }, [api, version, liveVersion, page, query, filter]);
 
   async function attempt(action: () => Promise<void>) {
     setError("");
@@ -158,12 +171,10 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
   }
 
   const Frame = embedded ? "div" : "main";
-  const attending = guests.reduce((sum, guest) => sum + (guest.rsvpStatus === "accepted" ? guest.rsvpCount ?? 0 : 0), 0);
-  const replied = (status: string) => guests.filter((guest) => (guest.rsvpStatus ?? "pending") === status).length;
-  const shown = guests.filter((guest) => (filter === "all" || (guest.rsvpStatus ?? "pending") === filter) && [guestName(guest), guest.primaryGuestName, guest.secondaryGuestName ?? ""].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const { stats, replyMessages, pageCount } = paging;
   const messages = [
     ...wishes.map((wish) => ({ ...wish, kind: "Wish" })),
-    ...guests.filter((guest) => guest.rsvpMessage).map((guest) => ({ id: `reply-${guest.id}`, name: guestName(guest), message: guest.rsvpMessage!, kind: "With reply" })),
+    ...replyMessages.map((guest) => ({ id: `reply-${guest.id}`, name: guestName(guest), message: guest.rsvpMessage!, kind: "With reply" })),
   ];
 
   return (
@@ -177,7 +188,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
         )}
 
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {([["Invitations", guests.length], ["People coming", attending], ["Accepted", replied("accepted")], ["Not coming", replied("declined")], ["No reply", replied("pending")]] as const).map(([label, value]) => (
+          {([["Invitations", stats.all], ["People coming", stats.people], ["Accepted", stats.accepted], ["Not coming", stats.declined], ["No reply", stats.pending]] as const).map(([label, value]) => (
             <div className="rounded-2xl border border-[#E8E1D4] bg-white p-3 text-center" key={label}>
               <dt className="text-xs text-[#81796C]">{label}</dt>
               <dd className="font-serif text-2xl">{value}</dd>
@@ -227,21 +238,21 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
 
         <GuestImport onImported={async () => setVersion((current) => current + 1)} url={`${api}/import`} wedding={wedding} />
 
-        {guests.length > 0 && <a className="mr-2 inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-5 py-3 text-sm" download href={`${api}/export`}><Download aria-hidden="true" size={15} /> Download list for Excel</a>}
+        {stats.all > 0 && <a className="mr-2 inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-5 py-3 text-sm" download href={`${api}/export`}><Download aria-hidden="true" size={15} /> Download list for Excel</a>}
 
-        {guests.length > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} />}
+        {stats.all > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} />}
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white">
-          <input aria-label="Search guests" className="w-full rounded-t-2xl border-b border-[#EEE9E0] px-4 py-3 text-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search names" value={search} />
+          <input aria-label="Search guests" className="w-full rounded-t-2xl border-b border-[#EEE9E0] px-4 py-3 text-sm" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search names" value={search} />
           <div aria-label="Filter by reply" className="flex flex-wrap gap-2 border-b border-[#EEE9E0] px-4 py-3" role="group">
             {filters.map(([value, label]) => (
-              <button aria-pressed={filter === value} className={`rounded-full border px-3 py-2 text-xs ${filter === value ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4]"}`} key={value} onClick={() => setFilter(value)} type="button">
-                {label} ({value === "all" ? guests.length : replied(value)})
+              <button aria-pressed={filter === value} className={`rounded-full border px-3 py-2 text-xs ${filter === value ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4]"}`} key={value} onClick={() => { setFilter(value); setPage(1); }} type="button">
+                {label} ({stats[value]})
               </button>
             ))}
           </div>
           <ul className="divide-y divide-[#F0ECE4]">
-            {shown.map((guest) => (
+            {guests.map((guest) => (
               <li className="p-4" key={guest.id}>
                 <p className="font-medium">{guestName(guest)}</p>
                 <p className="mt-1 text-xs text-[#81796C]">
@@ -262,7 +273,8 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
               </li>
             ))}
           </ul>
-          {!shown.length && <p className="p-6 text-center text-sm text-[#81796C]">{guests.length ? "No guests match." : "No guests yet. Add your first one above."}</p>}
+          {!guests.length && <p className="p-6 text-center text-sm text-[#81796C]">{stats.all ? "No guests match." : "No guests yet. Add your first one above."}</p>}
+          <div className="pb-3"><Pager onPage={setPage} page={page} pageCount={pageCount} /></div>
         </section>
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-4">

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { plainText } from "./plain-text.ts";
+import { customEventSchema } from "./request.ts";
 
 /** Same policy as the admin password: 12+ characters, letters and a number. */
 export const couplePasswordSchema = z.string().min(12, "Use at least 12 characters.").max(200)
@@ -20,6 +21,8 @@ export const coupleRegisterSchema = z.object({
   password: couplePasswordSchema,
   confirmPassword: z.string().max(200),
   phone: phone.optional().default(""),
+  /** The emailed code, on the second step of signing up. */
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your email.").optional(),
 }).strict()
   .refine((value) => (value.groomName && value.brideName) || value.organizerName, { message: "Enter both names, or your name as the organizer.", path: ["organizerName"] })
   .refine((value) => !(value.groomName || value.brideName) || (value.groomName && value.brideName), { message: "Enter both the groom's and the bride's names.", path: ["brideName"] })
@@ -38,8 +41,21 @@ export const coupleLoginSchema = z.object({
   password: z.string().min(1).max(200),
 }).strict();
 
+const loginEmail = z.string().trim().toLowerCase().max(254).pipe(z.email("Enter a valid email address."));
+
+/** "Forgot password": first the email alone, then the emailed code with the new password. */
+export const resetRequestSchema = z.object({ email: loginEmail }).strict();
+export const resetPasswordSchema = z.object({
+  email: loginEmail,
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your email."),
+  password: couplePasswordSchema,
+  confirmPassword: z.string().max(200),
+}).strict().refine((value) => value.password === value.confirmPassword, { message: "The passwords do not match.", path: ["confirmPassword"] });
+
 export const startWeddingSchema = z.object({
   templateId: z.string().trim().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  /** "Build My Own Website": only for templates in the "other" category. */
+  custom: customEventSchema.optional(),
 }).strict();
 
 export const paymentDecisionSchema = z.object({

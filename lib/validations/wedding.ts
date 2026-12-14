@@ -257,10 +257,13 @@ export function siteDetailsProblem(data: { groomName?: string; brideName?: strin
 /**
  * Editors may send back what they read, which includes the site's event type. That echo is
  * dropped; any other value is refused, because the event type comes only from the template.
+ * The event's label is also set by the server only, so an echoed one is ignored.
  */
 export function withoutEventType(input: Record<string, unknown>, ...allowed: string[]): { input: Record<string, unknown> } | { error: string } {
-  if (!("eventType" in input)) return { input };
-  const { eventType, ...rest } = input;
+  const { eventLabel: _label, ...sent } = input;
+  void _label;
+  if (!("eventType" in sent)) return { input: sent };
+  const { eventType, ...rest } = sent;
   return typeof eventType === "string" && allowed.includes(eventType)
     ? { input: rest }
     : { error: "The kind of event comes from the template and cannot be changed here." };

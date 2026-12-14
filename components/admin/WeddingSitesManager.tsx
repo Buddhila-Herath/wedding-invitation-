@@ -189,9 +189,18 @@ export default function WeddingSitesManager() {
             <p className="text-xs text-[#81796C]">Weddings and other events, each managed separately</p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/dashboard">
+              Dashboard
+            </Link>
             <Link className="relative rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/payments">
               Payments
               {pendingPayments > 0 && <span aria-label={`${pendingPayments} waiting`} className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{pendingPayments}</span>}
+            </Link>
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/requests">
+              Requests
+            </Link>
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/logs">
+              Logs
             </Link>
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/security">
               Security

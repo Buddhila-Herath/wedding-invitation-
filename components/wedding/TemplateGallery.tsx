@@ -1,31 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, Eye, X } from "lucide-react";
+import { samplePhotos } from "@/lib/wedding/samples";
+import LayoutThumb from "@/components/wedding/layouts/Thumb";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { OpeningMotif } from "@/components/wedding/effects/Opening";
 import { isOpeningId, OPENING_EXPERIENCES } from "@/lib/wedding/openings";
 import { request } from "@/lib/api-client";
+import CustomEventChoices from "@/components/wedding/CustomEventChoices";
 import { COVER_OPTIONS, designAttributes, PARTICLE_OPTIONS, PHOTO_MOTION_OPTIONS } from "@/lib/wedding/style";
-import { CATEGORY_LABELS, EVENT_CATEGORIES, eventTypeName, GALLERY_CATEGORIES, isEventCategory, isWedding, sampleEvent, type EventCategory } from "@/lib/wedding/events";
+import { CATEGORY_LABELS, eventTypeName, GALLERY_CATEGORIES, isEventCategory, isWedding, sampleEvent, type EventCategory } from "@/lib/wedding/events";
+import { GALLERY_PAGE } from "@/lib/wedding/gallery";
 import type { WeddingTemplateDefinition } from "@/lib/types";
 
 type Tab = "all" | EventCategory;
-
-/** One from each category in turn, so "All" shows a mix. A fixed order, so cards never jump between visits. */
-function mixed(templates: WeddingTemplateDefinition[]) {
-  const groups = EVENT_CATEGORIES.map((category) => templates.filter((template) => (template.category ?? "wedding") === category));
-  const rounds = Math.max(0, ...groups.map((group) => group.length));
-  return Array.from({ length: rounds }, (_, round) => groups.flatMap((group) => group.slice(round, round + 1))).flat();
-}
 
 /** The admin's preview image when there is one, otherwise a drawn sample of the design. */
 function Preview({ template }: { template: WeddingTemplateDefinition }) {
   if (template.previewImageUrl) {
     return (
-      <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl bg-[#EDE8DF]">
+      <span className="relative block aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#EDE8DF]">
         <Image alt={`${template.name} preview`} className="object-cover" fill sizes="(max-width: 768px) 50vw, 25vw" src={template.previewImageUrl} unoptimized={template.previewImageUrl.startsWith("https://")} />
       </span>
     );
@@ -38,7 +35,7 @@ function EventArt({ template }: { template: WeddingTemplateDefinition }) {
   const opening = template.style?.opening;
   const sample = sampleEvent(template);
   return (
-    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
+    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[2/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
       <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_30%,color-mix(in_srgb,var(--w-accent,#b89546)_22%,transparent),transparent)]" />
       <Ornament kind={template.style?.ornament} size="34%" />
       {isOpeningId(opening) && <OpeningMotif className="relative h-[34%] w-[62%]" id={opening} />}
@@ -51,26 +48,34 @@ function EventArt({ template }: { template: WeddingTemplateDefinition }) {
 }
 
 function Art({ template }: { template: WeddingTemplateDefinition }) {
+  const { layout, variant = "a" } = template.style ?? {};
+  if (layout) {
+    return (
+      <div {...designAttributes({ template: template.theme, style: template.style })} className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] text-[color:var(--w-text,#222222)]">
+        <LayoutThumb category={template.category} kind={eventTypeName(template)} layout={layout} title={sampleEvent(template).eventTitle} variant={variant} />
+      </div>
+    );
+  }
   if (isOpeningId(template.style?.opening)) return <EventArt template={template} />;
   return (
-    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[9/16] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
+    <div {...designAttributes({ template: template.theme, style: template.style })} className="relative flex aspect-[2/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl bg-[color:var(--w-bg,#faf9f6)] px-3 text-center text-[color:var(--w-text,#222222)]">
       {template.style?.heroLayout === "cover" && (
         <>
-          <Image alt="" className="object-cover opacity-25" fill sizes="(max-width: 768px) 50vw, 25vw" src="/images/sample-3.jpg" />
+          <Image alt="" className="object-cover opacity-25" fill sizes="(max-width: 768px) 50vw, 25vw" src={samplePhotos(template.category)[2]} />
         </>
       )}
       <Ornament kind={template.style?.ornament} size="42%" />
       <p className="font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">Save the date</p>
       {template.style?.heroLayout === "photos" && (
         <div className="mt-3 flex w-full justify-center">
-          {[["/images/sample-2.jpg", "-rotate-6"], ["/images/sample-3.jpg", "-ml-3 mt-4 rotate-6"]].map(([src, tilt]) => (
+          {[[samplePhotos(template.category)[1], "-rotate-6"], [samplePhotos(template.category)[2], "-ml-3 mt-4 rotate-6"]].map(([src, tilt]) => (
             <span className={`relative block aspect-[3/4] w-[42%] border-4 border-white shadow-md ${tilt}`} key={src}><Image alt="" className="object-cover" fill sizes="100px" src={src} /></span>
           ))}
         </div>
       )}
       {template.style?.heroLayout === "envelope" && (
         <div className="relative mt-3 h-28 w-3/4">
-          <span className="absolute inset-x-4 top-0 block h-20 border-4 border-white shadow-md"><Image alt="" className="object-cover" fill sizes="120px" src="/images/sample-3.jpg" /></span>
+          <span className="absolute inset-x-4 top-0 block h-20 border-4 border-white shadow-md"><Image alt="" className="object-cover" fill sizes="120px" src={samplePhotos(template.category)[2]} /></span>
           <span className="absolute inset-x-0 bottom-0 h-16 rounded-b-md bg-[color:var(--w-accent,#b89546)] [clip-path:polygon(0_0,50%_55%,100%_0,100%_100%,0_100%)]" />
           <span className="absolute bottom-3 left-1/2 h-5 w-5 -translate-x-1/2 rounded-full bg-[color:var(--w-accent-soft,#e0cfa0)] shadow" />
         </div>
@@ -117,24 +122,51 @@ function remember(id: string) {
  * The template gallery. `variant="section"` is the short version for the home page:
  * the first few templates and a link to all of them.
  */
+type Listing = { templates: WeddingTemplateDefinition[]; total: number; page: number };
+
 export default function TemplateGallery({ variant = "page", limit }: { variant?: "page" | "section"; limit?: number } = {}) {
-  const [templates, setTemplates] = useState<WeddingTemplateDefinition[] | null>(null);
-  const [category, setCategoryState] = useState<Tab>("all");
+  const [lists, setLists] = useState<Partial<Record<Tab, Listing>>>({});
+  // Null until the address has been read, so the wrong tab is never fetched first.
+  const [category, setCategoryState] = useState<Tab | null>(variant === "page" ? null : "all");
   const [currency, setCurrency] = useState("LKR");
   const [selected, setSelected] = useState<WeddingTemplateDefinition | null>(null);
   const [error, setError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const size = limit ?? GALLERY_PAGE;
+  /** Pages asked for already, including the one fetched ahead. */
+  const pages = useRef(new Map<string, Promise<Listing & { currency: string }>>());
 
-  useEffect(() => {
-    const controller = new AbortController();
-    request<{ templates: WeddingTemplateDefinition[]; currency: string }>("/api/templates", { signal: controller.signal })
-      .then((data) => { setTemplates(data.templates); setCurrency(data.currency); })
-      .catch((loadError: unknown) => {
-        if (loadError instanceof Error && loadError.name === "AbortError") return;
-        setError(loadError instanceof Error ? loadError.message : "Unable to load templates.");
+  const fetchPage = useCallback((tab: Tab, page: number) => {
+    const key = `${tab}:${page}`;
+    let found = pages.current.get(key);
+    if (!found) {
+      found = request<Listing & { currency: string }>(`/api/templates?category=${tab}&page=${page}&size=${size}`);
+      pages.current.set(key, found);
+      // A failed request may be tried again.
+      found.catch(() => pages.current.delete(key));
+    }
+    return found;
+  }, [size]);
+
+  /** Adds a page to a tab, then quietly fetches the one after it, so "View more" shows at once. */
+  const load = useCallback((tab: Tab, page: number) => fetchPage(tab, page)
+    .then((data) => {
+      setError("");
+      setCurrency(data.currency);
+      setLists((current) => {
+        const before = page === 1 ? [] : current[tab]?.templates ?? [];
+        const seen = new Set(before.map((template) => template.id));
+        return { ...current, [tab]: { total: data.total, page, templates: [...before, ...data.templates.filter((template) => !seen.has(template.id))] } };
       });
-    return () => controller.abort();
-  }, []);
+      if (variant === "page" && page * size < data.total) void fetchPage(tab, page + 1).catch(() => undefined);
+    })
+    .catch((loadError: unknown) => setError(loadError instanceof Error ? loadError.message : "Unable to load templates.")), [fetchPage, size, variant]);
+
+  const listing = category ? lists[category] : undefined;
+  useEffect(() => {
+    if (category && !listing) void load(category, 1);
+  }, [category, listing, load]);
 
   useEffect(() => {
     if (selected) dialog.current?.showModal();
@@ -142,16 +174,16 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
 
   // ?category=celebration&template=golden-birthday: only ids, never anything private.
   useEffect(() => {
-    if (variant !== "page" || !templates) return;
+    if (variant !== "page") return;
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("category");
     const open = params.get("template");
-    queueMicrotask(() => {
-      if (isEventCategory(wanted)) setCategoryState(wanted);
-      const found = open ? templates.find((template) => template.id === open) : undefined;
-      if (found) setSelected(found);
-    });
-  }, [templates, variant]);
+    queueMicrotask(() => setCategoryState(isEventCategory(wanted) ? wanted : "all"));
+    // The linked template may be on a later page, so it is asked for by itself.
+    if (open) request<{ template: WeddingTemplateDefinition }>(`/api/templates/${encodeURIComponent(open)}`)
+      .then((data) => { if (data.template.isPublic !== false) setSelected(data.template); })
+      .catch(() => undefined);
+  }, [variant]);
 
   function updateUrl(next: { category?: Tab; template?: string | null }) {
     if (variant !== "page") return;
@@ -170,6 +202,7 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
 
   function setCategory(next: Tab) {
     setCategoryState(next);
+    setError("");
     updateUrl({ category: next });
   }
 
@@ -178,8 +211,13 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
     updateUrl({ template: template.id });
   }
 
-  const filtered = mixed(templates ?? []).filter((template) => category === "all" || (template.category ?? "wedding") === category);
-  const shown = limit ? filtered.slice(0, limit) : filtered;
+  const shown = listing?.templates ?? [];
+  const total = listing?.total ?? 0;
+  function viewMore() {
+    if (!category || !listing) return;
+    setLoadingMore(true);
+    void load(category, listing.page + 1).finally(() => setLoadingMore(false));
+  }
   const section = variant === "section";
   const Frame = section ? "section" : "main";
 
@@ -194,19 +232,23 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
         </header>
 
         <div className="mt-6 flex flex-wrap justify-center gap-2" role="group" aria-label="Filter by category">
-          {(["all", ...GALLERY_CATEGORIES] as Tab[]).map((item) => (
-            <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item === "all" ? "All" : CATEGORY_LABELS[item]}</button>
+          {(["all", ...GALLERY_CATEGORIES, "other"] as Tab[]).map((item) => (
+            <button aria-pressed={category === item} className={`rounded-full border px-4 py-2 text-sm ${category === item ? "border-[#302B22] bg-[#302B22] text-white" : "border-[#E6E0D4] bg-white"}`} key={item} onClick={() => setCategory(item)} type="button">{item === "all" ? "All" : item === "other" ? "Other / Custom Event" : CATEGORY_LABELS[item]}</button>
           ))}
         </div>
 
-        {templates && filtered.length === 0 && (
+        {category === "other" && <CustomEventChoices />}
+
+        {category && listing && total === 0 && category !== "other" && (
           <p className="mt-10 text-center text-sm text-[#81796C]">{category === "all" ? "No templates yet." : `${CATEGORY_LABELS[category]} templates are coming soon.`}</p>
         )}
 
         {error && <p className="mt-6 text-center text-sm text-red-700" role="alert">{error}</p>}
-        {!templates && !error && <p className="mt-10 text-center text-sm text-[#81796C]">Loading templates...</p>}
+        {!listing && !error && <p className="sr-only" role="status">Loading templates...</p>}
 
         <ul className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {/* Card-shaped placeholders, so nothing jumps when the designs arrive. */}
+          {!listing && !error && Array.from({ length: size }, (_, index) => <li aria-hidden="true" className="aspect-[2/3] rounded-xl bg-[#ECE7DC] motion-safe:animate-pulse" key={index} />)}
           {shown.map((template) => (
             <li className="flex flex-col" key={template.id}>
               <button aria-label={`${template.name} details`} className="group block w-full text-left" onClick={() => open(template)} type="button">
@@ -225,8 +267,14 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
             </li>
           ))}
         </ul>
-        {section && filtered.length > shown.length && (
-          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href={category === "all" ? "/templates" : `/templates?category=${category}`}>See all {filtered.length} templates</Link></p>
+        {!section && total > shown.length && (
+          <p className="mt-8 text-center">
+            <button aria-busy={loadingMore} className="rounded-full border border-[#302B22] px-6 py-2.5 text-sm disabled:opacity-60" disabled={loadingMore} onClick={viewMore} type="button">View more</button>
+            <span className="mt-2 block text-xs text-[#81796C]" role="status">{loadingMore ? "Loading..." : `Showing ${shown.length} of ${total}`}</span>
+          </p>
+        )}
+        {section && category && total > shown.length && (
+          <p className="mt-8 text-center"><Link className="rounded-full border border-[#302B22] px-5 py-2.5 text-sm" href={category === "all" ? "/templates" : `/templates?category=${category}`}>See all {total} templates</Link></p>
         )}
       </div>
 

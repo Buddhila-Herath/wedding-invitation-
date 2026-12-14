@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import LegalLinks from "@/components/legal/LegalLinks";
 import TemplateGallery from "@/components/wedding/TemplateGallery";
 
 export const metadata: Metadata = {
@@ -45,6 +46,8 @@ export default function Home() {
           </ol>
         </section>
       </main>
+
+      <LegalLinks className="border-t border-[#E8E1D4] px-4 py-6" />
     </div>
   );
 }

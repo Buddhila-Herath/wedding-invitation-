@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createInvitationToken, hashInvitationToken } from "@/lib/guests/token";
 import { guestWeddingFilter } from "@/lib/guests/scope";
+import { PAGE_SIZE, pageCount, pageOf, searchPattern } from "@/lib/server/listing";
 import { getAppUrl } from "@/lib/server/app-url";
 import { findCoupleWedding } from "@/lib/server/couple";
 import { emailEnabled, emailInvitation } from "@/lib/server/email";
@@ -21,15 +22,42 @@ const MAX_GUESTS = 1000;
 const gone = () => jsonError("This link is not active. Ask your planner for a new one.", 404);
 
 export async function GET(request: Request, { params }: RouteContext) {
-  void request.url;
   try {
     const { token } = await params;
     const wedding = await findCoupleWedding(token);
     if (!wedding) return gone();
-    const guests = await Guest.find(guestWeddingFilter(wedding._id)).sort({ createdAt: -1 }).limit(MAX_GUESTS).lean();
+    // With ?page the guest list sends one page plus totals; without it, everything (the charts need that).
+    const query = new URL(request.url).searchParams;
+    const paged = query.has("page");
+    const page = pageOf(query);
+    const search = searchPattern(query);
+    const status = query.get("status");
+    const mine = guestWeddingFilter(wedding._id);
+    const filter = { $and: [
+      mine,
+      status === "accepted" || status === "declined" ? { rsvpStatus: status } : status === "pending" ? { rsvpStatus: { $in: ["pending", null] } } : {},
+      search ? { $or: ["primaryGuestName", "secondaryGuestName", "familyName"].map((field) => ({ [field]: search })) } : {},
+    ] };
+    const guests = await Guest.find(paged ? filter : mine).sort({ createdAt: -1 }).skip(paged ? (page - 1) * PAGE_SIZE : 0).limit(paged ? PAGE_SIZE : MAX_GUESTS).lean();
+    let paging: Record<string, unknown> = {};
+    if (paged) {
+      const [matching, replies, messages] = await Promise.all([
+        Guest.countDocuments(filter),
+        Guest.aggregate<{ _id: string | null; invitations: number; people: number }>([{ $match: mine }, { $group: { _id: "$rsvpStatus", invitations: { $sum: 1 }, people: { $sum: "$rsvpCount" } } }]),
+        Guest.find({ $and: [mine, { rsvpMessage: { $nin: [null, ""] } }] }).sort({ rsvpAt: -1 }).limit(200).lean(),
+      ]);
+      const stats = { all: 0, accepted: 0, declined: 0, pending: 0, people: 0 };
+      for (const reply of replies) {
+        stats.all += reply.invitations;
+        if (reply._id === "accepted") { stats.accepted += reply.invitations; stats.people += reply.people; }
+        else if (reply._id === "declined") stats.declined += reply.invitations;
+        else stats.pending += reply.invitations;
+      }
+      paging = { page, pageCount: pageCount(matching), stats, replyMessages: messages.map((guest) => safeGuest(guest)) };
+    }
     const wishes = await Wish.find({ weddingId: wedding._id }).sort({ updatedAt: -1 }).limit(MAX_GUESTS).lean();
     return NextResponse.json(
-      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName ?? "", brideName: wedding.brideName ?? "", eventType: eventTypeOf(wedding), eventTitle: wedding.eventTitle ?? "", hostName: wedding.hostName ?? "", templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() } },
+      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName ?? "", brideName: wedding.brideName ?? "", eventType: eventTypeOf(wedding), eventTitle: wedding.eventTitle ?? "", hostName: wedding.hostName ?? "", templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), ...paging, emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -83,6 +111,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (!template) return jsonError("The selected template does not exist.", 400);
     // Hidden templates are not offered any more, except to the site already using one.
     if (template.isPublic === false && template.id !== wedding.templateId) return jsonError("The selected template does not exist.", 400);
+    // A template made for one account stays with that account.
+    if (template.ownerCoupleId && !await Wedding.exists({ _id: wedding._id, coupleId: template.ownerCoupleId })) return jsonError("The selected template does not exist.", 400);
     // A design change never turns a wedding into another kind of event (or back).
     if (eventTypeOf(template) !== eventTypeOf(wedding)) return jsonError("This design is made for a different kind of event.", 400);
     if (wedding.viaAccount && template.price && !await PaymentRequest.exists({ weddingId: wedding._id, templateId: template.id, status: "approved" })) {

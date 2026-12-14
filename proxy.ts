@@ -22,7 +22,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://images.unsplash.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self' data:",
-    `connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io${realtimeSources()}`,
+    `connect-src 'self' https://nominatim.openstreetmap.org https://photon.komoot.io${realtimeSources()}${errorReportSource()}`,
     "media-src 'self' blob:",
     // Venue maps: OpenStreetMap when a pin is set, otherwise Google's map embed for the venue name.
     "frame-src https://www.openstreetmap.org https://www.google.com",
@@ -53,6 +53,16 @@ function realtimeSources() {
   const url = process.env.REALTIME_PUBLIC_URL?.trim() || process.env.REALTIME_SERVER_URL?.trim();
   try {
     return url ? ` ${new URL(url.replace(/^http/, "ws")).origin}` : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Where browsers send error reports, when alerts are on. */
+function errorReportSource() {
+  try {
+    const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
+    return dsn ? ` ${new URL(dsn).origin}` : "";
   } catch {
     return "";
   }

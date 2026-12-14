@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/server/auth";
 import { getAuthenticatedCouple } from "@/lib/server/couple-auth";
 import { jsonError } from "@/lib/server/http";
-import { allowRequest } from "@/lib/server/rate-limit";
+import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import { listenTicket } from "@/lib/server/realtime";
 import { ADMIN_CHANNEL, coupleChannel } from "@/lib/realtime/shared";
 
@@ -13,14 +13,19 @@ import { ADMIN_CHANNEL, coupleChannel } from "@/lib/realtime/shared";
  */
 export async function GET(request: Request) {
   try {
-    if (!await allowRequest("realtime-token", 60, 60_000)) return jsonError("Too many requests.", 429);
+    // A wide limit per address; the real one is per signed-in person, so people sharing a network do not block each other.
+    if (!await allowRequest("realtime-token", 600, 60_000)) return jsonError("Too many requests.", 429);
+    const ticket = async (channel: string, who: string) => {
+      if (!await allowFor("realtime-token", who, 60, 60_000)) return jsonError("Too many requests.", 429);
+      return NextResponse.json({ success: true, data: await listenTicket(channel, who) }, { headers: { "Cache-Control": "no-store" } });
+    };
     const wantsCouple = new URL(request.url).searchParams.get("as") === "couple";
     if (!wantsCouple) {
       const admin = await getAuthenticatedAdmin();
-      if (admin) return NextResponse.json({ success: true, data: await listenTicket(ADMIN_CHANNEL, `admin:${admin._id}`) }, { headers: { "Cache-Control": "no-store" } });
+      if (admin) return ticket(ADMIN_CHANNEL, `admin:${admin._id}`);
     }
     const couple = await getAuthenticatedCouple();
-    if (couple) return NextResponse.json({ success: true, data: await listenTicket(coupleChannel(couple._id), `couple:${couple._id}`) }, { headers: { "Cache-Control": "no-store" } });
+    if (couple) return ticket(coupleChannel(couple._id), `couple:${couple._id}`);
     return jsonError("Please sign in.", 401);
   } catch (error) {
     console.error("Issuing a realtime ticket failed:", error);

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { receiptReceivedMail } from "@/lib/mail-messages";
+import { mailCouple } from "@/lib/server/mail";
 import { audit } from "@/lib/server/audit";
 import { findOwnedWedding, requireCouple } from "@/lib/server/couple-auth";
 import { jsonError, readBodyLimited, verifySameOrigin } from "@/lib/server/http";
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
     }
 
     const upload = await readBodyLimited(request, RECEIPT_MAX_BYTES);
-    if (!upload) return jsonError("Choose a receipt smaller than 5 MB.", 413);
+    if (!upload) return jsonError("Choose a receipt smaller than 4 MB.", 413);
     const file = await prepareReceipt(upload);
     if ("error" in file) return jsonError(file.error, 415);
 
@@ -49,13 +51,14 @@ export async function POST(request: Request) {
       templateNameSnapshot: template.name,
       categorySnapshot: template.category ?? "wedding",
       eventTypeSnapshot: template.eventType ?? "wedding",
-      eventLabelSnapshot: template.eventLabel ?? "",
-      amount: template.price ?? 0,
+      eventLabelSnapshot: wedding.eventLabel || template.eventLabel || "",
+      amount: wedding.quotedPrice ?? template.price ?? 0,
       currency: settings.currency,
       receiptFileId,
     });
     await Wedding.updateOne({ _id: wedding._id, coupleId: couple._id }, { $set: { accessStatus: "payment_pending" } });
     await notifyAdmin(previous ? "payment.resubmitted" : "payment.submitted", { paymentId: payment.id, couple: organizerName(couple), template: template.name, eventType: eventTypeName(template) });
+    await mailCouple(String(couple._id), receiptReceivedMail(template.name));
     await audit({ action: "payment_submit", outcome: "success", actor: `account:${couple._id}`, weddingId: wedding._id, detail: previous ? "resubmitted" : "first receipt" });
     return NextResponse.json({ success: true, data: { payment: paymentView(payment.toObject()), resubmitted: Boolean(previous) } }, { status: 201 });
   } catch (error) {

@@ -9,8 +9,8 @@ import Wedding from "@/models/Wedding";
  */
 export function normalizeTemplateBody(body: unknown) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
-  const { activeSites: _activeSites, ...rest } = body as Record<string, unknown>;
-  void _activeSites;
+  const { activeSites: _activeSites, ownerCoupleId: _owner, ...rest } = body as Record<string, unknown>;
+  void _activeSites; void _owner;
   return normalizeTemplate(rest);
 }
 

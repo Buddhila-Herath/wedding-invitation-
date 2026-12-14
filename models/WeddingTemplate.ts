@@ -17,6 +17,8 @@ const weddingTemplateSchema = new Schema(
     inviteMessage: { type: String, trim: true, maxlength: 500, default: "" },
     // What a couple pays to use it; 0 means free.
     price: { type: Number, min: 0, max: 10_000_000, default: 0 },
+    // Set on a template made for one organizer: nobody else can see or choose it.
+    ownerCoupleId: { type: String, index: true, sparse: true },
     theme: { type: String, enum: ["classic", "rose", "garden"], required: true },
     style: { type: Schema.Types.Mixed, default: {} },
     sections: {

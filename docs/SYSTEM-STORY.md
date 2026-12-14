@@ -199,7 +199,7 @@ After sign-up they are signed in straight away and taken to their dashboard, whe
 
 1. **Choose your template**: a list of all templates with prices, Preview and Select buttons.
 2. **Pay for your template**: a card with the template, the amount, the bank account name, bank, account number, branch, the reference to use (their names) and the admin's instructions.
-3. **Upload payment receipt**: a JPG, PNG, WebP or PDF of the bank slip, up to 5 MB.
+3. **Upload payment receipt**: a JPG, PNG, WebP or PDF of the bank slip, up to 4 MB (large photos are made smaller first).
 4. The banner changes to **"Pending verification"**. The site cannot be edited yet and is not visible to the public.
 
 A free template (price 0) skips payment and unlocks at once.

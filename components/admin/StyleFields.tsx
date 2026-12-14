@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Opening, { OpeningMotif } from "@/components/wedding/effects/Opening";
 import { OPENING_EXPERIENCES, OPENING_IDS, isOpeningId, type OpeningId } from "@/lib/wedding/openings";
-import { designAttributes, COVER_OPTIONS, HERO_OPTIONS, FONT_OPTIONS, ORNAMENT_OPTIONS, PARTICLE_OPTIONS, PHOTO_MOTION_OPTIONS, SCROLL_MOTION_OPTIONS, TEXT_SIZES, type FontKey, type TextSize, type WeddingStyle } from "@/lib/wedding/style";
+import { designAttributes, COVER_OPTIONS, HERO_OPTIONS, LAYOUT_OPTIONS, VARIANT_OPTIONS, FONT_OPTIONS, ORNAMENT_OPTIONS, PARTICLE_OPTIONS, PHOTO_MOTION_OPTIONS, SCROLL_MOTION_OPTIONS, TEXT_SIZES, type FontKey, type TextSize, type WeddingStyle } from "@/lib/wedding/style";
 
 const colors = [
   { key: "accentColor", label: "Accent colour", fallback: "#b89546" },
@@ -18,6 +18,8 @@ const fonts = [
 ] as const;
 
 const effects = [
+  { key: "layout", label: "Page design", options: { "": "Classic page", ...LAYOUT_OPTIONS }, empty: "classic-page" },
+  { key: "variant", label: "Design version", options: VARIANT_OPTIONS, empty: "a" },
   { key: "heroLayout", label: "First screen", options: HERO_OPTIONS, empty: "classic" },
   { key: "cover", label: "Opening screen (when no opening experience is chosen)", options: COVER_OPTIONS, empty: "none" },
   { key: "ornament", label: "Decoration", options: ORNAMENT_OPTIONS, empty: "none" },
@@ -78,7 +80,7 @@ export default function StyleFields({ value, onChange }: { value: WeddingStyle; 
         {effects.map(({ key, label, options, empty }) => (
           <label className="text-sm font-medium" key={key}>
             {label}
-            <select className={control} onChange={(event) => set(key, (event.target.value || undefined) as never)} value={value[key] ?? empty}>
+            <select className={control} onChange={(event) => set(key, (event.target.value || undefined) as never)} value={value[key] ?? (key === "layout" ? "" : empty)}>
               {!empty && <option value="">Theme default</option>}
               {Object.entries(options).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
             </select>

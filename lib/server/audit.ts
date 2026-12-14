@@ -11,7 +11,8 @@ export type AuditAction =
   | "couple_link_create" | "couple_link_revoke" | "wedding_delete" | "invitations_send"
   | "couple_register" | "couple_login" | "couple_logout" | "couple_block" | "couple_unblock" | "wedding_start"
   | "payment_submit" | "payment_approve" | "payment_reject" | "payment_settings"
-  | "guest_revoke" | "guest_reactivate" | "wedding_suspend" | "wedding_reactivate" | "account_profile";
+  | "guest_revoke" | "guest_reactivate" | "wedding_suspend" | "wedding_reactivate" | "account_profile"
+  | "account_delete" | "password_reset" | "custom_request" | "custom_request_update" | "custom_request_assign";
 
 type AuditInput = { action: AuditAction; outcome: "success" | "failure" | "blocked"; actor: string; weddingId?: string; detail?: string };
 

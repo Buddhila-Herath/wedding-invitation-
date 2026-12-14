@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { showAllTemplates } from "./gallery";
 import sharp from "sharp";
 import { ADMIN } from "./env";
 
@@ -22,7 +23,7 @@ const consoleErrors: string[] = [];
 async function openPage(browser: Browser, options = {}) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()}`); });
+  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(`${page.url()}: ${message.text()} (${message.location().url})`); });
   return page;
 }
 
@@ -60,12 +61,12 @@ test("admin signs in, prices a template and sets bank details", async () => {
 
 test("a visitor sees the price, selects the template and signs up", async () => {
   await couplePage.goto("/templates");
+  await showAllTemplates(couplePage);
   await expect(couplePage.getByText("LKR 15,000").first()).toBeVisible();
   await couplePage.getByRole("button", { name: /Royal Maroon/ }).click();
   await couplePage.getByRole("dialog").getByRole("link", { name: "Select Template" }).click();
-  await expect(couplePage).toHaveURL(/\/couple\/login/);
+  await expect(couplePage).toHaveURL(/\/couple\/register/);
 
-  await couplePage.getByRole("link", { name: "Create an account" }).click();
   await couplePage.locator("input[name=groomName]").fill(couple.groom);
   await couplePage.locator("input[name=brideName]").fill(couple.bride);
   await couplePage.locator("input[name=email]").fill(couple.email);
@@ -209,7 +210,7 @@ test("signing out ends the couple session", async () => {
   await couplePage.getByRole("button", { name: "Sign out" }).click();
   await expect(couplePage).toHaveURL(/\/couple\/login/);
   await couplePage.goto("/couple/dashboard");
-  await expect(couplePage).toHaveURL(/\/couple\/login/);
+  await expect(couplePage).toHaveURL(/\/couple\/register/);
 });
 
 test("no browser errors were logged along the way", () => {

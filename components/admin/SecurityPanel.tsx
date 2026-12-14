@@ -112,7 +112,7 @@ export default function SecurityPanel() {
 
         <section className={box}>
           <h2 className="font-serif text-xl">Recent security activity</h2>
-          <p className="mt-1 text-sm text-[#70695D]">Sign-ins, password and two-step changes, exports and sends. Serious events also email you.</p>
+          <p className="mt-1 text-sm text-[#70695D]">Sign-ins, password and two-step changes, exports and sends. Serious events also email you. <Link className="underline" href="/admin/logs">Search all logs</Link></p>
           <ul className="mt-3 divide-y divide-[#F0ECE4] text-xs">
             {events.map((event) => (
               <li className="py-2" key={event.id}>

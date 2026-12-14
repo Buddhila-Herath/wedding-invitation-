@@ -92,6 +92,17 @@ export default function WeddingTemplateManager() {
     setNotice("");
   }
 
+  /** A new template that starts from the selected one, e.g. to adapt a design for a custom request. */
+  function copyTemplate() {
+    if (!draft) return;
+    const { activeSites: _sites, ownerCoupleId: _owner, ...rest } = draft;
+    void _sites; void _owner;
+    setDraft({ ...rest, id: "", name: `${draft.name} copy`, sections: [...draft.sections] });
+    setSelectedId("");
+    setIsNew(true);
+    setNotice("Change the name and design, then save.");
+  }
+
   async function saveTemplate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft) return;
@@ -190,6 +201,7 @@ export default function WeddingTemplateManager() {
               <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#302B22] px-4 py-3 text-sm text-white" onClick={startNew} type="button">
                 <Plus size={16} aria-hidden="true" /> Create template
               </button>
+              {draft && !isNew && <button className="w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-sm" onClick={copyTemplate} type="button">Copy selected template</button>}
               {templates.map((template) => (
                 <button className={`block w-full rounded-xl border p-4 text-left ${selectedId === template.id ? "border-[#A88739] bg-[#FBF8EF]" : "border-[#E8E1D4] bg-white"}`} key={template.id} onClick={() => chooseTemplate(template.id)} type="button">
                   <span className="block font-medium">{template.name}{template.isPublic === false && <span className="ml-2 rounded-full bg-[#F1ECE2] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[#81796C]">Hidden</span>}</span>

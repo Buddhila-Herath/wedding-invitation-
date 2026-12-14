@@ -270,9 +270,9 @@ export function normalizeTemplate<T extends TemplateLike>(raw: T): T & { categor
  * What an editor sends when saving a site: everything except fields only the server decides
  * (event type, address, access status). The server rejects those if they are sent.
  */
-export function editableSite<T extends { eventType?: unknown; accessStatus?: unknown; ownedByCouple?: unknown; showOnHome?: unknown }>(site: T) {
-  const { eventType: _eventType, accessStatus: _accessStatus, ownedByCouple: _owned, showOnHome: _home, ...rest } = site;
-  void _eventType; void _accessStatus; void _owned; void _home;
+export function editableSite<T extends { eventType?: unknown; eventLabel?: unknown; accessStatus?: unknown; ownedByCouple?: unknown; showOnHome?: unknown }>(site: T) {
+  const { eventType: _eventType, eventLabel: _label, accessStatus: _accessStatus, ownedByCouple: _owned, showOnHome: _home, ...rest } = site;
+  void _eventType; void _label; void _accessStatus; void _owned; void _home;
   return rest;
 }
 

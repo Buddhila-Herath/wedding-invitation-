@@ -53,8 +53,7 @@ test("an Event Organizer selects the template and signs up without groom or brid
   await host.getByRole("button", { name: "Golden Birthday details" }).click();
   await expect(host).toHaveURL(/[?&]template=golden-birthday/);
   await host.getByRole("dialog").getByRole("link", { name: "Select Template" }).click();
-  await expect(host).toHaveURL(/\/couple\/login/);
-  await host.getByRole("link", { name: "Create an account" }).click();
+  await expect(host).toHaveURL(/\/couple\/register/);
 
   // The chosen Birthday template makes "Event Organizer" the default.
   await expect(host.getByRole("radio", { name: "Event Organizer" })).toBeChecked();

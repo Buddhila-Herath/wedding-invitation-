@@ -10,7 +10,7 @@ import PaymentSettings from "@/models/PaymentSettings";
 import Receipt from "@/models/Receipt";
 import Wedding from "@/models/Wedding";
 
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+export const RECEIPT_MAX_BYTES = 4 * 1024 * 1024;
 
 export type PaymentSettingsView = { accountName: string; bankName: string; accountNumber: string; branch: string; instructions: string; currency: string };
 
@@ -36,12 +36,12 @@ export async function prepareReceipt(bytes: Buffer): Promise<{ data: Buffer; con
   if (bytes.length === 0) return { error: "Choose a receipt file to upload." };
   const imageType = detectImageType(bytes);
   if (imageType) {
-    const data = await cleanImage(bytes, imageType);
+    const data = await cleanImage(bytes, imageType, { maxSide: 2400, quality: 82 });
     return data ? { data, contentType: imageType } : { error: "That file could not be read as a photo." };
   }
   const pdf = checkPdf(bytes);
   if (pdf) {
-    if (pdf === "risky") return { error: "This PDF contains scripts or attachments. Please upload a photo or a plain PDF of the receipt." };
+    if (pdf === "risky") return { error: "This PDF has scripts, attachments or a password. Please upload a photo or a plain PDF of the receipt." };
     return { data: bytes, contentType: "application/pdf" };
   }
   return { error: "Upload the receipt as a JPG, PNG, WebP or PDF file." };

@@ -12,6 +12,7 @@ import Invitation from "@/components/wedding/sections/Invitation";
 import Navbar from "@/components/wedding/sections/Navbar";
 import OurStory from "@/components/wedding/sections/OurStory";
 import WeddingDetails from "@/components/wedding/sections/WeddingDetails";
+import LayoutPage from "@/components/wedding/layouts/LayoutPage";
 import Effects from "@/components/wedding/effects/Effects";
 import Ornament from "@/components/wedding/effects/Ornament";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
@@ -30,6 +31,18 @@ const sections: Record<WeddingSectionId, React.ComponentType> = {
 
 /** `beforeFooter` lets the home page add its template showcase above the footer. */
 export default function WeddingSections({ beforeFooter }: { beforeFooter?: ReactNode } = {}) {
+  const content = useWeddingContent();
+  const wedding = useWedding();
+  if (!content.design.style?.layout) return <ClassicSections beforeFooter={beforeFooter} />;
+  return (
+    <main>
+      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <LayoutPage beforeFooter={beforeFooter} />
+    </main>
+  );
+}
+
+function ClassicSections({ beforeFooter }: { beforeFooter?: ReactNode }) {
   const content = useWeddingContent();
   const wedding = useWedding();
   const pageRef = useRef<HTMLElement>(null);

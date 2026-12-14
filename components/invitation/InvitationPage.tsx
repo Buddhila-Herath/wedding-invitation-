@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import LayoutPage from "@/components/wedding/layouts/LayoutPage";
 import Effects from "@/components/wedding/effects/Effects";
 import Gallery from "@/components/wedding/sections/Gallery";
 import { Gift, Schedule, Wishes } from "@/components/wedding/sections/DayExtras";
@@ -98,6 +99,28 @@ export default function InvitationPage({ token }: { token: string }) {
   const heroLayout = invitation.wedding.content.design.style?.heroLayout;
   // Events show their own date and title wherever a wedding shows its date and names.
   const site = forDisplay(invitation.wedding);
+
+  // A page design draws the whole invitation itself, around the same guest actions.
+  if (invitation.wedding.content.design.style?.layout) {
+    return (
+      <main {...designAttributes(invitation.wedding.content.design)}>
+        <Effects style={invitation.wedding.content.design.style} names={displayNames(site)} date={site.weddingDate} greeting={invitation.guest.greeting} music={invitation.wedding.content.music.url} />
+        <LoadedWeddingProvider wedding={invitation.wedding}>
+          <LayoutPage guest={{
+            token,
+            greeting: invitation.guest.greeting,
+            guestName: invitation.guest.guestName,
+            actions: (
+              <>
+                <GuestActions invitation={invitation} token={token} />
+                {site.weddingDate && <div className="px-5 pt-10"><MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} /></div>}
+              </>
+            ),
+          }} />
+        </LoadedWeddingProvider>
+      </main>
+    );
+  }
 
   return (
     <main

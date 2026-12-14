@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 /** For page loads: refresh, then go back to the couple page that was asked for. */
 export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams.get("next") ?? "";
-  const next = /^\/couple\/dashboard(\/[A-Za-z0-9._~-]*)*$/.test(asked) ? asked : "/couple/dashboard";
+  const next = /^\/couple\/(dashboard(\/[A-Za-z0-9._~-]*)*|custom(\?path=(build|template|website))?)$/.test(asked) ? asked : "/couple/dashboard";
   const origin = getAppUrl(request).origin;
   try {
     if (await allowRequest("couple-refresh", 60, 15 * 60_000) && await refreshCoupleSession()) return NextResponse.redirect(new URL(next, origin));

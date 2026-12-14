@@ -65,8 +65,7 @@ for (const journey of JOURNEYS) {
     await host.goto(`/templates?category=${journey.category}`);
     await host.getByRole("button", { name: `${journey.template} details` }).click();
     await host.getByRole("dialog").getByRole("link", { name: "Select Template" }).click();
-    await expect(host).toHaveURL(/\/couple\/login/);
-    await host.getByRole("link", { name: "Create an account" }).click();
+    await expect(host).toHaveURL(/\/couple\/register/);
     await expect(host.getByRole("radio", { name: "Event Organizer" })).toBeChecked();
     await host.locator("input[name=organizerName]").fill(journey.organizer);
     await host.locator("input[name=email]").fill(`${journey.id}-${Date.now()}@example.test`);
@@ -231,7 +230,7 @@ test("built-in wedding templates are paid: choosing one asks for payment and kee
   await expect(couple.getByText(/LKR\s?8,000/).first()).toBeVisible();
   await expect(couple.getByRole("tab", { name: "Guests & Invitations" })).toHaveCount(0);
   await couple.reload();
-  await expect(couple).toHaveTitle("Wedding Dashboard");
+  await expect(couple).toHaveTitle("Wedding Dashboard | Invitation Sites");
   await couple.context().close();
 });
 
