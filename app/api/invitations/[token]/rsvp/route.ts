@@ -7,6 +7,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 import { rsvpSchema } from "@/lib/validations/rsvp";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
+import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
 import { guestDisplayName } from "@/lib/guests/greetings";
 import { notifyCouple } from "@/lib/server/notify";
 import { invalidMessage } from "@/lib/validations/plain-text";
@@ -30,14 +31,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       rsvpCount: parsed.data.attending ? parsed.data.count : 0,
       rsvpMessage: parsed.data.message,
     };
+    // Only for a site the public may see, as when the invitation is opened: not a draft, unpaid or suspended one.
+    const found = await Guest.findOne({ invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" }).select("weddingId").lean();
+    const owner = found ? await Wedding.findOne({ _id: found.weddingId ?? "primary", ...PUBLIC_WEDDING }).select("coupleId").lean<{ coupleId?: string }>() : null;
+    if (!found || !owner) return jsonError("Invitation not found.", 404);
     const guest = await Guest.findOneAndUpdate(
-      { invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" },
+      { _id: found._id, invitationStatus: "active" },
       { ...reply, rsvpAt: new Date() },
       { returnDocument: "after", runValidators: true },
     ).lean();
     if (!guest) return jsonError("Invitation not found.", 404);
-    const owner = await Wedding.findById(guest.weddingId ?? "primary").select("coupleId").lean<{ coupleId?: string }>();
-    await notifyCouple(owner?.coupleId, "rsvp.received", { guest: guestDisplayName(guest), attending: parsed.data.attending, count: reply.rsvpCount });
+    await notifyCouple(owner.coupleId, "rsvp.received", { guest: guestDisplayName(guest), attending: parsed.data.attending, count: reply.rsvpCount });
     return NextResponse.json({ success: true, data: reply });
   } catch (error) {
     console.error("Saving RSVP failed:", error);

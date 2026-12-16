@@ -58,13 +58,19 @@ export async function POST(request: Request) {
     await WeddingTemplate.deleteMany({ ownerCoupleId: coupleId });
     await PushSubscription.deleteMany({ ownerType: "couple", ownerId: coupleId });
     await CoupleAccount.deleteOne({ _id: coupleId });
-    await revokeCoupleSessions(coupleId);
-    await clearCoupleSession();
-    await audit({ action: "account_delete", outcome: "success", actor: `account:${coupleId}` });
-    await mailAddress(account.email, accountDeletedMail);
+    // The account is gone: nothing after this may turn a finished delete into an error.
+    try {
+      await revokeCoupleSessions(coupleId);
+      await clearCoupleSession();
+      await audit({ action: "account_delete", outcome: "success", actor: `account:${coupleId}` });
+      await mailAddress(account.email, accountDeletedMail);
+    } catch (error) {
+      console.error("Finishing an account deletion failed:", error);
+    }
     return NextResponse.json({ success: true, data: null });
   } catch (error) {
     console.error("Deleting an account failed:", error);
-    return jsonError("Unable to delete the account.", 500);
+    // Every step removes by owner and the account itself goes last, so while the account still exists, running this again finishes the job.
+    return jsonError("Deleting your account did not finish. Some of your data may already be removed; please try again.", 500);
   }
 }

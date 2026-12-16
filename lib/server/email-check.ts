@@ -1,10 +1,13 @@
 import { createHash, randomInt } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { mailAddress } from "@/lib/server/mail";
+import { allowRequest } from "@/lib/server/rate-limit";
 import SignupCode from "@/models/SignupCode";
 
 const MINUTES = 15;
 const MAX_TRIES = 5;
+/** Wrong guesses one address may make per email and purpose, so a stranger cannot use up the code's tries for its real owner. */
+const TRIES_PER_ADDRESS = 3;
 const hash = (...parts: string[]) => createHash("sha256").update(parts.join("\n")).digest("hex");
 
 /**
@@ -44,6 +47,8 @@ export async function sendCode(email: string, purpose: Purpose) {
 
 /** A few tries only, so a six-digit code cannot be guessed. */
 export async function checkCode(email: string, code: string, purpose: Purpose) {
+  // Checked first: an address over its share is refused without touching the code's own counter.
+  if (!await allowRequest(`code-${purpose}`, TRIES_PER_ADDRESS, MINUTES * 60_000, email)) return false;
   const found = await SignupCode.findOneAndUpdate(
     { _id: key(email, purpose), attempts: { $lt: MAX_TRIES }, expiresAt: { $gt: new Date() } },
     { $inc: { attempts: 1 } },
