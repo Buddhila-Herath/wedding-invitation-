@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isGoogleMapsUrl, placeFromMapsUrl, venueMap } from "../lib/wedding/location.ts";
-import { fillPinFromLink, resolveMapsLink } from "../lib/server/maps-link.ts";
-import { coupleAlert, pushMessage, securityAlert } from "../lib/realtime/messages.ts";
+import { isGoogleMapsUrl, placeFromMapsUrl, venueMap } from "../../lib/wedding/location.ts";
+import { fillPinFromLink, resolveMapsLink } from "../../lib/server/maps-link.ts";
+import { coupleAlert, pushMessage, securityAlert } from "../../lib/realtime/messages.ts";
 
 const FULL = "https://www.google.com/maps/place/Earl's+Regency+Hotel/@7.2906,80.6337,17z/data=!3m1";
 

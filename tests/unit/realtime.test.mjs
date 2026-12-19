@@ -4,8 +4,8 @@ import { createHmac } from "node:crypto";
 import net from "node:net";
 import test from "node:test";
 import { SignJWT } from "jose";
-import { ADMIN_CHANNEL, coupleChannel, isValidChannel, realtimeProvider, signAblyTokenRequest } from "../lib/realtime/shared.ts";
-import { coupleAlert, paymentAlert } from "../lib/realtime/messages.ts";
+import { ADMIN_CHANNEL, coupleChannel, isValidChannel, realtimeProvider, signAblyTokenRequest } from "../../lib/realtime/shared.ts";
+import { coupleAlert, paymentAlert } from "../../lib/realtime/messages.ts";
 
 test("provider choice falls back to polling for anything unknown", () => {
   assert.equal(realtimeProvider("ws"), "ws");

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { invitationEmail } from "../lib/guests/invitation-email.ts";
-import { csvCell } from "../lib/guests/csv.ts";
+import { invitationEmail } from "../../lib/guests/invitation-email.ts";
+import { csvCell } from "../../lib/guests/csv.ts";
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
   entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
@@ -94,7 +94,7 @@ test("spreadsheet exports neutralise formulas", () => {
 });
 
 test("free text refuses HTML tags and script links but keeps ordinary characters", async () => {
-  const { looksLikeMarkup } = await import("../lib/validations/plain-text.ts");
+  const { looksLikeMarkup } = await import("../../lib/validations/plain-text.ts");
   for (const bad of ['<img src=x onerror=alert(1)>', "<script>alert(1)</script>", "a <b>bold</b>", "<!-- x -->", "javascript:alert(1)", "JaVa Script:x".replace(" ", ""), "data:text/html,hi", "bell\u0007"]) {
     assert.equal(looksLikeMarkup(bad), true, bad);
   }
@@ -111,9 +111,9 @@ test("the app uses its own dialogs, never the browser's confirm, alert or prompt
 });
 
 test("a failed check names the field and the reason, and never echoes what was typed", async () => {
-  const { invalidMessage } = await import("../lib/validations/plain-text.ts");
-  const { weddingInputSchema } = await import("../lib/validations/wedding.ts");
-  const { DEFAULT_WEDDING_CONTENT } = await import("../lib/wedding/default-content.ts");
+  const { invalidMessage } = await import("../../lib/validations/plain-text.ts");
+  const { weddingInputSchema } = await import("../../lib/validations/wedding.ts");
+  const { DEFAULT_WEDDING_CONTENT } = await import("../../lib/wedding/default-content.ts");
   const bad = weddingInputSchema.safeParse({ groomName: "A", brideName: "B", weddingDate: "not-a-date", weddingTime: "", venueName: "", venueAddress: "", googleMapsUrl: "", dressCode: "", weddingDescription: "", content: DEFAULT_WEDDING_CONTENT });
   assert.equal(bad.success, false);
   const message = invalidMessage(bad.error, "Wedding information is invalid.");

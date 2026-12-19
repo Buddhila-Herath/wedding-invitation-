@@ -3,16 +3,16 @@ import test from "node:test";
 import {
   accountRoleLabel, defaultInviteMessage, detailsHeading, eventHeadline, eventTypeName, eventTypeOf, fillWording,
   invitePhrase, isWedding, normalizeTemplate, organizerName, sampleEvent, templatePreviewTitle,
-} from "../lib/wedding/events.ts";
-import { createGreeting, guestDisplayName, invitationGuestName } from "../lib/guests/greetings.ts";
-import { createSiteSlug, siteSlugBase } from "../lib/wedding/slug.ts";
-import { defaultContentFor, DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
-import { siteDetailsProblem, weddingInputSchema, weddingPageContentSchema } from "../lib/validations/wedding.ts";
-import { weddingTemplateSchema } from "../lib/validations/template.ts";
-import { accountProfileSchema, coupleRegisterSchema } from "../lib/validations/couple.ts";
-import { guestInputSchema } from "../lib/validations/guest.ts";
-import { checkGuestCsv } from "../lib/guests/import-check.ts";
-import { DEFAULT_WEDDING_TEMPLATES } from "../lib/wedding/default-templates.ts";
+} from "../../lib/wedding/events.ts";
+import { createGreeting, guestDisplayName, invitationGuestName } from "../../lib/guests/greetings.ts";
+import { createSiteSlug, siteSlugBase } from "../../lib/wedding/slug.ts";
+import { defaultContentFor, DEFAULT_WEDDING_CONTENT } from "../../lib/wedding/default-content.ts";
+import { siteDetailsProblem, weddingInputSchema, weddingPageContentSchema } from "../../lib/validations/wedding.ts";
+import { weddingTemplateSchema } from "../../lib/validations/template.ts";
+import { accountProfileSchema, coupleRegisterSchema } from "../../lib/validations/couple.ts";
+import { guestInputSchema } from "../../lib/validations/guest.ts";
+import { checkGuestCsv } from "../../lib/guests/import-check.ts";
+import { DEFAULT_WEDDING_TEMPLATES } from "../../lib/wedding/default-templates.ts";
 
 const SINHALA = "කසුන් පෙරේරා";
 const TAMIL = "கசுன் பெரேரா";

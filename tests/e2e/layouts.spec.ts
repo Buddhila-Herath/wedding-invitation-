@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { defaultContentFor } from "../lib/wedding/default-content";
+import { defaultContentFor } from "../../lib/wedding/default-content";
 
 /**
  * The 12 page designs: each preview renders its own design at phone, tablet and desktop width with

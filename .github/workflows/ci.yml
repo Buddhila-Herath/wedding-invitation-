@@ -25,16 +25,30 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            realtime-server/package-lock.json
+            whatsapp-worker/package-lock.json
       - run: npm ci
       # The live-notification server is its own package; its test needs these.
       - run: npm ci --prefix realtime-server
+      # The WhatsApp sending worker is its own package too. CI never opens WhatsApp, so it skips the ~170 MB Chromium download.
+      - run: npm ci --prefix whatsapp-worker
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       # Fails the build on known-vulnerable dependencies.
       - run: npm audit --audit-level=high
+      # The WhatsApp worker pulls in a browser-automation library with known findings of its own (never exposed to the internet).
+      # Reported on every run so it stays visible, but it does not block the build; Dependabot proposes the fixes.
+      - run: npm audit --audit-level=high --prefix whatsapp-worker
+        continue-on-error: true
       - run: npm run build
       - run: npm run test:integration
+      # WhatsApp through the linked number: the real app with a fake worker, so no message is ever sent.
+      - run: npm run test:whatsapp
       # A list of everything that ships, for tracking vulnerabilities later.
       - run: npm sbom --sbom-format cyclonedx > sbom.json
       - uses: actions/upload-artifact@v4

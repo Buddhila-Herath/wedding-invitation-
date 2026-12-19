@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkGuestCsv, guestKey, MAX_IMPORT_ROWS } from "../lib/guests/import-check.ts";
+import { checkGuestCsv, guestKey, MAX_IMPORT_ROWS } from "../../lib/guests/import-check.ts";
 
 const csv = [
   "Name,Second name / family,Type,Email,Phone",

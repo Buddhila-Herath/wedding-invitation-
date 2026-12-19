@@ -4,17 +4,17 @@ import test from "node:test";
 import {
   cleanStoredContent, cleanStoredStyle, isOpeningId, OPENING_BURSTS, OPENING_EXITS, OPENING_EXPERIENCES, OPENING_IDLE, OPENING_IDS,
   openingDuration, openingFor, REDUCED_MOTION_MS,
-} from "../lib/wedding/openings.ts";
-import { weddingStyleSchema } from "../lib/wedding/style.ts";
-import { weddingPageContentSchema } from "../lib/validations/wedding.ts";
-import { weddingTemplateSchema } from "../lib/validations/template.ts";
-import { DEFAULT_WEDDING_TEMPLATES } from "../lib/wedding/default-templates.ts";
-import { EVENT_TEMPLATES } from "../lib/wedding/event-templates.ts";
-import { DEFAULT_WEDDING_CONTENT, defaultContentFor } from "../lib/wedding/default-content.ts";
-import { EVENT_CATEGORIES, EVENT_TYPE_INFO, fillWording, isEventCategory, isEventType, isWedding, normalizeTemplate, sampleEvent } from "../lib/wedding/events.ts";
+} from "../../lib/wedding/openings.ts";
+import { weddingStyleSchema } from "../../lib/wedding/style.ts";
+import { weddingPageContentSchema } from "../../lib/validations/wedding.ts";
+import { weddingTemplateSchema } from "../../lib/validations/template.ts";
+import { DEFAULT_WEDDING_TEMPLATES } from "../../lib/wedding/default-templates.ts";
+import { EVENT_TEMPLATES } from "../../lib/wedding/event-templates.ts";
+import { DEFAULT_WEDDING_CONTENT, defaultContentFor } from "../../lib/wedding/default-content.ts";
+import { EVENT_CATEGORIES, EVENT_TYPE_INFO, fillWording, isEventCategory, isEventType, isWedding, normalizeTemplate, sampleEvent } from "../../lib/wedding/events.ts";
 
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-const component = readFileSync(new URL("../components/wedding/effects/Opening.tsx", import.meta.url), "utf8");
+const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+const component = readFileSync(new URL("../../components/wedding/effects/Opening.tsx", import.meta.url), "utf8");
 
 const REQUIRED = [
   "scroll-unroll", "petal-bloom", "lantern-glow", "gatefold-open", "bell-ripple", "envelope-open", "candle-reveal", "balloon-pop",

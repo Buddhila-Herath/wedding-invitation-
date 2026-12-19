@@ -336,7 +336,7 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 
 - `db:local` runs a real MongoDB on 127.0.0.1:27017 without installing it (data in `.local-db/`).
 - `test:e2e` also has opt-in runs (cross-browser, performance, Lighthouse, live maps); see `docs/QA-AUDIT.md`.
-- `test:integration` and `test:e2e` need `db:local` running and a fresh `npm run build`. `test:e2e` drives Chromium through the full admin → couple → guest journey (`e2e/journey.spec.ts`).
+- `test:integration` and `test:e2e` need `db:local` running and a fresh `npm run build`. `test:e2e` drives Chromium through the full admin → couple → guest journey (`tests/e2e/journey.spec.ts`).
 
 ## 13. Known limits / notes
 - Photos and songs live in MongoDB (free Atlas tier = 512 MB).
@@ -430,9 +430,9 @@ The "Other / Custom Event" tab (home page and `/templates`) offers three separat
 - A guest's link shows the invitation, RSVP and calendar, countdown, programme, gallery, gifts and wishes in the same design.
 - Admins can pick "Page design" and "Design version" in the template and site style fields.
 - Every non-wedding category now has eight templates.
-- `e2e/layouts.spec.ts` checks all 12 at phone, tablet and desktop width.
+- `tests/e2e/layouts.spec.ts` checks all 12 at phone, tablet and desktop width.
 - The new designs use the owner's editable wording (menu names, headings, descriptions, footer links). Non-wedding previews use drawn sample pictures in `public/images/samples`, chosen by category.
-- `e2e/designs-journey.spec.ts` runs sign-up to guest wish for each design with a real paid account.
+- `tests/e2e/designs-journey.spec.ts` runs sign-up to guest wish for each design with a real paid account.
 
 ## 19. Dashboards, sign-up, email notices and logs
 
@@ -485,12 +485,12 @@ Sign in > **Forgot password?** emails a 6-digit code (15 minutes, 5 tries) and s
 ## 25. Rate limits and accessibility
 
 - **Rate limits** (stored in MongoDB, per address and, where it matters, per link): RSVP 20 per hour per link and 100 per hour per address; wishes 10 per hour per link and 60 per address; reading an invitation 120 per minute; reading wishes 120 per minute. Added now: public site and template reads (`/api/wedding`, `/api/wedding/[slug]`, `/api/templates`, `/api/templates/[id]`) 600 per minute per address. Photos and songs are not limited because they are cached for a year and a page loads many. Over the limit the answer is 429.
-- **Accessibility checks:** `e2e/language-a11y.spec.ts` runs axe-core (WCAG 2 A and AA, serious and critical only) on the home page, template gallery, a template preview, sign-in, the guest invitation in Sinhala and Tamil, every tab of the owner's dashboard and the admin pages. Drawn template thumbnails are decoration hidden from screen readers and are not scanned. Fixed while adding it: muted text colours that were too light (`#81796C` to `#6F675B`, `#777777` to `#666666`, gold text `#A88739` and `#9A7934` to `#80651F`), template card names that did not contain their visible text, "Switch off link for X" button names, and the page language for screen readers.
+- **Accessibility checks:** `tests/e2e/language-a11y.spec.ts` runs axe-core (WCAG 2 A and AA, serious and critical only) on the home page, template gallery, a template preview, sign-in, the guest invitation in Sinhala and Tamil, every tab of the owner's dashboard and the admin pages. Drawn template thumbnails are decoration hidden from screen readers and are not scanned. Fixed while adding it: muted text colours that were too light (`#81796C` to `#6F675B`, `#777777` to `#666666`, gold text `#A88739` and `#9A7934` to `#80651F`), template card names that did not contain their visible text, "Switch off link for X" button names, and the page language for screen readers.
 - The invitation colours an owner picks (accent, text, background) are the owner's choice and are not checked for contrast.
 
 ## 26. Template design, palettes and customising (latest changes)
 
-- **The 12 wedding templates now differ from each other**: their own openings (classic-gold gatefold, rose-garden petal bloom, garden-editorial projector slides, lotus-saffron lantern glow, sage-leaf basket, midnight-blue candle reveal, winter-silver fog wipe, lavender-dream bell ripple, terracotta-boho scroll, plum-blossom envelope; ivory-arch and royal-maroon keep their covers), layouts (magazine, poster, bento, stories), fonts, colours and ornaments. Sites already bought keep their saved design; only new choices see the new defaults. `tests/openings.test.mjs` enforces distinct design signatures.
+- **The 12 wedding templates now differ from each other**: their own openings (classic-gold gatefold, rose-garden petal bloom, garden-editorial projector slides, lotus-saffron lantern glow, sage-leaf basket, midnight-blue candle reveal, winter-silver fog wipe, lavender-dream bell ripple, terracotta-boho scroll, plum-blossom envelope; ivory-arch and royal-maroon keep their covers), layouts (magazine, poster, bento, stories), fonts, colours and ornaments. Sites already bought keep their saved design; only new choices see the new defaults. `tests/unit/openings.test.mjs` enforces distinct design signatures.
 - **No flash of wrong content**: template previews and public wedding pages are read on the server and handed to the page, so the first paint is the real template. A short neutral "Loading…" appears only if the data is not supplied, with a Try again button on failure.
 - **Colour palettes** (`lib/wedding/palettes.ts`, 14 palettes): the editor, shared by admin and customer, shows palette cards (radio group, keyboard and screen-reader friendly, checkmark on the active one, "Template default" reset, live sample) and font cards; the raw colour inputs stay under "Custom colours". Picking a palette never changes the opening.
 - **Unsaved changes**: the customer editor tracks changes, warns before leaving and shows "You have unsaved changes" or "All changes saved. Guests see your latest version." The toast text stays "Your website is saved."
@@ -515,5 +515,5 @@ An alternative to Meta's Cloud API: the admin links one ordinary WhatsApp or Wha
 - **Wording (no approval):** placeholders `{guest}`, `{couple}`, `{event}`, `{link}` (required). Built-in English, Sinhala and Tamil text for invitations and reminders, for weddings and other events (`lib/i18n/whatsapp.ts`). The admin sets a default per language (admin → WhatsApp → Message wording); each couple can write their own in the sending panel ("Edit my WhatsApp message wording"); couple beats admin beats built-in. Saved wording that no longer passes the checks is skipped, so a bad record cannot stop a send. Guest names cannot inject placeholders or control characters.
 - **Statuses:** guests show WhatsApp **queued / sent / failed**. The sending panel shows "N of yours are waiting (about X)" and checks the queue every 10 s while it has messages, refreshing the guest list when something goes out. Hand-sent single links from the guest list are queued too.
 - **API:** admin `GET/POST /api/admin/whatsapp` (status + QR, commands), `GET/PUT /api/admin/whatsapp/templates`; couple `GET/PUT /api/couple/[token]/whatsapp/message`; `GET .../send?queue=1` (cheap queue check, admin and couple). A couple sees only their own queued count; never the whole queue or the sender's number.
-- **Tests:** `tests/whatsapp-web.test.mjs` (wording, safe limits, hours, gaps), `tests/whatsapp-queue.test.mjs` (the worker against a real in-memory MongoDB and a fake WhatsApp), `scripts/test-whatsapp-web.mjs` (`npm run test:whatsapp`: the real app end to end with a fake worker), `e2e/whatsapp-web.spec.ts` (admin page, QR, wording, a couple's journey).
+- **Tests:** `tests/unit/whatsapp-web.test.mjs` (wording, safe limits, hours, gaps), `tests/unit/whatsapp-queue.test.mjs` (the worker against a real in-memory MongoDB and a fake WhatsApp), `tests/integration/test-whatsapp-web.mjs` (`npm run test:whatsapp`: the real app end to end with a fake worker), `tests/e2e/whatsapp-web.spec.ts` (admin page, QR, wording, a couple's journey).
 - **Not built (v1):** a number per couple, incoming replies, delivery/read receipts, a notification when a queue finishes (the open page just updates), Docker/server packaging for the worker.

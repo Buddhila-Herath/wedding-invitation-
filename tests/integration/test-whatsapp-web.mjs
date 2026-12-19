@@ -7,8 +7,8 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import { MongoClient, ObjectId } from "mongodb";
 import mongoose from "mongoose";
-import { loadSettings } from "../whatsapp-worker/pacing.mjs";
-import { processNext } from "../whatsapp-worker/queue.mjs";
+import { loadSettings } from "../../whatsapp-worker/pacing.mjs";
+import { processNext } from "../../whatsapp-worker/queue.mjs";
 
 const sourceUri = process.env.MONGODB_URI;
 if (!sourceUri) throw new Error("Set MONGODB_URI before running integration tests.");

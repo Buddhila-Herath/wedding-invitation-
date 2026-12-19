@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adminMail, coupleMail } from "../lib/mail-messages.ts";
+import { adminMail, coupleMail } from "../../lib/mail-messages.ts";
 
 test("the admin is emailed about receipts and requests only", () => {
   const mail = adminMail({ event: "payment.submitted", data: { couple: "Asha", template: "Gig Poster", eventType: "Party" } });

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createGreeting } from "../lib/guests/greetings.ts";
-import { createInvitationToken, hashInvitationToken } from "../lib/guests/token.ts";
-import { DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
-import { weddingPageContentSchema } from "../lib/validations/wedding.ts";
-import { weddingTemplateSchema } from "../lib/validations/template.ts";
-import { guestWeddingFilter } from "../lib/guests/scope.ts";
+import { createGreeting } from "../../lib/guests/greetings.ts";
+import { createInvitationToken, hashInvitationToken } from "../../lib/guests/token.ts";
+import { DEFAULT_WEDDING_CONTENT } from "../../lib/wedding/default-content.ts";
+import { weddingPageContentSchema } from "../../lib/validations/wedding.ts";
+import { weddingTemplateSchema } from "../../lib/validations/template.ts";
+import { guestWeddingFilter } from "../../lib/guests/scope.ts";
 
 test("creates the expected guest greetings", () => {
   assert.equal(createGreeting({ guestType: "individual", primaryGuestName: "Mahesh" }), "Dear Mahesh,");
@@ -75,10 +75,10 @@ test("legacy wedding guest records stay scoped to the primary site", () => {
 });
 
 test("calendar times, CSV safety, WhatsApp links and photo types", async () => {
-  const { parseTime, icsFile } = await import("../lib/wedding/calendar.ts");
-  const { csvCell } = await import("../lib/guests/csv.ts");
-  const { whatsAppUrl } = await import("../lib/guests/share.ts");
-  const { detectImageType } = await import("../lib/server/image-type.ts");
+  const { parseTime, icsFile } = await import("../../lib/wedding/calendar.ts");
+  const { csvCell } = await import("../../lib/guests/csv.ts");
+  const { whatsAppUrl } = await import("../../lib/guests/share.ts");
+  const { detectImageType } = await import("../../lib/server/image-type.ts");
   assert.deepEqual(parseTime("4:30 PM"), { hours: 16, minutes: 30 });
   assert.deepEqual(parseTime("12 am"), { hours: 0, minutes: 0 });
   assert.equal(parseTime("evening"), null);
@@ -91,7 +91,7 @@ test("calendar times, CSV safety, WhatsApp links and photo types", async () => {
 });
 
 test("venue coordinates are read from links and typed text", async () => {
-  const { pointFromText } = await import("../lib/wedding/location.ts");
+  const { pointFromText } = await import("../../lib/wedding/location.ts");
   const expected = { lat: 6.9271, lng: 79.8612 };
   assert.deepEqual(pointFromText("https://www.google.com/maps/place/X/@6.9271,79.8612,17z"), expected);
   assert.deepEqual(pointFromText("https://maps.google.com/?q=6.9271,79.8612"), expected);
@@ -101,7 +101,7 @@ test("venue coordinates are read from links and typed text", async () => {
 });
 
 test("photo checks explain what is wrong", async () => {
-  const { checkPhotoFile, checkPhotoSize } = await import("../lib/wedding/photo-rules.ts");
+  const { checkPhotoFile, checkPhotoSize } = await import("../../lib/wedding/photo-rules.ts");
   assert.equal(checkPhotoFile({ type: "image/jpeg", size: 1000 }), "");
   assert.match(checkPhotoFile({ type: "image/heic", size: 1000 }), /HEIC/);
   assert.match(checkPhotoFile({ type: "image/png", size: 16 * 1024 * 1024 }), /15 MB/);
@@ -111,7 +111,7 @@ test("photo checks explain what is wrong", async () => {
 });
 
 test("spreadsheet import reads quoted, semicolon and exported files", async () => {
-  const { parseCsv, rowsToGuests } = await import("../lib/guests/import.ts");
+  const { parseCsv, rowsToGuests } = await import("../../lib/guests/import.ts");
   assert.deepEqual(parseCsv('\uFEFFName,Phone\r\n"Perera, Nimal","a ""b"""\r\n\r\n'), [["Name", "Phone"], ["Perera, Nimal", 'a "b"']]);
   assert.deepEqual(parseCsv("Name;Type\nA;couple"), [["Name", "Type"], ["A", "couple"]]);
   const [guest] = rowsToGuests(parseCsv("Phone,Name,Type,Second name / family\n'+94771,Kamal,Couple,Sunethra"));
@@ -120,15 +120,15 @@ test("spreadsheet import reads quoted, semicolon and exported files", async () =
 });
 
 test("every built-in template, including its animation settings, is valid", async () => {
-  const { weddingTemplateSchema } = await import("../lib/validations/template.ts");
-  const { DEFAULT_WEDDING_TEMPLATES: templates } = await import("../lib/wedding/default-templates.ts");
+  const { weddingTemplateSchema } = await import("../../lib/validations/template.ts");
+  const { DEFAULT_WEDDING_TEMPLATES: templates } = await import("../../lib/wedding/default-templates.ts");
   assert.equal(new Set(templates.map((template) => template.id)).size, templates.length);
   for (const template of templates) assert.ok(weddingTemplateSchema.safeParse(template).success, template.id);
   assert.equal(weddingTemplateSchema.safeParse({ ...templates[0], style: { cover: "explode" } }).success, false);
 });
 
 test("authenticator codes match the RFC 6238 test vector and refuse replays", async () => {
-  const { codeAt, matchTotp } = await import("../lib/server/totp.ts");
+  const { codeAt, matchTotp } = await import("../../lib/server/totp.ts");
   const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
   assert.equal(codeAt(secret, 1), "287082");
   const now = 59_000;
@@ -139,7 +139,7 @@ test("authenticator codes match the RFC 6238 test vector and refuse replays", as
 });
 
 test("wedding times and dress codes read and write cleanly", async () => {
-  const { parseTime, formatTime, toClockInput, fromClockInput } = await import("../lib/wedding/time.ts");
+  const { parseTime, formatTime, toClockInput, fromClockInput } = await import("../../lib/wedding/time.ts");
   assert.deepEqual(parseTime("4:30 PM"), { hour: 4, minute: 30, period: "PM" });
   assert.deepEqual(parseTime("16:05"), { hour: 4, minute: 5, period: "PM" });
   assert.deepEqual(parseTime("23"), { hour: 11, minute: 0, period: "PM" });
@@ -150,7 +150,7 @@ test("wedding times and dress codes read and write cleanly", async () => {
   assert.equal(toClockInput({ hour: 4, minute: 30, period: "PM" }), "16:30");
   assert.deepEqual(fromClockInput("00:15"), { hour: 12, minute: 15, period: "AM" });
 
-  const { parseDressCode, formatDressCode } = await import("../lib/wedding/dress-code.ts");
+  const { parseDressCode, formatDressCode } = await import("../../lib/wedding/dress-code.ts");
   const cases = [
     { style: "Formal", custom: "", colors: ["Ivory", "Gold"] },
     { style: "Other", custom: "Garden party", colors: [] },
@@ -163,7 +163,7 @@ test("wedding times and dress codes read and write cleanly", async () => {
 });
 
 test("every free-text wedding field refuses markup", async () => {
-  const { weddingInputSchema } = await import("../lib/validations/wedding.ts");
+  const { weddingInputSchema } = await import("../../lib/validations/wedding.ts");
   const ok = { groomName: "A", brideName: "B", weddingDate: "", weddingTime: "4:00 PM", venueName: "", venueAddress: "", googleMapsUrl: "", dressCode: "Formal · Colours: Ivory", weddingDescription: "Join us!", content: DEFAULT_WEDDING_CONTENT };
   assert.equal(weddingInputSchema.safeParse(ok).success, true);
   for (const field of ["groomName", "brideName", "weddingTime", "venueName", "venueAddress", "dressCode", "weddingDescription"]) {

@@ -4,7 +4,7 @@ Target: OWASP ASVS 5.0 Level 2 for a product that stores customer data. Risk rev
 
 **Status key:** ✅ built and covered by an automated test · 🟡 built, checked by hand or only partly tested · 👤 needs you (hosting, accounts, process) · ⬜ not built (reason given)
 
-Automated tests: `npm test` (unit + static scans, `tests/`), `npm run test:integration` (end-to-end against a throwaway database, `scripts/test-api.mjs`). CI (`.github/workflows/ci.yml`) runs both, plus lint, type check, build, `npm audit`, an SBOM and a secret scan.
+Automated tests: `npm test` (unit + static scans, `tests/unit/`), `npm run test:integration` (end-to-end against a throwaway database, `tests/integration/test-api.mjs`). CI (`.github/workflows/ci.yml`) runs both, plus lint, type check, build, `npm audit`, an SBOM and a secret scan.
 
 ## 1. Frontend and browser
 
@@ -62,7 +62,7 @@ Automated tests: `npm test` (unit + static scans, `tests/`), `npm run test:integ
 | Edge / WAF / DDoS | 👤 | Use your host's managed edge (Vercel, Cloudflare). Address-based limits read `X-Forwarded-For`: only trust it behind a proxy that overwrites it |
 | Production access | 👤 | Named accounts, MFA on GitHub, Atlas, the host and Brevo/Meta; no shared logins |
 | Secrets management | 👤 | Keep secrets in the host's secret store, not in the repo; separate values for production and testing; rotate `MONGODB_URI` password, `BREVO_API_KEY`, `WHATSAPP_TOKEN`, `SESSION_SECRET` if ever exposed. WhatsApp: use a permanent system-user token |
-| Patching | ✅/👤 | `npm audit` fails CI at high severity; Dependabot opens weekly updates; keep Node and the host image current |
+| Patching | ✅/👤 | `npm audit` fails CI at high severity; Dependabot opens weekly updates for the app, `realtime-server/` and `whatsapp-worker/`; keep Node and the host image current. The worker's own audit is reported in CI without blocking (its browser-automation library has findings that need an upstream fix; the worker opens no port and takes no outside input) |
 | Log protection and alerting | 🟡 | Audit lines (`{"audit":true,...}`) go to stdout: send them to your host's log service and add an alert on `outcome:"blocked"`. Assign one person to read alerts |
 
 ## 5. Secure engineering
@@ -71,7 +71,7 @@ Automated tests: `npm test` (unit + static scans, `tests/`), `npm run test:integ
 |---|---|---|
 | Review and branch protection | 👤 | In GitHub: protect `main`, require pull requests and the **CI / verify** check, require review |
 | Dependency, secret and build checks | ✅ | CI: `npm ci` (pinned by lockfile), audit, SBOM artifact, gitleaks |
-| Tenant and revocation tests through the API | ✅ | `scripts/test-api.mjs` sections 3–6 and 15 |
+| Tenant and revocation tests through the API | ✅ | `tests/integration/test-api.mjs` sections 3–6 and 15 |
 | Background jobs | ✅ n/a | None exist |
 | Launch exceptions | 👤 | Keep a list with an owner and an expiry date. Current known exceptions: no phishing-resistant MFA (owner: you; revisit before adding a second admin); bcrypt instead of Argon2id |
 

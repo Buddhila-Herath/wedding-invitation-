@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pdfFromJpeg } from "../lib/wedding/invitation-pdf.ts";
+import { pdfFromJpeg } from "../../lib/wedding/invitation-pdf.ts";
 
 test("the card PDF holds the picture and a correct index of its parts", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);

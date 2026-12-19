@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { summarise } from "../lib/analytics.ts";
+import { summarise } from "../../lib/analytics.ts";
 
 const now = new Date("2027-03-15T06:00:00Z");
 const row = (status, amount, daysAgo, extra = {}) => {

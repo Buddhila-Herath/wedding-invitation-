@@ -8,7 +8,7 @@ Verified on 2026-12-19 (final run after all changes) against a production build 
 | Unit tests (`npm test`) | 92 pass |
 | Type check, lint | clean (3 pre-existing warnings) |
 | Chromium end-to-end (`npx playwright test`) | 140 pass (opt-in performance, Lighthouse and map specs skipped unless enabled) |
-| Firefox, WebKit (Safari engine), iPhone 13, Pixel 7 profiles (`CROSS_BROWSER=1 npx playwright test e2e/cross-browser.spec.ts --project=firefox --project=webkit --project=mobile-safari --project=mobile-chrome`) | 40 pass |
+| Firefox, WebKit (Safari engine), iPhone 13, Pixel 7 profiles (`CROSS_BROWSER=1 npx playwright test tests/e2e/cross-browser.spec.ts --project=firefox --project=webkit --project=mobile-safari --project=mobile-chrome`) | 40 pass |
 | Sinhala, Tamil, long English names on the guest page (visual check of screenshots in WebKit mobile and Firefox) | glyphs shaped correctly, wrapping inside cards |
 
 ## Defects found and fixed
@@ -40,7 +40,7 @@ Every POST/PUT/PATCH/DELETE route checks the request origin, directly or through
 The public pages use a minimal header, admin has its own navigation, and the customer dashboard uses tabs. That is enough today. A full navbar would add little on the landing page and would distract on invitations, previews and the editor, which should stay distraction-free. The most useful future addition is a compact customer area switcher (Guests, Overview, My Invitation Site) that stays visible while scrolling on phones, not a site-wide navbar. Admin does not need a redesign.
 
 ## Performance (lab measurements, 2026-12-19)
-Production build, local server, isolated database, Chromium. Cold load in a fresh browser context, 3 runs per page, median shown. Reproduce with `PERF=1 npx playwright test e2e/perf.spec.ts` (prints `PERF|...` lines). Mobile profile: Pixel 7 viewport, 4x CPU slowdown, Lighthouse "slow 4G" (1.6 Mbps, 150 ms). These are laboratory numbers from one computer, not field data from real visitors, and a local server has almost no network delay, so desktop numbers flatter reality.
+Production build, local server, isolated database, Chromium. Cold load in a fresh browser context, 3 runs per page, median shown. Reproduce with `PERF=1 npx playwright test tests/e2e/perf.spec.ts` (prints `PERF|...` lines). Mobile profile: Pixel 7 viewport, 4x CPU slowdown, Lighthouse "slow 4G" (1.6 Mbps, 150 ms). These are laboratory numbers from one computer, not field data from real visitors, and a local server has almost no network delay, so desktop numbers flatter reality.
 
 | Page | Profile | TTFB | FCP | LCP | CLS | INP | JS (compressed) |
 |---|---|---|---|---|---|---|---|
@@ -67,7 +67,7 @@ Caveats: the numbers above for the other rows are from the first measurement rou
 - The reported Firefox crash could not be reproduced; Firefox passes the cross-browser spec. Maps were later verified live (last section).
 
 ## Lighthouse (production build, throwaway database, signed in where needed)
-Run with `npm i --no-save lighthouse` then `LH=1 npx playwright test e2e/lighthouse.spec.ts` (mobile and desktop for every page below; report JSON in `e2e-results/lighthouse/`).
+Run with `npm i --no-save lighthouse` then `LH=1 npx playwright test tests/e2e/lighthouse.spec.ts` (mobile and desktop for every page below; report JSON in `e2e-results/lighthouse/`).
 Pages: landing, template gallery, two template previews, guest invitation, couple login and register, admin login, terms, buyer dashboard, custom request, and the admin dashboard, payments, requests, templates, sites, security, logs and site detail.
 
 Fixed after the first run:
@@ -84,4 +84,4 @@ Left as is, with reasons:
 ## Classic Gold on a phone, and venue maps
 - Classic Gold preview, throttled phone (4x CPU, slow 4G, median of 3): largest paint 3.3 s -> 2.16 s. The hero photo was preloaded at its largest size (3840 px) as well as at phone size, so two copies fought the scripts for the slow link. The hero image is now marked high priority without the extra preload. Other pages unchanged (Plum Blossom 1.58 s, guest invitation 1.55 s).
 - Tried and dropped: loading below-the-fold sections as separate code (slower, 4.6 s); turning off all font preloading (faster on some pages but it made text shift, CLS 0.03).
-- Maps, checked in a real browser on an unrestricted connection (`MAPS=1 npx playwright test e2e/maps-live.spec.ts`): the Google embed (venue name and address) and the OpenStreetMap embed (pin, or coordinates inside a Google link) both draw a real map with no Content-Security-Policy errors and no blocked requests. The address check redirects inside google.com, which the policy allows. A tester behind a network that blocks google.com or openstreetmap.org will still see an empty box; the Directions link keeps working there.
+- Maps, checked in a real browser on an unrestricted connection (`MAPS=1 npx playwright test tests/e2e/maps-live.spec.ts`): the Google embed (venue name and address) and the OpenStreetMap embed (pin, or coordinates inside a Google link) both draw a real map with no Content-Security-Policy errors and no blocked requests. The address check redirects inside google.com, which the policy allows. A tester behind a network that blocks google.com or openstreetmap.org will still see an empty box; the Directions link keeps working there.

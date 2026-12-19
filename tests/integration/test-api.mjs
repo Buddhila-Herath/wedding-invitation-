@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import net from "node:net";
 import mongoose from "mongoose";
 import sharp from "sharp";
-import { DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
+import { DEFAULT_WEDDING_CONTENT } from "../../lib/wedding/default-content.ts";
 
 const sourceUri = process.env.MONGODB_URI;
 if (!sourceUri) throw new Error("Set MONGODB_URI before running integration tests.");
@@ -114,9 +114,11 @@ const appEnv = {
   BREVO_API_KEY: "test",
   EMAIL_FROM: "sender@example.test",
   EMAIL_DOMAIN_CHECK: "off",
+  // This suite tests Meta's Cloud API path whatever the developer's own .env.local says (the linked-number path has its own suite).
+  WHATSAPP_PROVIDER: "cloud",
   WHATSAPP_TOKEN: "test",
   WHATSAPP_PHONE_NUMBER_ID: "1",
-  NODE_OPTIONS: "--import ./scripts/fake-senders.mjs",
+  NODE_OPTIONS: "--import ./tests/integration/fake-senders.mjs",
   SEND_DAILY_CAP: "6",
   LOGIN_ATTEMPT_LIMIT: "60",
   // Live notifications through our own WebSocket server.
@@ -388,7 +390,7 @@ try {
 
   // ===== Sessions, two-step sign-in, limits, headers and leakage =====
   const { SignJWT } = await import("jose");
-  const { codeAt, currentStep } = await import("../lib/server/totp.ts");
+  const { codeAt, currentStep } = await import("../../lib/server/totp.ts");
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const post = (path, { data, cookie = "", origin = baseUrl, method = "POST" } = {}) => fetch(`${baseUrl}${path}`, {
     method,

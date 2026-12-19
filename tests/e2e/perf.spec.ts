@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { ADMIN, E2E_PORT } from "./env";
 
 /**
- * Lab measurements of Core Web Vitals on a production build. Opt-in: PERF=1 npx playwright test e2e/perf.spec.ts
+ * Lab measurements of Core Web Vitals on a production build. Opt-in: PERF=1 npx playwright test tests/e2e/perf.spec.ts
  * Cold load each time (new browser context), three runs, the median is reported. These are laboratory numbers on this
  * computer, not field data from real visitors.
  */

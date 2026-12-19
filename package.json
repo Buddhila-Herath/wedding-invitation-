@@ -9,8 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:integration": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/test-api.mjs",
+    "test": "node --experimental-strip-types --test tests/unit/*.test.mjs",
+    "test:integration": "node --env-file-if-exists=.env.local --experimental-strip-types tests/integration/test-api.mjs",
     "admin:init": "node --env-file-if-exists=.env.local scripts/create-admin.mjs",
     "templates:migrate": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-template-categories.mjs",
     "wedding:seed:local": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/seed-local-wedding.mjs",
@@ -18,7 +18,7 @@
     "test:e2e": "playwright test",
     "realtime:local": "node --env-file-if-exists=.env.local realtime-server/server.mjs",
     "whatsapp:local": "node --env-file-if-exists=.env.local whatsapp-worker/worker.mjs",
-    "test:whatsapp": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/test-whatsapp-web.mjs",
+    "test:whatsapp": "node --env-file-if-exists=.env.local --experimental-strip-types tests/integration/test-whatsapp-web.mjs",
     "push:keys": "web-push generate-vapid-keys"
   },
   "dependencies": {

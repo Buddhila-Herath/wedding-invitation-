@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scrubReport } from "../lib/monitoring.ts";
+import { scrubReport } from "../../lib/monitoring.ts";
 
 test("error reports carry no guest link, email, phone, headers or body", () => {
   const token = "Ab3_".repeat(11);

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canDecide, canSubmitPayment, coupleLoginSchema, coupleRegisterSchema, paymentRejectSchema, paymentSettingsSchema, startWeddingSchema } from "../lib/validations/couple.ts";
+import { canDecide, canSubmitPayment, coupleLoginSchema, coupleRegisterSchema, paymentRejectSchema, paymentSettingsSchema, startWeddingSchema } from "../../lib/validations/couple.ts";
 import { deflateSync } from "node:zlib";
-import { checkPdf } from "../lib/validations/receipt.ts";
+import { checkPdf } from "../../lib/validations/receipt.ts";
 
 const good = { groomName: "Kasun", brideName: "Nadeesha", email: " Kasun@Example.com ", password: "correct horse 42", confirmPassword: "correct horse 42" };
 

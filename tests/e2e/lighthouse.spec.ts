@@ -6,7 +6,7 @@ import path from "node:path";
 import { ADMIN, E2E_PORT } from "./env";
 
 /**
- * Lighthouse audits of the important pages, signed in where the page needs it. Opt-in: LH=1 npx playwright test e2e/lighthouse.spec.ts
+ * Lighthouse audits of the important pages, signed in where the page needs it. Opt-in: LH=1 npx playwright test tests/e2e/lighthouse.spec.ts
  * Needs `npm i --no-save lighthouse`. Runs against the production build and the throwaway test database.
  * Writes a summary to e2e-results/lighthouse/summary.txt and one JSON report per page.
  */

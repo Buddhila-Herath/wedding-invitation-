@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_ENV, E2E_PORT, REALTIME_ENV, REALTIME_PORT } from "./e2e/env";
+import { E2E_ENV, E2E_PORT, REALTIME_ENV, REALTIME_PORT } from "./tests/e2e/env";
 
 /**
  * Browser tests of the whole user journey, against a production build and an isolated database.
@@ -7,7 +7,7 @@ import { E2E_ENV, E2E_PORT, REALTIME_ENV, REALTIME_PORT } from "./e2e/env";
  * Run: `npm run test:e2e`.
  */
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -15,7 +15,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [["list"], ["html", { open: "never", outputFolder: "e2e-report" }]],
   outputDir: "e2e-results",
-  globalSetup: "./e2e/global-setup.ts",
+  globalSetup: "./tests/e2e/global-setup.ts",
   use: { baseURL: `http://localhost:${E2E_PORT}`, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--mute-audio"] } } },

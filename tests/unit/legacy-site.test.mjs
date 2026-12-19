@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { siteTextFields } from "../lib/wedding/legacy.ts";
-import { weddingInputSchema, withoutEventType } from "../lib/validations/wedding.ts";
-import { DEFAULT_WEDDING_CONTENT } from "../lib/wedding/default-content.ts";
-import { editableSite } from "../lib/wedding/events.ts";
+import { siteTextFields } from "../../lib/wedding/legacy.ts";
+import { weddingInputSchema, withoutEventType } from "../../lib/validations/wedding.ts";
+import { DEFAULT_WEDDING_CONTENT } from "../../lib/wedding/default-content.ts";
+import { editableSite } from "../../lib/wedding/events.ts";
 
 // An organizer site saved before venue/date fields had defaults: those keys are missing entirely.
 const legacy = { id: "w1", slug: "old", templateId: "golden-birthday", eventType: "birthday", eventTitle: "Nimal's 30th", hostName: "Nimal" };

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LANGUAGES, MESSAGES, dateLocale, fill, isTranslated, messagesFor, normalizeLanguage, weekdayNames } from "../lib/i18n/messages.ts";
-import { emailWords } from "../lib/i18n/email.ts";
-import { createGreeting, guestDisplayName, invitationGuestName } from "../lib/guests/greetings.ts";
-import { invitationEmail } from "../lib/guests/invitation-email.ts";
-import { defaultInviteMessage } from "../lib/wedding/events.ts";
-import { VIEW_WINDOW_MS, viewUpdate } from "../lib/guests/views.ts";
-import { engagement } from "../lib/guests/insights.ts";
+import { LANGUAGES, MESSAGES, dateLocale, fill, isTranslated, messagesFor, normalizeLanguage, weekdayNames } from "../../lib/i18n/messages.ts";
+import { emailWords } from "../../lib/i18n/email.ts";
+import { createGreeting, guestDisplayName, invitationGuestName } from "../../lib/guests/greetings.ts";
+import { invitationEmail } from "../../lib/guests/invitation-email.ts";
+import { defaultInviteMessage } from "../../lib/wedding/events.ts";
+import { VIEW_WINDOW_MS, viewUpdate } from "../../lib/guests/views.ts";
+import { engagement } from "../../lib/guests/insights.ts";
 
 test("only English, Sinhala and Tamil exist, and anything else is English", () => {
   assert.deepEqual([...LANGUAGES], ["en", "si", "ta"]);

@@ -73,6 +73,7 @@ if (!executablePath) {
 const userAgent = await browserUserAgent(executablePath);
 console.log(`Browser: ${executablePath}`);
 const sessionDir = process.env.WHATSAPP_SESSION_DIR || fileURLToPath(new URL("./.wwebjs_auth", import.meta.url));
+const cacheDir = fileURLToPath(new URL("./.wwebjs_cache/", import.meta.url));
 const mongo = new MongoClient(uri);
 await mongo.connect();
 const db = mongo.db();
@@ -96,6 +97,8 @@ async function start() {
   await update({ state: "connecting", limits: publishedLimits(settings), heartbeatAt: new Date() }, { qr: 1, qrAt: 1, number: 1 });
   client = new Client({
     authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    // Pinned to this folder: the library's default is relative to wherever the worker was started from.
+    webVersionCache: { type: "local", path: cacheDir },
     userAgent,
     puppeteer: {
       headless: true,

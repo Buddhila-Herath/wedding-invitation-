@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import test from "node:test";
-import manifest from "../app/manifest.ts";
-import { pushMessage } from "../lib/realtime/messages.ts";
-import { isPushEndpoint, pushSubscribeSchema } from "../lib/validations/push.ts";
+import manifest from "../../app/manifest.ts";
+import { pushMessage } from "../../lib/realtime/messages.ts";
+import { isPushEndpoint, pushSubscribeSchema } from "../../lib/validations/push.ts";
 
 test("only real browser push services are accepted as push addresses (no server-side request forgery)", () => {
   for (const good of [

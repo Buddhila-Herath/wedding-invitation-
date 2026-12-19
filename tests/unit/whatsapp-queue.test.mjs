@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import test, { after, before, beforeEach } from "node:test";
 import { MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { loadSettings } from "../whatsapp-worker/pacing.mjs";
-import { processNext, recoverInterrupted } from "../whatsapp-worker/queue.mjs";
+import { loadSettings } from "../../whatsapp-worker/pacing.mjs";
+import { processNext, recoverInterrupted } from "../../whatsapp-worker/queue.mjs";
 
-// A real mongod (the same 7.0 build the project pins elsewhere), so claiming, sorting and updates behave like production.
+// A real mongod, so claiming, sorting and updates behave like production. In CI that is the MongoDB service the job already
+// runs (MONGODB_URI, a throwaway database of our own that is dropped afterwards); elsewhere an in-memory one (same 7.0 build the project pins).
 let server;
 let mongo;
 let db;
@@ -15,12 +17,14 @@ const NOON = new Date("2026-12-19T06:00:00Z");
 const clock = (date = NOON) => ({ now: () => new Date(date), rand: () => 0, sleep: async () => undefined });
 
 before(async () => {
-  server = await MongoMemoryServer.create({ binary: { version: "7.0.24" } });
-  mongo = new MongoClient(server.getUri());
+  const external = process.env.MONGODB_URI;
+  if (!external) server = await MongoMemoryServer.create({ binary: { version: "7.0.24" } });
+  mongo = new MongoClient(external ?? server.getUri());
   await mongo.connect();
-  db = mongo.db("queue_test");
+  db = mongo.db(`queue_test_${randomBytes(6).toString("hex")}`);
 });
 after(async () => {
+  await db?.dropDatabase().catch(() => undefined);
   await mongo?.close();
   await server?.stop();
 });

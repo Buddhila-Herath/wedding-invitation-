@@ -23,7 +23,7 @@ export const E2E_ENV: Record<string, string> = {
   // Each browser journey signs up a fresh organizer, all from one address.
   COUPLE_REGISTER_LIMIT: "60",
   NODE_ENV: "production",
-  // WhatsApp through the linked number. Off until a test pretends the worker is running (e2e/whatsapp-web.spec.ts).
+  // WhatsApp through the linked number. Off until a test pretends the worker is running (tests/e2e/whatsapp-web.spec.ts).
   WHATSAPP_PROVIDER: "web",
   REALTIME_PROVIDER: "ws",
   REALTIME_SERVER_URL: `http://localhost:${REALTIME_PORT}`,

@@ -54,3 +54,5 @@ next-env.d.ts
 /whatsapp-worker/node_modules/
 /whatsapp-worker/.wwebjs_auth/
 /whatsapp-worker/.wwebjs_cache/
+# Created in the current folder by older runs of the worker
+/.wwebjs_cache/

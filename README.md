@@ -24,9 +24,11 @@ lib/
   types.ts              Shared types
 models/                 Mongoose models
 public/                 Static assets
-scripts/                Admin setup, local seed, integration test, dev:all
-tests/                  Unit tests
-e2e/                    Browser tests (Playwright), plus opt-in performance, Lighthouse, map and cross-browser runs
+scripts/                Tools you run yourself: admin setup, local database, local seed, dev:all
+tests/                  All automated tests, in three folders:
+  unit/                 Quick unit tests (npm test)
+  integration/          The whole API against a throwaway database (npm run test:integration, npm run test:whatsapp)
+  e2e/                  Browser tests (Playwright), plus opt-in performance, Lighthouse, map and cross-browser runs
 docs/                   FEATURES, SECURITY, SYSTEM-STORY and QA-AUDIT (latest test and audit results)
 ```
 
@@ -209,10 +211,10 @@ This automates WhatsApp Web, which WhatsApp does not officially allow: use a num
 `npm run test:e2e` runs the full Chromium suite (about 140 tests, 7 minutes) against a production build and a throwaway database. Opt-in extras, all documented in `docs/QA-AUDIT.md`:
 
 ```bash
-CROSS_BROWSER=1 npx playwright test e2e/cross-browser.spec.ts   # Firefox, WebKit, iPhone 13, Pixel 7; Sinhala, Tamil and long names
-PERF=1 npx playwright test e2e/perf.spec.ts                      # Core Web Vitals, desktop and throttled phone
-npm i --no-save lighthouse && LH=1 npx playwright test e2e/lighthouse.spec.ts   # Lighthouse on public, buyer and admin pages
-MAPS=1 npx playwright test e2e/maps-live.spec.ts                 # real Google and OpenStreetMap embeds (needs open internet)
+CROSS_BROWSER=1 npx playwright test tests/e2e/cross-browser.spec.ts   # Firefox, WebKit, iPhone 13, Pixel 7; Sinhala, Tamil and long names
+PERF=1 npx playwright test tests/e2e/perf.spec.ts                      # Core Web Vitals, desktop and throttled phone
+npm i --no-save lighthouse && LH=1 npx playwright test tests/e2e/lighthouse.spec.ts   # Lighthouse on public, buyer and admin pages
+MAPS=1 npx playwright test tests/e2e/maps-live.spec.ts                 # real Google and OpenStreetMap embeds (needs open internet)
 ```
 
 These are laboratory measurements on one computer with emulated devices, not physical phones.

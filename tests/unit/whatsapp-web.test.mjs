@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { builtInWording, chooseWording, cleanAdminWording, renderWhatsAppMessage, wordingProblem } from "../lib/i18n/whatsapp.ts";
-import { between, FLOORS, localDay, lookupGap, loadSettings, nextGap, parseSendHours, publishedLimits, withinSendWindow } from "../whatsapp-worker/pacing.mjs";
+import { builtInWording, chooseWording, cleanAdminWording, renderWhatsAppMessage, wordingProblem } from "../../lib/i18n/whatsapp.ts";
+import { between, FLOORS, localDay, lookupGap, loadSettings, nextGap, parseSendHours, publishedLimits, withinSendWindow } from "../../whatsapp-worker/pacing.mjs";
 
 const wedding = { eventType: "wedding", groomName: "Kasun", brideName: "Nadeesha", language: "en" };
 const guest = { guestType: "individual", primaryGuestName: "Sandun" };

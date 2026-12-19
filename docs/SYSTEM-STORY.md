@@ -492,7 +492,7 @@ On **Wedding sites** each site shows its status (Live, Suspended, Not paid yet, 
 
 ## 21. Behind the scenes: keeping everyone's data safe
 
-**"Can someone change an ID in the address and see another couple's data?"** No, and an automated test tries exactly that (`e2e/access-control.spec.ts`):
+**"Can someone change an ID in the address and see another couple's data?"** No, and an automated test tries exactly that (`tests/e2e/access-control.spec.ts`):
 
 - Couple pages and couple API routes **never take a wedding ID from the address or the request**. They always use the signed-in couple's own wedding (`me`). Putting another wedding's ID in the address, a query string or the request body changes nothing.
 - Guest, wish and receipt lookups always include the owner as well as the ID. Another couple's guest ID simply gives "not found".
@@ -691,8 +691,8 @@ models/      MongoDB collections (section 20)
 proxy.ts     security headers and Content-Security-Policy
 public/sw.js service worker            public/icons/  app icons
 realtime-server/  our WebSocket server (separate package)
-scripts/     local DB, admin setup, icons, integration tests
-tests/       unit tests              e2e/  browser tests
+scripts/     tools: local DB, admin setup, icons, seed
+tests/       unit/ (quick tests), integration/ (API against a test DB), e2e/ (browser tests)
 docs/        FEATURES.md (feature reference), SYSTEM-STORY.md (this story)
 ```
 
