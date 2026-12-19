@@ -107,7 +107,7 @@ export default function Invitation({
     <section
       ref={sectionRef}
       id="invitation"
-      className="relative overflow-hidden bg-[color:var(--w-bg,#FDFBF7)] px-4 py-24 md:px-10 md:py-32"
+      className="relative isolate overflow-hidden [contain:paint] bg-[color:var(--w-bg,#FDFBF7)] px-4 py-24 md:px-10 md:py-32"
     >
       {/* ================= LUXURY PATTERN BACKGROUND ================= */}
       <div
@@ -268,7 +268,7 @@ export default function Invitation({
             <div className="invitation-text mt-6 flex flex-col items-center text-[color:var(--w-text,#4A4036)]">
               {names.length === 2 ? (
                 <>
-                  <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
+                  <h3 className={`max-w-full text-center [overflow-wrap:anywhere] font-(family-name:--font-cormorant) uppercase tracking-[0.15em] ${nameSize(names[0])}`}>
                     {names[0]}
                   </h3>
 
@@ -280,12 +280,12 @@ export default function Invitation({
                     <span className="h-px w-8 bg-[color:var(--w-accent,#D4AF37)]/50" />
                   </div>
 
-                  <h3 className="font-(family-name:--font-cormorant) text-4xl uppercase tracking-[0.15em] sm:text-5xl md:text-6xl">
+                  <h3 className={`max-w-full text-center [overflow-wrap:anywhere] font-(family-name:--font-cormorant) uppercase tracking-[0.15em] ${nameSize(names[1])}`}>
                     {names[1]}
                   </h3>
                 </>
               ) : (
-                <h3 className="font-(family-name:--font-cormorant) text-4xl tracking-[0.08em] sm:text-5xl md:text-6xl">
+                <h3 className={`max-w-full text-center [overflow-wrap:anywhere] font-(family-name:--font-cormorant) tracking-[0.08em] ${nameSize(names[0])}`}>
                   {names[0]}
                 </h3>
               )}
@@ -377,4 +377,9 @@ export default function Invitation({
 
     </section>
   );
+}
+
+/** Long names (a hyphenated surname, a full Sinhala or Tamil name) start smaller on phones so they wrap instead of running off the screen. */
+function nameSize(name: string) {
+  return name.length > 14 ? "text-2xl sm:text-4xl md:text-5xl" : "text-4xl sm:text-5xl md:text-6xl";
 }

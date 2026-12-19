@@ -21,9 +21,11 @@ export default async function WeddingTemplatePreviewPage({ params }: Params) {
   // for anyone but the admin or an account whose site already uses it.
   const template = await findViewableTemplate(id);
   if (!template) notFound();
+  const { ownerCoupleId: _owner, ...shown } = template;
+  void _owner;
   return (
     <Suspense fallback={<TemplatePreviewLoading />}>
-      <WeddingProvider templateSlug={template.id}>
+      <WeddingProvider templateSlug={template.id} initialTemplate={shown}>
         <WeddingSections />
       </WeddingProvider>
     </Suspense>
@@ -31,5 +33,5 @@ export default async function WeddingTemplatePreviewPage({ params }: Params) {
 }
 
 function TemplatePreviewLoading() {
-  return <main className="flex min-h-screen items-center justify-center bg-[#FAF9F6] px-4 text-sm text-[#70695D]">Loading template preview...</main>;
+  return <main className="flex min-h-screen items-center justify-center bg-[#FAF9F6] px-4 text-sm text-[#70695D]">Loading…</main>;
 }

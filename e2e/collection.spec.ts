@@ -188,9 +188,12 @@ test("the device's reduced-motion setting turns every opening into a simple fade
   await page.context().close();
 });
 
-test("wedding templates keep their classic opening screen", async ({ browser }) => {
+test("wedding templates open with their own opening: a registered experience, or the card/curtain/lift cover", async ({ browser }) => {
   const page = await openPage(browser, PHONE);
+  // Classic Gold: gatefold. Royal Maroon keeps its curtain cover, which is not a registered opening.
   await page.goto("/templates/classic-gold");
+  await expect(page.getByTestId("opening")).toBeVisible();
+  await page.goto("/templates/royal-maroon");
   await expect(page.getByRole("dialog", { name: "Invitation cover" })).toBeVisible();
   await expect(page.getByTestId("opening")).toHaveCount(0);
   await page.context().close();

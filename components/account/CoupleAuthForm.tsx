@@ -58,7 +58,12 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
   /** The other form, keeping what this visit is for. */
   const about = useSearchParams().get("for");
   const other = (page: "login" | "register") => {
-    return /^(build|template|website)$/.test(about ?? "") ? `/couple/${page}?for=${about}` : `/couple/${page}`;
+    const params = new URLSearchParams();
+    if (/^(build|template|website)$/.test(about ?? "")) params.set("for", about ?? "");
+    const picked = rememberedTemplate();
+    if (picked) params.set("template", picked);
+    const query = params.toString();
+    return `/couple/${page}${query ? `?${query}` : ""}`;
   };
 
   function keepEmail() {
@@ -94,15 +99,13 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
         : role === "couple" ? { ...account, groomName: form.groomName, brideName: form.brideName }
         : { ...account, organizerName: form.organizerName };
       // A code belongs to one address: changing the email asks for a new one.
-      if (mode === "register" && codeSent === form.email && code.trim()) Object.assign(body, { code: code.trim() });
+      if (mode === "register" && codeSent !== "" && codeSent === form.email && code.trim()) Object.assign(body, { code: code.trim() });
       const response = await fetch(`/api/couple-auth/${mode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
       if (mode === "register" && response.status === 409) return setTaken(true);
       if (!response.ok) return setError(result.error || "Something went wrong. Please try again.");
       if (result.data?.needsCode) { setCode(""); return setCodeSent(form.email); }
-      let template: string | undefined;
-      try { template = sessionStorage.getItem("chosenTemplate") ?? undefined; } catch { template = undefined; }
-      router.replace(nextPath(template));
+      router.replace(nextPath(rememberedTemplate() || undefined));
       router.refresh();
     } catch {
       setError("Unable to reach the server. Please try again.");
@@ -164,7 +167,7 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
               <Link className="mt-3 inline-block rounded-full bg-[#302B22] px-5 py-2 text-white" href={other("login")} onClick={keepEmail}>Sign in to continue</Link>
             </div>
           )}
-          {register && codeSent === form.email && (
+          {register && codeSent !== "" && codeSent === form.email && (
             <div className="rounded-xl border border-[#D9C99E] bg-[#FBF8EF] p-4 text-sm">
               <p role="status">We emailed a 6-digit code to <b className="break-all">{codeSent}</b>. Type it here to finish.</p>
               <label className="mt-3 block font-medium">Verification code<input autoComplete="one-time-code" className="mt-1 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 tracking-[0.4em]" inputMode="numeric" maxLength={6} onChange={(event) => setCode(event.target.value)} required value={code} /></label>

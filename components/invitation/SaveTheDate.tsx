@@ -30,7 +30,7 @@ export default function SaveTheDate({ wedding }: { wedding: PublicInvitation["we
 
   return (
     <div className="mx-auto mt-6 max-w-lg rounded-3xl border border-[color:var(--w-accent,#B89546)]/30 bg-white/70 p-6 text-center shadow-lg sm:p-8">
-      <h2 className="font-(family-name:--font-cormorant) text-3xl">{t.saveTheDate}</h2>
+      <h2 className={`font-(family-name:--font-cormorant) ${dateLocale(wedding.language) === "en" ? "text-2xl" : "text-xl"} sm:text-3xl`}>{t.saveTheDate}</h2>
 
       <div className="mx-auto mt-5 w-32 overflow-hidden rounded-2xl border border-[color:var(--w-accent,#B89546)]/40 shadow-md">
         <p className="bg-[color:var(--w-accent,#B89546)] py-2 text-xs font-semibold uppercase tracking-[0.25em] text-white">{part({ month: "short" })}</p>

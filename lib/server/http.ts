@@ -1,3 +1,4 @@
+import { siteTextFields } from "@/lib/wedding/legacy";
 import { NextResponse } from "next/server";
 import { getAuthenticatedAdmin } from "@/lib/server/auth";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
@@ -73,7 +74,7 @@ export function safeGuest(guest: Record<string, unknown>) {
 
 export function safeWedding(wedding: Record<string, unknown> | null) {
   if (!wedding) return null;
-  const { _id, slug, templateId, groomName, brideName, weddingDate, weddingTime, venueName, venueAddress, googleMapsUrl, venueLatitude, venueLongitude, dressCode, weddingDescription } = wedding;
+  const { _id, slug, templateId, groomName, brideName, venueLatitude, venueLongitude } = wedding;
   const str = (value: unknown) => (typeof value === "string" ? value : "");
   const content = wedding.content == null
     ? DEFAULT_WEDDING_CONTENT
@@ -87,15 +88,9 @@ export function safeWedding(wedding: Record<string, unknown> | null) {
     language: normalizeLanguage(wedding.language),
     groomName: str(groomName),
     brideName: str(brideName),
-    weddingDate,
-    weddingTime,
-    venueName,
-    venueAddress,
-    googleMapsUrl,
+    ...siteTextFields(wedding),
     venueLatitude: typeof venueLatitude === "number" ? venueLatitude : null,
     venueLongitude: typeof venueLongitude === "number" ? venueLongitude : null,
-    dressCode,
-    weddingDescription,
     eventTitle: str(wedding.eventTitle),
     hostName: str(wedding.hostName),
     eventDate: str(wedding.eventDate),

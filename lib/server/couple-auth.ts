@@ -207,10 +207,12 @@ export async function countOwnedWeddings(coupleId: string) {
  * For couple pages: the signed-in couple, or a redirect (renewing an expired token first). Most people who
  * arrive signed out are new, so they get "Create your account", which links to "Sign in".
  */
-export async function requireCouplePage(path: string, customChoice?: string) {
+export async function requireCouplePage(path: string, customChoice?: string, templateId?: string) {
   const couple = await getAuthenticatedCouple();
   if (couple) return couple;
   if (await hasCoupleRefreshCookie()) redirect(`${REFRESH_PATH}/refresh?next=${encodeURIComponent(customChoice ? `${path}?path=${customChoice}` : path)}`);
   // "for" only names the choice in the sign-up page's tab title.
-  redirect(`/couple/register?next=${encodeURIComponent(path)}${customChoice ? `&for=${customChoice}` : ""}`);
+  // A template picked in the gallery (an id only) rides along, so it survives a new tab or blocked storage.
+  const template = templateId && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(templateId) ? `&template=${templateId}` : "";
+  redirect(`/couple/register?next=${encodeURIComponent(path)}${customChoice ? `&for=${customChoice}` : ""}${template}`);
 }

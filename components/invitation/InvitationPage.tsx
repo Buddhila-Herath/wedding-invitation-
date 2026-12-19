@@ -104,7 +104,7 @@ export default function InvitationPage({ token }: { token: string }) {
   // A page design draws the whole invitation itself, around the same guest actions.
   if (invitation.wedding.content.design.style?.layout) {
     return (
-      <main {...designAttributes(invitation.wedding.content.design)} lang={normalizeLanguage(invitation.wedding.language)}>
+      <main {...designAttributes(invitation.wedding.content.design)} className="overflow-x-clip" lang={normalizeLanguage(invitation.wedding.language)}>
         <Effects style={invitation.wedding.content.design.style} names={displayNames(site)} date={site.weddingDate} greeting={invitation.guest.greeting} music={invitation.wedding.content.music.url} language={invitation.wedding.language} />
         <LoadedWeddingProvider wedding={invitation.wedding}>
           <LayoutPage guest={{
@@ -126,7 +126,7 @@ export default function InvitationPage({ token }: { token: string }) {
   return (
     <main
       {...designAttributes(invitation.wedding.content.design)}
-      className="min-h-screen bg-[color:var(--w-bg,#FAF9F6)]"
+      className="min-h-screen overflow-x-clip bg-[color:var(--w-bg,#FAF9F6)]"
       lang={normalizeLanguage(invitation.wedding.language)}
     >
       <Effects

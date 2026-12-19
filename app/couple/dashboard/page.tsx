@@ -18,15 +18,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: pageTitle("Your Dashboard"), robots };
 }
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/couple/dashboard">) {
   return (
     <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] text-sm">Checking your session...</main>}>
-      <Content />
+      <Content searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Content() {
-  await requireCouplePage("/couple/dashboard");
+async function Content({ searchParams }: { searchParams: PageProps<"/couple/dashboard">["searchParams"] }) {
+  const template = (await searchParams).template;
+  await requireCouplePage("/couple/dashboard", undefined, typeof template === "string" ? template : undefined);
   return <CoupleWorkspace />;
 }

@@ -35,7 +35,7 @@ export default function WeddingSections({ beforeFooter }: { beforeFooter?: React
   const wedding = useWedding();
   if (!content.design.style?.layout) return <ClassicSections beforeFooter={beforeFooter} />;
   return (
-    <main>
+    <main className="overflow-x-clip">
       <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} language={wedding?.language} />
       <LayoutPage beforeFooter={beforeFooter} />
     </main>
@@ -71,7 +71,7 @@ function ClassicSections({ beforeFooter }: { beforeFooter?: ReactNode }) {
   const schedule = isShown(content.design, "schedule") && <Schedule key="schedule" schedule={content.schedule} />;
 
   return (
-    <main ref={pageRef} className="relative min-h-screen bg-[color:var(--w-bg,#FAF9F6)]">
+    <main ref={pageRef} className="relative min-h-screen overflow-x-clip bg-[color:var(--w-bg,#FAF9F6)]">
       <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} language={wedding?.language} />
       <Navbar />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-screen">

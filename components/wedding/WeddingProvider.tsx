@@ -44,7 +44,7 @@ function sampleExtras(content: WeddingPageContent, photos: string[]): Partial<We
 /** Sample details a template preview shows: a couple for weddings, a birthday-style event otherwise. */
 function previewSample(template: WeddingTemplateDefinition) {
   if (isWedding(template)) {
-    return { groomName: "Alex", brideName: "Jordan", weddingDate: "2027-06-15", weddingTime: "4:00 PM", venueName: "The Garden Pavilion", venueAddress: "Sample venue for preview" };
+    return { groomName: "Alex", brideName: "Jordan", weddingDate: "2027-06-15", weddingTime: "4:00 PM", venueName: "The Garden Pavilion", venueAddress: "Sample venue for preview", dressCode: "Elegant formal" };
   }
   return {
     eventType: template.eventType,
@@ -58,6 +58,7 @@ function previewSample(template: WeddingTemplateDefinition) {
     eventTime: "7:00 PM",
     venueName: "The Grand Hall",
     venueAddress: "Sample venue for preview",
+    dressCode: "Smart casual",
   };
 }
 
@@ -65,15 +66,24 @@ export default function WeddingProvider({
   children,
   weddingSlug,
   templateSlug,
+  initialTemplate,
+  initialWedding,
 }: {
   children: ReactNode;
   weddingSlug?: string;
   templateSlug?: string;
+  /** Resolved on the server, so the first paint is already the right design: no default-invitation flash. */
+  initialTemplate?: WeddingTemplateDefinition | null;
+  initialWedding?: WeddingInfo | null;
 }) {
-  const [wedding, setWedding] = useState<WeddingInfo | null>(null);
-  const [template, setTemplate] = useState<WeddingTemplateDefinition | null>(null);
+  const [wedding, setWedding] = useState<WeddingInfo | null>(initialWedding ?? null);
+  const [template, setTemplate] = useState<WeddingTemplateDefinition | null>(initialTemplate ?? null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // Already supplied by the server for this exact slug: nothing to fetch.
+    if ((templateSlug && template?.id === templateSlug) || (weddingSlug && wedding)) return;
     const controller = new AbortController();
     const fetchData = async () => {
       try {
@@ -105,13 +115,16 @@ export default function WeddingProvider({
       } catch (error: unknown) {
         if (error instanceof Error && error.name === "AbortError") return;
         console.error("Loading wedding or template information failed:", error);
+        setFailed(true);
       }
     };
 
     void fetchData();
 
     return () => controller.abort();
-  }, [templateSlug, weddingSlug]);
+    // `template`/`wedding` are deliberately omitted: they are results of this fetch, not inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateSlug, weddingSlug, attempt]);
 
   const content = template
     ? {
@@ -130,11 +143,27 @@ export default function WeddingProvider({
   const loaded = wedding ?? (template ? {
     ...previewSample(template),
     googleMapsUrl: "",
-    dressCode: "",
     weddingDescription: "",
     content,
   } as WeddingInfo : null);
   const value = loaded ? forDisplay(loaded) : null;
+
+  // Until the real data is here, show one neutral surface instead of the generic default invitation
+  // (which used to flash "wedding date to be announced" before the chosen design appeared).
+  if (!loaded) {
+    return (
+      <main aria-busy={!failed} className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#FAF9F6] px-4 text-sm text-[#70695D]">
+        {failed ? (
+          <>
+            <p role="alert">We couldn&apos;t load this invitation.</p>
+            <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }} className="rounded-full border border-[#C9A24A] px-5 py-2 font-semibold text-[#6F5712] hover:bg-[#FFF8E1]">Try again</button>
+          </>
+        ) : (
+          <p role="status">Loading…</p>
+        )}
+      </main>
+    );
+  }
 
   return (
     <WeddingContext.Provider value={value}>

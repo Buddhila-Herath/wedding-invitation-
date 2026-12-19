@@ -21,9 +21,15 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "styleTag": "Classic",
     "style": {
       "ornament": "deco",
-      "cover": "card",
+      "opening": "gatefold-open",
       "particles": "sparkles",
-      "heroLayout": "classic"
+      "heroLayout": "classic",
+      "headingFont": "playfair",
+      "scriptFont": "great-vibes",
+      "accentColor": "#b8923a",
+      "backgroundColor": "#fbf6ea",
+      "textColor": "#2e2718",
+      "photoMotion": "zoom"
     }
   },
   {
@@ -45,9 +51,15 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "styleTag": "Floral",
     "style": {
       "ornament": "floral",
-      "cover": "card",
+      "opening": "petal-bloom",
       "particles": "petals",
-      "heroLayout": "photos"
+      "heroLayout": "photos",
+      "headingFont": "lora",
+      "scriptFont": "great-vibes",
+      "accentColor": "#c0506d",
+      "backgroundColor": "#fff4f5",
+      "textColor": "#4a2230",
+      "photoMotion": "float"
     }
   },
   {
@@ -68,8 +80,17 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "price": 8000,
     "styleTag": "Minimal",
     "style": {
-      "ornament": "leaves",
-      "heroLayout": "classic"
+      "layout": "magazine",
+      "variant": "a",
+      "opening": "projector-slides",
+      "ornament": "none",
+      "headingFont": "cormorant",
+      "bodyFont": "montserrat",
+      "accentColor": "#4f6b4a",
+      "backgroundColor": "#f6f5ef",
+      "textColor": "#22261f",
+      "photoMotion": "reveal",
+      "scrollMotion": "on"
     }
   },
   {
@@ -121,7 +142,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
       "textColor": "#4a2c12",
       "headingFont": "lora",
       "ornament": "lotus",
-      "cover": "curtain",
+      "opening": "lantern-glow",
       "particles": "petals",
       "photoMotion": "zoom",
       "heroLayout": "frame"
@@ -175,13 +196,14 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "styleTag": "Nature",
     "style": {
       "accentColor": "#5f7d5a",
-      "backgroundColor": "#f5f7ef",
-      "textColor": "#26321f",
+      "backgroundColor": "#f4f7ef",
+      "textColor": "#26301f",
       "headingFont": "cormorant",
+      "scriptFont": "dancing",
       "ornament": "leaves",
-      "cover": "card",
+      "opening": "basket-open",
       "particles": "leaves",
-      "photoMotion": "reveal",
+      "photoMotion": "float",
       "heroLayout": "photos"
     }
   },
@@ -202,15 +224,16 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "price": 8000,
     "styleTag": "Modern",
     "style": {
-      "accentColor": "#1f3a6e",
-      "backgroundColor": "#f2f5fb",
-      "textColor": "#141f38",
-      "headingFont": "playfair",
-      "bodyFont": "poppins",
-      "ornament": "deco",
-      "cover": "lift",
-      "photoMotion": "zoom",
-      "heroLayout": "envelope"
+      "layout": "poster",
+      "variant": "b",
+      "accentColor": "#c9a95c",
+      "backgroundColor": "#0f1b36",
+      "textColor": "#eef1f8",
+      "headingFont": "montserrat",
+      "ornament": "stars",
+      "opening": "candle-reveal",
+      "particles": "sparkles",
+      "photoMotion": "zoom"
     }
   },
   {
@@ -232,10 +255,12 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "styleTag": "Modern",
     "style": {
       "accentColor": "#5b7488",
-      "backgroundColor": "#f4f7f9",
-      "textColor": "#22303a",
-      "ornament": "arch",
-      "cover": "card",
+      "backgroundColor": "#f3f6f9",
+      "textColor": "#1f2a33",
+      "headingFont": "poppins",
+      "bodyFont": "montserrat",
+      "ornament": "frame",
+      "opening": "fog-wipe",
       "particles": "snow",
       "photoMotion": "reveal",
       "heroLayout": "frame"
@@ -259,13 +284,13 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "price": 8000,
     "styleTag": "Floral",
     "style": {
-      "accentColor": "#7a5ea8",
-      "backgroundColor": "#f8f5fc",
-      "textColor": "#2f2540",
+                  "accentColor": "#7a5ea8",
+      "backgroundColor": "#f7f3fc",
+      "textColor": "#33264a",
       "headingFont": "lora",
       "scriptFont": "dancing",
       "ornament": "floral",
-      "cover": "lift",
+      "opening": "bell-ripple",
       "particles": "petals",
       "photoMotion": "float",
       "heroLayout": "envelope"
@@ -289,15 +314,17 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "price": 8000,
     "styleTag": "Nature",
     "style": {
+      "layout": "bento",
+      "variant": "a",
       "accentColor": "#a8553a",
-      "backgroundColor": "#faf1e8",
-      "textColor": "#432a1f",
+      "backgroundColor": "#fbf1e8",
+      "textColor": "#42251a",
       "headingFont": "lora",
+      "scriptFont": "dancing",
       "ornament": "leaves",
-      "cover": "card",
+      "opening": "scroll-unroll",
       "particles": "leaves",
-      "photoMotion": "float",
-      "heroLayout": "photos"
+      "photoMotion": "reveal"
     }
   },
   {
@@ -317,12 +344,14 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "price": 8000,
     "styleTag": "Romantic",
     "style": {
-      "accentColor": "#5b4262",
-      "backgroundColor": "#fbf8fb",
-      "textColor": "#342a36",
+      "layout": "stories",
+      "variant": "a",
+      "accentColor": "#a24d7d",
+      "backgroundColor": "#1e1424",
+      "textColor": "#f6eaf2",
       "headingFont": "cormorant",
       "scriptFont": "great-vibes",
-      "cover": "card",
+      "opening": "envelope-open",
       "particles": "petals",
       "photoMotion": "zoom",
       "heroLayout": "cover"

@@ -298,3 +298,8 @@ body {
 :lang(ta) :is([class*="family-name:--font-great-vibes"], .lo-s, .font-script) { font-family: var(--font-great-vibes), var(--face-tamil-serif), serif; }
 /* Letter-spacing breaks the joined letters of Sinhala and Tamil, so those languages never use it. */
 :lang(si) :is(p, h1, h2, h3, li, label, span, button, a), :lang(ta) :is(p, h1, h2, h3, li, label, span, button, a) { letter-spacing: normal; }
+
+/* A long unbroken word (a Tamil or Sinhala phrase, a hyphenated surname) wraps inside its card instead of running past the edge. */
+[data-wedding-template] :is(h1, h2, h3, h4, p, a, li, label, button) {
+  overflow-wrap: break-word;
+}

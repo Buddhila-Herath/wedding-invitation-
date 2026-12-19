@@ -113,7 +113,7 @@ test("the catalog: eight templates in every non-wedding category, all valid", ()
 });
 
 test("the 12 page designs are all different, and no earlier template uses one", () => {
-  const designed = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.style?.layout);
+  const designed = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.style?.layout && template.category !== "wedding");
   assert.equal(designed.length, 12);
   assert.equal(new Set(designed.map((template) => `${template.style.layout}-${template.style.variant}`)).size, 12);
   for (const template of designed) assert.equal(template.sections.length, 6, template.id);
@@ -123,10 +123,14 @@ test("the 12 wedding templates keep their designs, cost LKR 8,000, and Golden Bi
   const weddings = DEFAULT_WEDDING_TEMPLATES.filter((template) => template.category === "wedding");
   assert.equal(weddings.length, 12);
   for (const template of weddings) {
-    assert.equal(template.style?.opening, undefined, template.id);
     // Sold at LKR 8,000 by default; never free unless the admin deliberately saves 0.
     assert.equal(template.price, 8000, template.id);
   }
+  // Differentiation: no two wedding templates share a design signature, and most have their own opening.
+  const signature = (template) => JSON.stringify([template.style.layout, template.style.variant, template.style.opening ?? template.style.cover, template.style.heroLayout, template.style.ornament, template.style.particles]);
+  assert.equal(new Set(weddings.map(signature)).size, 12, "every wedding template has a distinct design signature");
+  assert.ok(new Set(weddings.map((template) => template.style.opening ?? `cover:${template.style.cover}`)).size >= 11, "openings are not shared");
+  assert.ok(new Set(weddings.map((template) => template.style.headingFont)).size >= 4, "typography varies");
   const golden = DEFAULT_WEDDING_TEMPLATES.find((template) => template.id === "golden-birthday");
   assert.deepEqual(golden.style, { accentColor: "#c8942c", backgroundColor: "#fffaf0", textColor: "#3a2c14", ornament: "deco", cover: "lift", particles: "sparkles", heroLayout: "frame" });
   assert.equal(golden.price, 8000);
