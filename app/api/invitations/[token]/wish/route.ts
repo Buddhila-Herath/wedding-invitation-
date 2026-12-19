@@ -8,6 +8,7 @@ import { allowFor, allowRequest } from "@/lib/server/rate-limit";
 
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
+import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
 import Wish from "@/models/Wish";
 import { notifyCouple } from "@/lib/server/notify";
 import { guestDisplayName } from "@/lib/guests/greetings";
@@ -31,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const guest = await Guest.findOne({ invitationTokenHash: hashInvitationToken(token), invitationStatus: "active" }).lean();
     if (!guest) return jsonError("Invitation not found.", 404);
     const weddingId = guest.weddingId ?? "primary";
-    const wedding = safeWedding(await Wedding.findById(weddingId).lean());
+    const wedding = safeWedding(await Wedding.findOne({ _id: weddingId, ...PUBLIC_WEDDING }).lean());
     if (!wedding?.content.wishes.enabled) return jsonError("Wishes are not open for this invitation.", 403);
 
     const name = guestDisplayName(guest);

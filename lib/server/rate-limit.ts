@@ -46,10 +46,16 @@ export async function allowLoginAttempt(email: string, address: string) {
   return results.every(Boolean);
 }
 
-/** The caller's address. Behind a proxy, make sure it overwrites X-Forwarded-For rather than appending to it. */
+/**
+ * The caller's address. Each proxy in front of the app appends the address it saw to X-Forwarded-For, so the
+ * leftmost entries are whatever the client claimed. Count back from the right past the proxies you run
+ * (TRUSTED_PROXY_HOPS, default 1) and take that entry, which a client cannot forge.
+ */
 export async function clientAddress() {
   const list = await headers();
-  return list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip")?.trim() || "unknown";
+  const hops = Math.min(10, Math.max(1, Math.trunc(Number(process.env.TRUSTED_PROXY_HOPS)) || 1));
+  const chain = (list.get("x-forwarded-for") ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+  return chain[Math.max(0, chain.length - hops)] || list.get("x-real-ip")?.trim() || "unknown";
 }
 
 /** For public endpoints: false means this caller (and optional extra key such as a link) has done too much. */

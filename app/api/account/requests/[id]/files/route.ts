@@ -6,6 +6,7 @@ import { prepareReceipt, RECEIPT_MAX_BYTES, saveReceipt } from "@/lib/server/pay
 import { allowRequest } from "@/lib/server/rate-limit";
 import { MAX_REQUEST_FILES } from "@/lib/wedding/requests";
 import CustomRequest from "@/models/CustomRequest";
+import Receipt from "@/models/Receipt";
 
 /** A reference image or PDF for the owner's request (raw file body), kept private like a receipt. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +24,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!upload) return jsonError("Choose a file smaller than 4 MB.", 413);
     const file = await prepareReceipt(upload);
     if ("error" in file) return jsonError("Upload a JPG, PNG, WebP or PDF file.", 415);
-    await CustomRequest.updateOne(room, { $push: { files: await saveReceipt(couple._id, file) } });
+    const fileId = await saveReceipt(couple._id, file);
+    let attached = false;
+    try {
+      attached = (await CustomRequest.updateOne(room, { $push: { files: fileId } })).modifiedCount === 1;
+    } finally {
+      // Another upload took the last place first, the request is gone, or the write failed: keep no file nothing points to.
+      if (!attached) await Receipt.deleteOne({ _id: fileId, coupleId: couple._id }).catch(() => undefined);
+    }
+    if (!attached) return jsonError("The request is gone or already has its files.", 409);
     return NextResponse.json({ success: true, data: null }, { status: 201 });
   } catch (error) {
     console.error("Uploading a request file failed:", error);
