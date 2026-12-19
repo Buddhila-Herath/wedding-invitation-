@@ -16,6 +16,7 @@ import { designAttributes } from "@/lib/wedding/style";
 import { isShown } from "@/lib/wedding/visibility";
 import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
 import { displayNames, forDisplay } from "@/lib/wedding/events";
+import { normalizeLanguage } from "@/lib/i18n/messages";
 
 export default function InvitationPage({ token }: { token: string }) {
   const [invitation, setInvitation] = useState<PublicInvitation | null>(null);
@@ -85,7 +86,7 @@ export default function InvitationPage({ token }: { token: string }) {
           <h1 className="mt-5 font-(family-name:--font-cormorant) text-5xl text-[color:var(--w-text,#222222)]">
             {neutral.title}
           </h1>
-          <p className="mt-5 font-(family-name:--font-montserrat) text-sm leading-7 text-[color:var(--w-muted,#777777)]">
+          <p className="mt-5 font-(family-name:--font-montserrat) text-sm leading-7 text-[color:var(--w-muted,#666666)]">
             {neutral.message}
           </p>
           <Link href="/" className="mt-8 inline-block font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.2em] text-[color:var(--w-accent,#8C7355)] underline underline-offset-4">
@@ -103,8 +104,8 @@ export default function InvitationPage({ token }: { token: string }) {
   // A page design draws the whole invitation itself, around the same guest actions.
   if (invitation.wedding.content.design.style?.layout) {
     return (
-      <main {...designAttributes(invitation.wedding.content.design)}>
-        <Effects style={invitation.wedding.content.design.style} names={displayNames(site)} date={site.weddingDate} greeting={invitation.guest.greeting} music={invitation.wedding.content.music.url} />
+      <main {...designAttributes(invitation.wedding.content.design)} lang={normalizeLanguage(invitation.wedding.language)}>
+        <Effects style={invitation.wedding.content.design.style} names={displayNames(site)} date={site.weddingDate} greeting={invitation.guest.greeting} music={invitation.wedding.content.music.url} language={invitation.wedding.language} />
         <LoadedWeddingProvider wedding={invitation.wedding}>
           <LayoutPage guest={{
             token,
@@ -113,7 +114,7 @@ export default function InvitationPage({ token }: { token: string }) {
             actions: (
               <>
                 <GuestActions invitation={invitation} token={token} />
-                {site.weddingDate && <div className="px-5 pt-10"><MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} /></div>}
+                {site.weddingDate && <div className="px-5 pt-10"><MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} language={invitation.wedding.language} /></div>}
               </>
             ),
           }} />
@@ -126,6 +127,7 @@ export default function InvitationPage({ token }: { token: string }) {
     <main
       {...designAttributes(invitation.wedding.content.design)}
       className="min-h-screen bg-[color:var(--w-bg,#FAF9F6)]"
+      lang={normalizeLanguage(invitation.wedding.language)}
     >
       <Effects
         style={invitation.wedding.content.design.style}
@@ -133,6 +135,7 @@ export default function InvitationPage({ token }: { token: string }) {
         date={site.weddingDate}
         greeting={invitation.guest.greeting}
         music={invitation.wedding.content.music.url}
+        language={invitation.wedding.language}
       />
       {heroLayout && heroLayout !== "classic" && (
         <LoadedWeddingProvider wedding={invitation.wedding}>
@@ -143,13 +146,13 @@ export default function InvitationPage({ token }: { token: string }) {
       <GuestActions invitation={invitation} token={token} />
       {site.weddingDate && (
         <div className="px-5 pt-14">
-          <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} />
+          <MonthCalendar date={new Date(`${site.weddingDate}T00:00:00`)} language={invitation.wedding.language} />
         </div>
       )}
       {isShown(invitation.wedding.content.design, "schedule") && <Schedule schedule={invitation.wedding.content.schedule} />}
       {isShown(invitation.wedding.content.design, "gallery") && <Gallery title={invitation.wedding.content.gallery.title} photos={invitation.wedding.content.gallery.photos} />}
-      {isShown(invitation.wedding.content.design, "gift") && <Gift gift={invitation.wedding.content.gift} />}
-      <Wishes wishes={invitation.wedding.content.wishes} weddingId={invitation.wedding.id} token={token} />
+      {isShown(invitation.wedding.content.design, "gift") && <Gift gift={invitation.wedding.content.gift} language={invitation.wedding.language} />}
+      <Wishes wishes={invitation.wedding.content.wishes} weddingId={invitation.wedding.id} token={token} language={invitation.wedding.language} />
     </main>
   );
 }

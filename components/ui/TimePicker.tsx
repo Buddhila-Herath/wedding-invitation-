@@ -42,7 +42,7 @@ export default function TimePicker({ value, onChange, label }: Props) {
   return (
     <div>
       <div className="relative mt-2 flex flex-wrap items-center gap-2">
-        <button aria-label={`${label}: open the clock`} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] text-[#9A7934] hover:bg-[#F2EBD9]" onClick={openClock} title="Pick from a clock" type="button">
+        <button aria-label={`${label}: open the clock`} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] text-[#80651F] hover:bg-[#F2EBD9]" onClick={openClock} title="Pick from a clock" type="button">
           <Clock aria-hidden="true" size={18} />
         </button>
         <input aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-11 w-11 opacity-0" onChange={(event) => { const next = fromClockInput(event.target.value); if (next) onChange(formatTime(next)); }} ref={clock} step={300} tabIndex={-1} type="time" value={time ? toClockInput(time) : ""} />
@@ -60,9 +60,9 @@ export default function TimePicker({ value, onChange, label }: Props) {
           <option value="AM">AM</option>
           <option value="PM">PM</option>
         </select>
-        {value && <button aria-label={`${label}: clear`} className="flex h-9 w-9 items-center justify-center rounded-full text-[#81796C] hover:bg-[#F2EBD9]" onClick={() => onChange("")} title="Clear" type="button"><X aria-hidden="true" size={16} /></button>}
+        {value && <button aria-label={`${label}: clear`} className="flex h-9 w-9 items-center justify-center rounded-full text-[#6F675B] hover:bg-[#F2EBD9]" onClick={() => onChange("")} title="Clear" type="button"><X aria-hidden="true" size={16} /></button>}
       </div>
-      {legacy && <p className="mt-1 text-xs font-normal text-[#81796C]">Currently shown as “{legacy}”. Pick a time above to replace it.</p>}
+      {legacy && <p className="mt-1 text-xs font-normal text-[#6F675B]">Currently shown as “{legacy}”. Pick a time above to replace it.</p>}
     </div>
   );
 }

@@ -101,7 +101,7 @@ test("the couple switches a guest's link off and on, and the guest sees the diff
   await guest.goto(guestLink);
   await expect(guest.getByText("Dear Kumari,").first()).toBeVisible();
 
-  await couple.getByRole("button", { name: "Switch off Kumari's link" }).click();
+  await couple.getByRole("button", { name: "Switch off link for Kumari" }).click();
   await couple.getByRole("alertdialog").getByRole("button", { name: "Switch off" }).click();
   await expect(couple.getByText("The link is switched off.")).toBeVisible();
   await expect(couple.getByText("Invitation switched off")).toBeVisible();
@@ -110,7 +110,7 @@ test("the couple switches a guest's link off and on, and the guest sees the diff
   await guest.goto(guestLink);
   await expect(guest.getByText("Dear Kumari,")).toHaveCount(0);
 
-  await couple.getByRole("button", { name: "Switch on Kumari's link" }).click();
+  await couple.getByRole("button", { name: "Switch on link for Kumari" }).click();
   await expect(couple.getByText("The link works again.")).toBeVisible();
   await guest.goto(guestLink);
   await expect(guest.getByText("Dear Kumari,").first()).toBeVisible();

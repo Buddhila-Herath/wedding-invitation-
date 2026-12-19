@@ -282,3 +282,19 @@ body {
     cursor: not-allowed;
   }
 }
+
+/*
+ * Invitations in Sinhala or Tamil (lang="si" / lang="ta" on the invitation). The design keeps its own
+ * Latin fonts; Sinhala or Tamil letters, which those fonts do not have, come from the Noto fonts next.
+ * :where() keeps the base rule weaker than any font the page sets itself.
+ */
+:where(:lang(si):not(html)) { font-family: var(--font-geist-sans), var(--face-sinhala), sans-serif; }
+:where(:lang(ta):not(html)) { font-family: var(--font-geist-sans), var(--face-tamil), sans-serif; }
+:lang(si) :is([class*="family-name:--font-montserrat"], .lo-b, .font-body) { font-family: var(--font-montserrat), var(--face-sinhala), sans-serif; }
+:lang(si) :is([class*="family-name:--font-cormorant"], .lo-h, .font-heading) { font-family: var(--font-cormorant), var(--face-sinhala-serif), serif; }
+:lang(si) :is([class*="family-name:--font-great-vibes"], .lo-s, .font-script) { font-family: var(--font-great-vibes), var(--face-sinhala-serif), serif; }
+:lang(ta) :is([class*="family-name:--font-montserrat"], .lo-b, .font-body) { font-family: var(--font-montserrat), var(--face-tamil), sans-serif; }
+:lang(ta) :is([class*="family-name:--font-cormorant"], .lo-h, .font-heading) { font-family: var(--font-cormorant), var(--face-tamil-serif), serif; }
+:lang(ta) :is([class*="family-name:--font-great-vibes"], .lo-s, .font-script) { font-family: var(--font-great-vibes), var(--face-tamil-serif), serif; }
+/* Letter-spacing breaks the joined letters of Sinhala and Tamil, so those languages never use it. */
+:lang(si) :is(p, h1, h2, h3, li, label, span, button, a), :lang(ta) :is(p, h1, h2, h3, li, label, span, button, a) { letter-spacing: normal; }

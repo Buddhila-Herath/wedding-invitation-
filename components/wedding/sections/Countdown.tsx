@@ -8,6 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import { displayNames } from "@/lib/wedding/events";
+import { dateLocale, messagesFor } from "@/lib/i18n/messages";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -119,11 +120,14 @@ export default function Countdown() {
     { scope: sectionRef, dependencies: [animationsEnabled], revertOnUpdate: true }
   );
 
+  // The standard English unit names follow the invitation's language; wording the owner wrote is kept.
+  const t = messagesFor(wedding?.language);
+  const unit = (label: string, standard: string, translated: string) => (label === standard ? translated : label);
   const countdownItems = [
-    { label: content.countdown.daysLabel, value: timeLeft?.days ?? 0 },
-    { label: content.countdown.hoursLabel, value: timeLeft?.hours ?? 0 },
-    { label: content.countdown.minutesLabel, value: timeLeft?.minutes ?? 0 },
-    { label: content.countdown.secondsLabel, value: timeLeft?.seconds ?? 0 },
+    { label: unit(content.countdown.daysLabel, "Days", t.days), value: timeLeft?.days ?? 0 },
+    { label: unit(content.countdown.hoursLabel, "Hours", t.hours), value: timeLeft?.hours ?? 0 },
+    { label: unit(content.countdown.minutesLabel, "Minutes", t.minutes), value: timeLeft?.minutes ?? 0 },
+    { label: unit(content.countdown.secondsLabel, "Seconds", t.seconds), value: timeLeft?.seconds ?? 0 },
   ];
 
   const isWeddingDay = timeLeft !== null && timeLeft.days === 0 && timeLeft.hours === 0 && timeLeft.minutes === 0 && timeLeft.seconds === 0;
@@ -190,14 +194,14 @@ export default function Countdown() {
             {content.countdown.accentTitle}
           </h2>
 
-          <p className="mx-auto mt-6 max-w-lg font-(family-name:--font-montserrat) text-xs font-light leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+          <p className="mx-auto mt-6 max-w-lg font-(family-name:--font-montserrat) text-xs font-light leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
             {content.countdown.description}
           </p>
         </div>
 
         {weddingDateValue && (
           <div className="mt-14">
-            <MonthCalendar date={weddingDateValue} />
+            <MonthCalendar date={weddingDateValue} language={wedding?.language} />
           </div>
         )}
 
@@ -226,7 +230,7 @@ export default function Countdown() {
               <Diamond size={10} fill="currentColor" />
               <span className="font-(family-name:--font-montserrat) text-[9px] font-medium uppercase tracking-[0.3em]">
                 {weddingDateValue
-                  ? weddingDateValue.toLocaleDateString("en", {
+                  ? weddingDateValue.toLocaleDateString(dateLocale(wedding?.language), {
                       weekday: "long",
                       month: "long",
                       day: "numeric",
@@ -273,7 +277,7 @@ export default function Countdown() {
               <p className="font-(family-name:--font-great-vibes) text-5xl text-[color:var(--w-accent,#B79A50)] md:text-7xl">
                 {content.countdown.weddingDayMessage}
               </p>
-              <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] font-semibold tracking-[0.4em] text-[color:var(--w-muted,#777777)]">
+              <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] font-semibold tracking-[0.4em] text-[color:var(--w-muted,#666666)]">
                 {content.countdown.weddingDayCaption}
               </p>
             </div>
@@ -291,7 +295,7 @@ export default function Countdown() {
 
               <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[#999999]">
                 {wedding?.weddingDate
-                  ? `${displayNames(wedding).join(" & ")} · ${new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })}`
+                  ? `${displayNames(wedding).join(" & ")} · ${new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString(dateLocale(wedding?.language), { day: "numeric", month: "long", year: "numeric" })}`
                   : content.countdown.dateAnnouncementFallback}
               </p>
             </div>

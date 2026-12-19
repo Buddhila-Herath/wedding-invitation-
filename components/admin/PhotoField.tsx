@@ -76,7 +76,7 @@ export default function PhotoField({ id, label, value, onChange }: { id: string;
           <input accept="image/jpeg,image/png,image/webp" aria-label={`Upload ${label}`} className="sr-only" disabled={busy} onChange={upload} type="file" />
         </label>
       </div>
-      <p className="mt-1 text-xs font-normal text-[#81796C]">{PHOTO_HINT}</p>
+      <p className="mt-1 text-xs font-normal text-[#6F675B]">{PHOTO_HINT}</p>
     </div>
   );
 }

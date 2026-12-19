@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { OPENING_EXPERIENCES, openingDuration, type OpeningId } from "@/lib/wedding/openings";
+import { dateLocale, messagesFor } from "@/lib/i18n/messages";
 
 const A = "var(--w-accent, #b89546)";
 const S = "var(--w-accent-soft, #e3d3a8)";
@@ -276,8 +277,9 @@ const BURST_COUNT = 16;
  * Space. With reduced motion (or `reducedMotion`) it simply fades. No permissions, no sound: music
  * only starts through `onOpen`, which runs inside the guest's own tap.
  */
-export default function Opening({ id, names, date, greeting, onOpen, onDone, contained = false, reducedMotion }: {
+export default function Opening({ id, names, date, greeting, onOpen, onDone, contained = false, reducedMotion, language }: {
   id: OpeningId;
+  language?: string;
   names: string[];
   date?: string;
   greeting?: string;
@@ -289,6 +291,7 @@ export default function Opening({ id, names, date, greeting, onOpen, onDone, con
   reducedMotion?: boolean;
 }) {
   const experience = OPENING_EXPERIENCES[id];
+  const t = messagesFor(language);
   const [phase, setPhase] = useState<"closed" | "opening" | "open">("closed");
   const [reduced, setReduced] = useState(Boolean(reducedMotion));
   const button = useRef<HTMLButtonElement>(null);
@@ -330,11 +333,11 @@ export default function Opening({ id, names, date, greeting, onOpen, onDone, con
   }
 
   if (phase === "open") return null;
-  const day = date ? new Date(`${date}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const day = date ? new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale(language), { day: "numeric", month: "long", year: "numeric" }) : "";
 
   return (
     <div
-      aria-label="Invitation cover"
+      aria-label={t.cover}
       aria-modal={contained ? undefined : true}
       className={`opening ${contained ? "absolute" : "fixed"} inset-0 ${contained ? "z-10" : "z-[60]"} flex items-center justify-center overflow-hidden p-5 ${phase === "opening" ? "is-opening" : ""}`}
       data-burst={reduced ? "none" : experience.burst}
@@ -364,16 +367,16 @@ export default function Opening({ id, names, date, greeting, onOpen, onDone, con
             <p className="font-(family-name:--font-cormorant) text-3xl leading-tight sm:text-4xl">{names[1]}</p>
           </>
         )}
-        {day && <p className="mt-4 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.25em] text-[color:var(--w-muted,#777777)]">{day}</p>}
+        {day && <p className="mt-4 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.25em] text-[color:var(--w-muted,#666666)]">{day}</p>}
         <button
           className="relative mt-7 min-h-11 rounded-full bg-[color:var(--w-accent,#b89546)] px-9 py-3 font-(family-name:--font-montserrat) text-sm font-medium text-[color:var(--w-bg,#ffffff)] shadow-lg focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[color:var(--w-accent,#b89546)]"
           onClick={(event) => { event.stopPropagation(); open(); }}
           ref={button}
           type="button"
         >
-          Open invitation
+          {t.openInvitation}
         </button>
-        <p className="mt-3 font-(family-name:--font-montserrat) text-[11px] text-[color:var(--w-muted,#777777)]">Tap anywhere or press Enter</p>
+        <p className="mt-3 font-(family-name:--font-montserrat) text-[11px] text-[color:var(--w-muted,#666666)]">{t.tapToOpen}</p>
       </div>
       {!reduced && experience.burst !== "none" && (
         <div aria-hidden="true" className="op-burst pointer-events-none absolute inset-0">

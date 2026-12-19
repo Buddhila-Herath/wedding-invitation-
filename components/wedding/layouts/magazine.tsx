@@ -24,7 +24,7 @@ function Chapter({ id, title, children }: { id: string; title: ReactNode; childr
 }
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <Chapter id="countdown" title={d.head.countdown}>
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
@@ -172,7 +172,7 @@ function Contents({ items }: { items: { id: string; label: string }[] }) {
 }
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={`${leaf} text-center`} id="countdown">
       <Mark />

@@ -8,7 +8,7 @@ import { notifyAdmin } from "@/lib/server/notify";
 export type AuditAction =
   | "login" | "login_code" | "login_locked" | "logout" | "session_reuse" | "password_change"
   | "2fa_enable" | "2fa_disable" | "sessions_revoke" | "guests_export" | "guests_import"
-  | "couple_link_create" | "couple_link_revoke" | "wedding_delete" | "invitations_send"
+  | "couple_link_create" | "couple_link_revoke" | "wedding_delete" | "invitations_send" | "reminders_send"
   | "couple_register" | "couple_login" | "couple_logout" | "couple_block" | "couple_unblock" | "wedding_start"
   | "payment_submit" | "payment_approve" | "payment_reject" | "payment_settings"
   | "guest_revoke" | "guest_reactivate" | "wedding_suspend" | "wedding_reactivate" | "account_profile"

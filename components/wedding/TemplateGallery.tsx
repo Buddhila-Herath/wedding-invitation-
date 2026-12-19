@@ -240,7 +240,7 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
         {category === "other" && <CustomEventChoices />}
 
         {category && listing && total === 0 && category !== "other" && (
-          <p className="mt-10 text-center text-sm text-[#81796C]">{category === "all" ? "No templates yet." : `${CATEGORY_LABELS[category]} templates are coming soon.`}</p>
+          <p className="mt-10 text-center text-sm text-[#6F675B]">{category === "all" ? "No templates yet." : `${CATEGORY_LABELS[category]} templates are coming soon.`}</p>
         )}
 
         {error && <p className="mt-6 text-center text-sm text-red-700" role="alert">{error}</p>}
@@ -251,12 +251,13 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
           {!listing && !error && Array.from({ length: size }, (_, index) => <li aria-hidden="true" className="aspect-[2/3] rounded-xl bg-[#ECE7DC] motion-safe:animate-pulse" key={index} />)}
           {shown.map((template) => (
             <li className="flex flex-col" key={template.id}>
-              <button aria-label={`${template.name} details`} className="group block w-full text-left" onClick={() => open(template)} type="button">
-                <span className="block overflow-hidden rounded-xl border border-[#E8E1D4] shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
+              <button className="group block w-full text-left" onClick={() => open(template)} type="button">
+                {/* The drawn preview is decoration: the name, kind and price below say the same in words. */}
+                <span aria-hidden="true" className="block overflow-hidden rounded-xl border border-[#E8E1D4] shadow-sm transition group-hover:-translate-y-1 group-hover:shadow-xl">
                   <Preview template={template} />
                 </span>
-                <span className="mt-2 block text-sm font-medium">{template.name}</span>
-                <span className="block text-xs text-[#81796C]">{[...new Set([CATEGORY_LABELS[template.category ?? "wedding"], eventTypeName(template), template.styleTag].filter(Boolean))].join(" · ")}</span>
+                <span className="mt-2 block text-sm font-medium">{template.name}<span className="sr-only"> details</span></span>
+                <span className="block text-xs text-[#6F675B]">{[...new Set([CATEGORY_LABELS[template.category ?? "wedding"], eventTypeName(template), template.styleTag].filter(Boolean))].join(" · ")}</span>
                 {template.description && <span className="mt-1 line-clamp-2 block text-xs text-[#70695D]">{template.description}</span>}
                 <span className="block text-sm font-semibold">{template.price ? `${currency} ${template.price.toLocaleString()}` : "Free"}</span>
               </button>
@@ -270,7 +271,7 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
         {!section && total > shown.length && (
           <p className="mt-8 text-center">
             <button aria-busy={loadingMore} className="rounded-full border border-[#302B22] px-6 py-2.5 text-sm disabled:opacity-60" disabled={loadingMore} onClick={viewMore} type="button">View more</button>
-            <span className="mt-2 block text-xs text-[#81796C]" role="status">{loadingMore ? "Loading..." : `Showing ${shown.length} of ${total}`}</span>
+            <span className="mt-2 block text-xs text-[#6F675B]" role="status">{loadingMore ? "Loading..." : `Showing ${shown.length} of ${total}`}</span>
           </p>
         )}
         {section && category && total > shown.length && (
@@ -287,7 +288,7 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
             <div className="mx-auto w-full max-w-[15rem]"><Preview template={selected} /></div>
             <div>
               <h2 className="font-serif text-2xl" id="template-title">{selected.name}</h2>
-              <p className="text-xs uppercase tracking-[0.2em] text-[#81796C]">{CATEGORY_LABELS[selected.category ?? "wedding"]} · {eventTypeName(selected)}</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-[#6F675B]">{CATEGORY_LABELS[selected.category ?? "wedding"]} · {eventTypeName(selected)}</p>
               <p className="mt-1 text-lg font-semibold">{selected.price ? `${currency} ${selected.price.toLocaleString()}` : "Free"}</p>
               <p className="mt-2 text-sm text-[#70695D]">{selected.description}</p>
               <ul className="mt-4 space-y-1.5 text-sm">
@@ -297,7 +298,7 @@ export default function TemplateGallery({ variant = "page", limit }: { variant?:
                 <Link className="rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={`/couple/dashboard?template=${encodeURIComponent(selected.id)}`} onClick={() => remember(selected.id)}>Select Template</Link>
                 <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-5 py-2.5 text-sm" href={`/templates/${encodeURIComponent(selected.id)}`} target="_blank"><Eye size={15} />Preview</Link>
               </div>
-              <p className="mt-3 text-xs text-[#81796C]">You will be asked to sign in or create a free account. The preview is free; editing unlocks after payment is approved.</p>
+              <p className="mt-3 text-xs text-[#6F675B]">You will be asked to sign in or create a free account. The preview is free; editing unlocks after payment is approved.</p>
             </div>
           </div>
         </dialog>

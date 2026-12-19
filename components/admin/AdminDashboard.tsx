@@ -19,7 +19,7 @@ import { useStatusToasts } from "@/components/ui/Toast";
 import { editableSite } from "@/lib/wedding/events";
 
 const WeddingDetailsForm = dynamic(() => import("@/components/admin/WeddingDetailsForm"), {
-  loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading editor...</p>,
+  loading: () => <p className="rounded-xl bg-white p-8 text-center text-sm text-[#6F675B]">Loading editor...</p>,
 });
 
 type Wedding = WeddingInfo;
@@ -311,12 +311,12 @@ export default function AdminDashboard({
       <header className="border-b border-[#E8E1D4] bg-[#FCFBF8]">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2EBD9] text-[#9A7934]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2EBD9] text-[#80651F]">
               <Heart size={19} aria-hidden="true" />
             </span>
             <span>
               <span className="block font-serif text-lg leading-tight">Invitation site dashboard</span>
-              <span className="text-xs text-[#81796C]">Private admin area</span>
+              <span className="text-xs text-[#6F675B]">Private admin area</span>
             </span>
           </Link>
           <div className="flex items-center gap-3">
@@ -335,7 +335,7 @@ export default function AdminDashboard({
             </Link>
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium">{admin.name}</p>
-              <p className="text-xs text-[#81796C]">{admin.email}</p>
+              <p className="text-xs text-[#6F675B]">{admin.email}</p>
             </div>
             <button
               className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white"
@@ -352,7 +352,7 @@ export default function AdminDashboard({
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#A88739]">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#80651F]">
               <ShieldCheck className="mr-1 inline" size={15} aria-hidden="true" />
               Admin only
             </p>

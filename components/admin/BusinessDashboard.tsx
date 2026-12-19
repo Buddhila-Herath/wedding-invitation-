@@ -48,7 +48,7 @@ export default function BusinessDashboard() {
         </div>
 
         {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-        {!data ? !error && <p className="mt-8 text-sm text-[#81796C]">Loading...</p> : <Report data={data} money={money} sold={sold} />}
+        {!data ? !error && <p className="mt-8 text-sm text-[#6F675B]">Loading...</p> : <Report data={data} money={money} sold={sold} />}
       </div>
     </main>
   );
@@ -83,7 +83,7 @@ function Report({ data, money, sold }: { data: Data; money: (amount: number) => 
         <StatTile label="Live sites" value={String(data.sites.active ?? 0)} />
         <StatTile label="Guests invited" note={`${data.guests.accepted ?? 0} attending`} value={String(guests.reduce((sum, item) => sum + item.value, 0))} />
       </div>
-      {data.otherCurrency > 0 && <p className="mt-3 text-xs text-[#81796C]">{data.otherCurrency} payment(s) in another currency are not in these totals.</p>}
+      {data.otherCurrency > 0 && <p className="mt-3 text-xs text-[#6F675B]">{data.otherCurrency} payment(s) in another currency are not in these totals.</p>}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <ChartCard className="lg:col-span-2" data={months} format={money} title="Money received each month (last 12 months)"><Columns data={months} format={money} /></ChartCard>
@@ -94,7 +94,7 @@ function Report({ data, money, sold }: { data: Data; money: (amount: number) => 
         <ChartCard data={guests} title="Guest replies, all sites"><Donut data={guests} totalLabel="guests" /></ChartCard>
         <ChartCard data={requests} title="Custom requests"><Bars data={requests} /></ChartCard>
       </div>
-      <p className="mt-3 text-xs text-[#81796C]">Money, sales, decisions and new accounts follow the chosen period. Sites, guests, requests and payments waiting show how things stand now.</p>
+      <p className="mt-3 text-xs text-[#6F675B]">Money, sales, decisions and new accounts follow the chosen period. Sites, guests, requests and payments waiting show how things stand now.</p>
     </>
   );
 }

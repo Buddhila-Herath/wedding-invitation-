@@ -28,7 +28,7 @@ function Station({ id, title, side, children }: { id: string; title: ReactNode; 
 }
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <Station id="countdown" side="center" title={d.head.countdown}>
       <div className="flex justify-center gap-2">
@@ -150,7 +150,7 @@ const reel = "mt-8 flex snap-x gap-0 overflow-x-auto pb-4";
 const frame = "w-64 shrink-0 snap-start border-t-4 border-(--a) pr-6 pt-6 relative before:absolute before:-top-3 before:left-0 before:h-5 before:w-5 before:rounded-full before:border-4 before:border-(--a) before:bg-(--bg)";
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={`${block} text-center`} id="countdown">
       <p className="text-sm uppercase tracking-[0.3em] text-(--mute)">{d.head.countdown}</p>

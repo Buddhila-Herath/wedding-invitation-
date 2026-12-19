@@ -39,7 +39,7 @@ export default function MyRequests({ version }: { version: number }) {
         {requests.map((item) => (
           <li className="rounded-xl border border-[#E8E1D4] p-4 text-sm" key={item.id}>
             <p className="font-medium">{item.eventName} <span className="ml-2 rounded-full bg-[#F1ECE2] px-2 py-0.5 text-xs" data-testid="request-status">{STATUS_LABELS[item.status]}</span></p>
-            <p className="text-xs text-[#81796C]">{KIND_LABELS[item.kind]} · {item.eventType} · sent {new Date(item.createdAt).toLocaleDateString()}</p>
+            <p className="text-xs text-[#6F675B]">{KIND_LABELS[item.kind]} · {item.eventType} · sent {new Date(item.createdAt).toLocaleDateString()}</p>
             {item.quotedPrice !== null && <p className="mt-2 font-semibold">Price: {item.currency} {item.quotedPrice.toLocaleString("en-US")}</p>}
             {item.assigned && item.status !== "completed" && <p className="mt-1 text-emerald-800">Your design is ready. Pay and upload your receipt above to unlock it.</p>}
             {item.files.length > 0 && <p className="mt-1 text-xs">{item.files.map((file, index) => <a className="mr-3 underline" href={`/api/account/requests/${item.id}/files/${file}`} key={file} rel="noreferrer" target="_blank">File {index + 1}</a>)}</p>}

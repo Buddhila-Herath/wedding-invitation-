@@ -10,7 +10,16 @@ export const MARKUP_MESSAGE = "Please use plain text only, without HTML tags or 
 /** Free text typed by a person. Stored and shown as plain text, so markup is refused outright. */
 export const plainText = (max: number) => z.string().trim().max(max).refine((value) => !looksLikeMarkup(value), MARKUP_MESSAGE);
 
-/** The message to show for a failed check: says what to fix when markup was the problem, otherwise the general one. */
-export function invalidMessage(error: { issues: readonly { message: string }[] }, general: string) {
-  return error.issues.some((issue) => issue.message === MARKUP_MESSAGE) ? MARKUP_MESSAGE : general;
+const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+
+/**
+ * The message to show for a failed check. Markup gets its own clear message; anything else says which
+ * field failed and why ("Wedding information is invalid: footer › instagram url, Too big: ..."), so a
+ * person can fix it instead of guessing. The text comes from the field names and rules, never from the input.
+ */
+export function invalidMessage(error: { issues: readonly { message: string; path?: readonly PropertyKey[] }[] }, general: string) {
+  if (error.issues.some((issue) => issue.message === MARKUP_MESSAGE)) return MARKUP_MESSAGE;
+  const issue = error.issues[0];
+  const field = (issue?.path ?? []).filter((part): part is string => typeof part === "string").slice(-2).map(words).join(" › ");
+  return field && issue?.message ? `${general.replace(/\.$/, "")}: ${field}, ${issue.message}` : general;
 }

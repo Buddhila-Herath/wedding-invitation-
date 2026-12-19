@@ -41,7 +41,7 @@ function NavA({ items }: { d: Invite; items: NavItem[] }) {
 }
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={`${panelA} items-center bg-(--a) text-center text-(--bg)`} id="countdown">
       <p className="lo-s text-4xl">{d.head.countdown}</p>
@@ -206,7 +206,7 @@ function NavB({ items }: { d: Invite; items: NavItem[] }) {
 }
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={panelB} id="countdown">
       <h2 className={titleB}>{d.head.countdown}</h2>

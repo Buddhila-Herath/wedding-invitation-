@@ -109,3 +109,17 @@ test("the app uses its own dialogs, never the browser's confirm, alert or prompt
     .map(([file]) => file);
   assert.deepEqual(offenders, []);
 });
+
+test("a failed check names the field and the reason, and never echoes what was typed", async () => {
+  const { invalidMessage } = await import("../lib/validations/plain-text.ts");
+  const { weddingInputSchema } = await import("../lib/validations/wedding.ts");
+  const { DEFAULT_WEDDING_CONTENT } = await import("../lib/wedding/default-content.ts");
+  const bad = weddingInputSchema.safeParse({ groomName: "A", brideName: "B", weddingDate: "not-a-date", weddingTime: "", venueName: "", venueAddress: "", googleMapsUrl: "", dressCode: "", weddingDescription: "", content: DEFAULT_WEDDING_CONTENT });
+  assert.equal(bad.success, false);
+  const message = invalidMessage(bad.error, "Wedding information is invalid.");
+  assert.match(message, /^Wedding information is invalid: wedding date, /);
+  assert.doesNotMatch(message, /not-a-date/);
+  const markup = weddingInputSchema.safeParse({ groomName: "<b>x</b>", brideName: "B", weddingDate: "", weddingTime: "", venueName: "", venueAddress: "", googleMapsUrl: "", dressCode: "", weddingDescription: "", content: DEFAULT_WEDDING_CONTENT });
+  assert.equal(invalidMessage(markup.error, "x"), "Please use plain text only, without HTML tags or links to scripts.");
+  assert.equal(invalidMessage({ issues: [{ message: "Required", path: [] }] }, "Please check your request."), "Please check your request.");
+});

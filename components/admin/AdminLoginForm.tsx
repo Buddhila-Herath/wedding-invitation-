@@ -53,10 +53,10 @@ export default function AdminLoginForm() {
           Back to the home page
         </Link>
 
-        <div className="mb-8 flex h-12 w-12 items-center justify-center rounded-full bg-[#F7F1E2] text-[#A88739]">
+        <div className="mb-8 flex h-12 w-12 items-center justify-center rounded-full bg-[#F7F1E2] text-[#80651F]">
           <Heart size={22} aria-hidden="true" />
         </div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#A88739]">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#80651F]">
           Private access
         </p>
         <h1 className="font-serif text-3xl">Admin sign in</h1>
@@ -94,7 +94,7 @@ export default function AdminLoginForm() {
               />
               <button
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-[#81796C] hover:text-[#8A6B25]"
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-[#6F675B] hover:text-[#8A6B25]"
                 onClick={() => setShowPassword((visible) => !visible)}
                 type="button"
               >

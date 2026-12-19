@@ -89,7 +89,7 @@ export default function MediaFields({ value, onChange }: { value: WeddingPageCon
             {busy ? "Compressing and uploading..." : "Or upload your own song (MP3 or M4A, up to 30 MB and 8 minutes; made smaller for you)"}
             <input accept="audio/mpeg,audio/mp4,.mp3,.m4a" className="mt-2 block w-full text-sm font-normal" disabled={busy} onChange={(event) => void upload(event)} type="file" />
           </label>
-          <p className="mt-2 text-xs text-[#81796C]">Only upload music you have permission to use. Guests hear it after tapping “Open invitation” or the music button.</p>
+          <p className="mt-2 text-xs text-[#6F675B]">Only upload music you have permission to use. Guests hear it after tapping “Open invitation” or the music button.</p>
           {music.url && <audio className="mt-3 w-full" controls preload="none" src={music.url} />}
         </div>
       </div>

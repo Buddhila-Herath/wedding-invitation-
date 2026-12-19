@@ -1,5 +1,6 @@
 import { model, models, Schema, type InferSchemaType } from "mongoose";
 import { EVENT_TYPES, isWedding } from "@/lib/wedding/events";
+import { LANGUAGES } from "@/lib/i18n/messages";
 
 /**
  * Groom and bride names are needed by weddings only. On an update query Mongoose sees only the
@@ -28,6 +29,8 @@ const weddingSchema = new Schema(
     accessStatus: { type: String, enum: ["draft", "payment_pending", "active", "suspended"] },
     // Never empty: a site without one (every site made before events existed) is a wedding.
     eventType: { type: String, enum: EVENT_TYPES, default: "wedding" },
+    // The language guests see on their invitation (the owner chooses it after purchase). Missing = English.
+    language: { type: String, enum: LANGUAGES, default: "en" },
     groomName: { type: String, required: needsCoupleNames, trim: true, maxlength: 100, default: "" },
     brideName: { type: String, required: needsCoupleNames, trim: true, maxlength: 100, default: "" },
     weddingDate: { type: String, trim: true, default: "", validate: (value: string) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value) },

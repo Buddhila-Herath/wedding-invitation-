@@ -11,6 +11,7 @@ import type { WeddingInfo, WeddingTemplateDefinition } from "@/lib/types";
 import TimePicker from "@/components/ui/TimePicker";
 import DressCodeField from "@/components/admin/DressCodeField";
 import { defaultInviteMessage, detailsHeading, fillWording, isWedding } from "@/lib/wedding/events";
+import { isTranslated, LANGUAGES, LANGUAGE_NAMES, normalizeLanguage, type Language } from "@/lib/i18n/messages";
 
 type Props = {
   wedding: WeddingInfo;
@@ -29,7 +30,19 @@ export default function WeddingDetailsForm({
   const invitation = wedding.content.invitation;
   const wording = invitation.inviteMessage ?? "";
   const setWording = (inviteMessage: string) => setWedding({ ...wedding, content: { ...wedding.content, invitation: { ...invitation, inviteMessage } } });
-  const sample = fillWording(wording || (weddingSite ? "" : defaultInviteMessage(wedding)), {
+  const language = normalizeLanguage(wedding.language);
+  /** The sentence suggested for this event in the chosen language ("" = the classic English wedding wording). */
+  const suggested = (lang: Language) => (weddingSite && !isTranslated(lang) ? "" : defaultInviteMessage(wedding, lang));
+  function chooseLanguage(next: Language) {
+    // Wording that is empty, or still just a suggestion in the old language, moves to the new language. Wording the owner wrote stays.
+    const untouched = !wording.trim() || LANGUAGES.some((lang) => wording === defaultInviteMessage(wedding, lang));
+    setWedding({
+      ...wedding,
+      language: next,
+      content: untouched ? { ...wedding.content, invitation: { ...invitation, inviteMessage: suggested(next) } } : wedding.content,
+    });
+  }
+  const sample = fillWording(wording || suggested(language), {
     guestName: "Sandun",
     groomName: wedding.groomName,
     brideName: wedding.brideName,
@@ -40,12 +53,12 @@ export default function WeddingDetailsForm({
   return (
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-8">
           <div className="mb-7 flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F2EBD9] text-[#9A7934]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F2EBD9] text-[#80651F]">
               <CalendarDays size={19} aria-hidden="true" />
             </span>
             <div>
               <h2 className="font-serif text-xl">{detailsHeading({ eventType: wedding.eventType, eventLabel: templates.find((item) => item.id === wedding.templateId)?.eventLabel })}</h2>
-              <p className="mt-1 text-sm text-[#81796C]">
+              <p className="mt-1 text-sm text-[#6F675B]">
                 These details appear on your invitation site and on every guest’s invitation.
               </p>
             </div>
@@ -88,7 +101,7 @@ export default function WeddingDetailsForm({
                 <TextField label="Contact name" maxLength={100} value={wedding.contactName ?? ""} onChange={(value) => setWedding({ ...wedding, contactName: value })} />
                 <div>
                   <TextField label="Public contact number shown to guests" maxLength={40} type="tel" value={wedding.contactPhone ?? ""} onChange={(value) => setWedding({ ...wedding, contactPhone: value })} />
-                  <p className="mt-1 text-xs text-[#81796C]">Leave empty to keep it private.</p>
+                  <p className="mt-1 text-xs text-[#6F675B]">Leave empty to keep it private.</p>
                 </div>
               </>
             )}
@@ -102,18 +115,32 @@ export default function WeddingDetailsForm({
                 value={weddingSite ? wedding.weddingDescription : wedding.eventDescription ?? ""}
               />
             </label>
+            <label className="block text-sm font-medium md:col-span-2" htmlFor="invitation-language">
+              Invitation language
+              <select
+                className="mt-2 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 md:w-1/2"
+                id="invitation-language"
+                onChange={(event) => chooseLanguage(normalizeLanguage(event.target.value))}
+                value={language}
+              >
+                {LANGUAGES.map((lang) => <option key={lang} value={lang}>{LANGUAGE_NAMES[lang]}</option>)}
+              </select>
+              <span className="mt-1 block text-xs font-normal text-[#6F675B]">
+                What your guests see: buttons, reply form, calendar, countdown, dates and the greeting. Names, headings and descriptions are your own wording, so type them in the language you prefer. The dashboards stay in English.
+              </span>
+            </label>
             <label className="block text-sm font-medium md:col-span-2">
               Invitation wording
               <textarea
                 className="mt-2 min-h-20 w-full rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-3 outline-none focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15"
                 maxLength={500}
                 onChange={(event) => setWording(event.target.value)}
-                placeholder={weddingSite ? "Leave empty for the classic wording, or write your own" : defaultInviteMessage(wedding)}
+                placeholder={weddingSite && !isTranslated(language) ? "Leave empty for the classic wording, or write your own" : defaultInviteMessage(wedding, language)}
                 value={wording}
               />
-              <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#81796C]">
+              <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#6F675B]">
                 Use {"{guestName}"} for each guest’s name{weddingSite ? ", {groomName} and {brideName}" : ", {hostName} and {eventTitle}"}.
-                <button className="rounded-full border border-[#E6E0D4] px-3 py-1" onClick={() => setWording(defaultInviteMessage(wedding))} type="button">Use the suggested wording</button>
+                <button className="rounded-full border border-[#E6E0D4] px-3 py-1" onClick={() => setWording(defaultInviteMessage(wedding, language))} type="button">Use the suggested wording</button>
               </span>
               {sample && <span className="mt-2 block rounded-xl bg-[#FBF8F1] px-4 py-3 text-sm font-normal italic text-[#5E574B]" data-testid="wording-preview">{sample}</span>}
             </label>
@@ -143,7 +170,7 @@ export default function WeddingDetailsForm({
                   <option key={template.id} value={template.id}>{template.name}</option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs font-normal text-[#81796C]">
+              <span className="mt-1 block text-xs font-normal text-[#6F675B]">
                 <a
                   className="underline"
                   href={`/templates/${encodeURIComponent(wedding.templateId ?? "classic-gold")}`}
@@ -160,14 +187,14 @@ export default function WeddingDetailsForm({
                 value={wedding.content.design.style ?? {}}
                 onChange={(style) => setWedding({ ...wedding, content: { ...wedding.content, design: { ...wedding.content.design, style } } })}
               />
-              <p className="mt-2 text-xs text-[#81796C]">{templatesLocked ? "Save, then reload your site to see the change." : "These apply to this site only. Save, then reload it to see the change."}</p>
+              <p className="mt-2 text-xs text-[#6F675B]">{templatesLocked ? "Save, then reload your site to see the change." : "These apply to this site only. Save, then reload it to see the change."}</p>
             </div>
             <WeddingContentEditor eventType={wedding.eventType} weddingId={wedding.id}
               value={wedding.content}
               onChange={(content) => setWedding({ ...wedding, content })}
             />
             <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="flex items-center gap-1.5 text-xs text-[#81796C]">
+              <p className="flex items-center gap-1.5 text-xs text-[#6F675B]">
                 <MapPin size={14} aria-hidden="true" />
                 Maps links must be secure Google Maps URLs.
               </p>

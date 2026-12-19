@@ -1,6 +1,7 @@
 
 "use client";
 
+import { dateLocale } from "@/lib/i18n/messages";
 import { useRef } from "react";
 import Link from "next/link";
 import { useWedding, useWeddingAnimationsEnabled, useWeddingContent } from "@/components/wedding/WeddingProvider";
@@ -75,7 +76,7 @@ export default function Footer() {
 
             <p className="mt-3 font-body text-[10px] uppercase tracking-[0.25em] text-gray-500">
               {wedding?.weddingDate
-                ? new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", {
+                ? new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString(dateLocale(wedding?.language), {
                     day: "numeric",
                     month: "long",
                     year: "numeric",

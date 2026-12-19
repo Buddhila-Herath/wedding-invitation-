@@ -57,7 +57,7 @@ export default function RequestsManager() {
           </label>
           <SearchBox label="Name, email or event" onSearch={searchRequests} />
         </div>
-        {!requests ? <p className="mt-6 text-sm text-[#81796C]">Loading requests...</p> : !requests.length ? <p className="mt-6 text-sm text-[#81796C]">No requests here.</p> : (
+        {!requests ? <p className="mt-6 text-sm text-[#6F675B]">Loading requests...</p> : !requests.length ? <p className="mt-6 text-sm text-[#6F675B]">No requests here.</p> : (
           <ul className="mt-6 space-y-4">
             {requests.map((item) => <RequestCard item={item} key={`${item.id}-${item.status}-${item.messages.length}-${item.assigned}`} onChanged={load} templates={templates} />)}
           </ul>
@@ -100,10 +100,10 @@ function RequestCard({ item, templates, onChanged }: { item: RequestView; templa
   return (
     <li className="rounded-2xl border border-[#E8E1D4] bg-white p-5 text-sm">
       <h2 className="font-serif text-xl">{item.eventName}</h2>
-      <p className="text-xs text-[#81796C]">{KIND_LABELS[item.kind]} · {item.eventType} · {STATUS_LABELS[item.status]} · {new Date(item.createdAt).toLocaleString()}</p>
+      <p className="text-xs text-[#6F675B]">{KIND_LABELS[item.kind]} · {item.eventType} · {STATUS_LABELS[item.status]} · {new Date(item.createdAt).toLocaleString()}</p>
       {item.account && <p className="mt-2">{item.account.name} · {item.account.email}{item.account.phone ? ` · ${item.account.phone}` : ""}</p>}
       <dl className="mt-3 space-y-2">
-        {details.map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-[#A88739]">{label}</dt><dd className="whitespace-pre-line break-words">{value}</dd></div>)}
+        {details.map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-[#80651F]">{label}</dt><dd className="whitespace-pre-line break-words">{value}</dd></div>)}
       </dl>
       {item.links.length > 0 && <p className="mt-2 break-all">{item.links.map((link) => <a className="mr-3 underline" href={link} key={link} rel="noreferrer noopener" target="_blank">{link}</a>)}</p>}
       {item.files.length > 0 && <p className="mt-2">{item.files.map((file, index) => <a className="mr-3 underline" href={`/api/admin/requests/${item.id}/files/${file}`} key={file} rel="noreferrer" target="_blank">File {index + 1}</a>)}</p>}

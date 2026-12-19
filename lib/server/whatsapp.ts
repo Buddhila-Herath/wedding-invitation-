@@ -19,6 +19,11 @@ export function whatsAppEnabled() {
 type Recipient = { _id: unknown; guestType?: string; primaryGuestName: string; secondaryGuestName?: string; familyName?: string; phone?: string };
 type Site = { eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string };
 
+/** Reminders go out on their own approved template (WHATSAPP_REMINDER_TEMPLATE, same three values), or not at all. */
+export function whatsAppReminderEnabled() {
+  return whatsAppEnabled() && Boolean(process.env.WHATSAPP_REMINDER_TEMPLATE?.trim());
+}
+
 /**
  * "couple" (default): the original approved template, {{2}} = "Kasun & Nadeesha"; weddings only.
  * "generic": one template for every event — "Hello {{1}}, You are invited to {{2}}. ... {{3}}" —
@@ -44,7 +49,7 @@ export function whatsAppValues(guest: Recipient, site: Site, link: string): stri
 }
 
 /** Sends the approved template and records the result. Returns the reason if it failed. */
-export async function deliverWhatsApp(guest: Recipient, wedding: Site, link: string, weddingId: string): Promise<string | null> {
+export async function deliverWhatsApp(guest: Recipient, wedding: Site, link: string, weddingId: string, reminder = false): Promise<string | null> {
   const to = internationalNumber(guest.phone ?? "");
   if (!to) return "Add the guest's number starting with + and the country code.";
   const values = whatsAppValues(guest, wedding, link);
@@ -60,7 +65,7 @@ export async function deliverWhatsApp(guest: Recipient, wedding: Site, link: str
         to,
         type: "template",
         template: {
-          name: process.env.WHATSAPP_TEMPLATE || "wedding_invitation",
+          name: reminder ? process.env.WHATSAPP_REMINDER_TEMPLATE!.trim() : process.env.WHATSAPP_TEMPLATE || "wedding_invitation",
           language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en" },
           components: [{ type: "body", parameters: values.map((text) => ({ type: "text", text: text.replace(/\s+/g, " ") })) }],
         },

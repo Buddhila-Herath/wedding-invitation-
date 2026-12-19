@@ -15,6 +15,10 @@ import {
   Geist_Mono,
   Great_Vibes,
   Montserrat,
+  Noto_Sans_Sinhala,
+  Noto_Serif_Sinhala,
+  Noto_Sans_Tamil,
+  Noto_Serif_Tamil,
 } from "next/font/google";
 import { toShareImageUrl } from "@/lib/server/app-url";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -55,6 +59,13 @@ const playfair = Playfair_Display({ variable: "--face-playfair", subsets: ["lati
 const lora = Lora({ variable: "--face-lora", subsets: ["latin"], preload: false });
 const poppins = Poppins({ variable: "--face-poppins", weight: ["300", "400", "500", "600"], subsets: ["latin"], preload: false });
 const dancing = Dancing_Script({ variable: "--face-dancing", subsets: ["latin"], preload: false });
+
+// Sinhala and Tamil letters for invitations written in those languages. Each file downloads only
+// when a page actually shows those letters (see the :lang rules in globals.css).
+const sinhalaSans = Noto_Sans_Sinhala({ variable: "--face-sinhala", weight: "variable", subsets: ["sinhala"], preload: false });
+const sinhalaSerif = Noto_Serif_Sinhala({ variable: "--face-sinhala-serif", weight: "variable", subsets: ["sinhala"], preload: false });
+const tamilSans = Noto_Sans_Tamil({ variable: "--face-tamil", weight: "variable", subsets: ["tamil"], preload: false });
+const tamilSerif = Noto_Serif_Tamil({ variable: "--face-tamil-serif", weight: "variable", subsets: ["tamil"], preload: false });
 
 /** Colours the browser bar and the installed app's title bar. */
 export const viewport: Viewport = { themeColor: "#302B22" };
@@ -98,7 +109,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${montserrat.variable} ${greatVibes.variable} ${playfair.variable} ${lora.variable} ${poppins.variable} ${dancing.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${montserrat.variable} ${greatVibes.variable} ${playfair.variable} ${lora.variable} ${poppins.variable} ${dancing.variable} ${sinhalaSans.variable} ${sinhalaSerif.variable} ${tamilSans.variable} ${tamilSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <PwaRegister />

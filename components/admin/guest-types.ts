@@ -16,6 +16,12 @@ export type Guest = {
   rsvpCount?: number;
   rsvpMessage?: string;
   rsvpAt?: string;
+  /** Opens of the personal link (a refresh within half an hour counts once). */
+  viewCount?: number;
+  firstViewedAt?: string;
+  lastViewedAt?: string;
+  reminderSentAt?: string;
+  reminderCount?: number;
   emailStatus?: "sent" | "failed";
   whatsAppStatus?: "sent" | "failed";
 };

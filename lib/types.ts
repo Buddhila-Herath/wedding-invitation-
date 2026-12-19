@@ -1,5 +1,6 @@
 import type { WeddingStyle } from "@/lib/wedding/style";
 import type { EventCategory, EventType } from "@/lib/wedding/events";
+import type { Language } from "@/lib/i18n/messages";
 
 export type StoryIcon = "graduation" | "book" | "heart" | "sparkles";
 export type WeddingTheme = "classic" | "rose" | "garden";
@@ -199,6 +200,8 @@ export interface WeddingInfo {
   accessStatus?: string;
   /** Made by a signed-up couple rather than the admin (admin list only). */
   ownedByCouple?: boolean;
+  /** The language guests see on their invitation. Missing = English. */
+  language?: Language;
   groomName: string;
   brideName: string;
   weddingDate: string;

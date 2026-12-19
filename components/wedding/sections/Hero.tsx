@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/lib/i18n/messages";
 import Image from "next/image";
 import HeroLayout from "@/components/wedding/sections/HeroLayout";
 import { useRef, useEffect } from "react";
@@ -197,7 +198,7 @@ function ClassicHero() {
             <span className="h-[1px] w-16 bg-gradient-to-l from-transparent to-[color:var(--w-accent,#8C7355)]/60 sm:w-24" />
           </div>
           <p className="mt-6 font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#8C7355)] sm:text-xs">
-            {weddingDate?.toLocaleDateString("en", {
+            {weddingDate?.toLocaleDateString(dateLocale(wedding?.language), {
               day: "numeric",
               month: "long",
               year: "numeric",

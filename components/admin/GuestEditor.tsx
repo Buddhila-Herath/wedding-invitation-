@@ -63,7 +63,7 @@ export default function GuestEditor({
       >
         <div className="mb-6 flex items-start justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#A88739]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#80651F]">
               Guest invitation
             </p>
             <h2 className="mt-1 font-serif text-2xl" id="guest-editor-title">

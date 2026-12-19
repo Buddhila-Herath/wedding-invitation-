@@ -41,7 +41,7 @@ export default function StyleFields({ value, onChange }: { value: WeddingStyle; 
   return (
     <fieldset className="rounded-2xl border border-[#EEE9E0] bg-[#FCFBF8] p-4">
       <legend className="px-1 font-serif text-xl">Colours and fonts</legend>
-      <p className="mb-4 text-xs text-[#81796C]">Leave anything on “Theme default” to keep the visual style’s own look.</p>
+      <p className="mb-4 text-xs text-[#6F675B]">Leave anything on “Theme default” to keep the visual style’s own look.</p>
       <div className="grid gap-4 md:grid-cols-3">
         {colors.map(({ key, label, fallback }) => (
           <div className="text-sm font-medium" key={key}>
@@ -55,7 +55,7 @@ export default function StyleFields({ value, onChange }: { value: WeddingStyle; 
             />
             {value[key]
               ? <button className="mt-1 text-xs font-normal underline" onClick={() => set(key, undefined)} type="button">Use theme default</button>
-              : <span className="mt-1 block text-xs font-normal text-[#81796C]">Theme default</span>}
+              : <span className="mt-1 block text-xs font-normal text-[#6F675B]">Theme default</span>}
           </div>
         ))}
         {fonts.map(({ key, label }) => (
@@ -103,7 +103,7 @@ function OpeningPicker({ value, style, onChange }: { value?: OpeningId; style: W
   return (
     <section aria-labelledby="opening-heading" className="mt-6">
       <h3 className="font-serif text-lg" id="opening-heading">Opening experience</h3>
-      <p className="mb-3 text-xs text-[#81796C]">What guests tap to open their invitation. It replaces the opening screen below. Every opening also works with the keyboard and turns into a simple fade for people who prefer less motion.</p>
+      <p className="mb-3 text-xs text-[#6F675B]">What guests tap to open their invitation. It replaces the opening screen below. Every opening also works with the keyboard and turns into a simple fade for people who prefer less motion.</p>
       <div aria-label="Opening experience" className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6" role="radiogroup">
         <button aria-checked={!chosen} className={`flex min-h-24 flex-col items-center justify-center rounded-xl border p-2 text-xs ${!chosen ? "border-[#302B22] bg-white ring-2 ring-[#302B22]/15" : "border-[#E6E0D4] bg-white/60"}`} onClick={() => onChange(undefined)} role="radio" type="button">
           <span className="text-2xl text-[#B8B0A1]" aria-hidden="true">∅</span>
@@ -120,7 +120,7 @@ function OpeningPicker({ value, style, onChange }: { value?: OpeningId; style: W
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button className="rounded-full bg-[#302B22] px-4 py-2 text-sm text-white" onClick={() => setPreview((count) => count + 1)} type="button">{preview ? "Play again" : "Play preview"}</button>
           <label className="flex items-center gap-2 text-sm"><input checked={reduced} onChange={(event) => { setReduced(event.target.checked); setPreview((count) => count + 1); }} type="checkbox" />Preview with reduced motion</label>
-          <span className="text-xs text-[#81796C]">{OPENING_EXPERIENCES[chosen].description}</span>
+          <span className="text-xs text-[#6F675B]">{OPENING_EXPERIENCES[chosen].description}</span>
         </div>
       )}
       {chosen && preview > 0 && (

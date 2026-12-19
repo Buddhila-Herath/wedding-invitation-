@@ -184,7 +184,7 @@ function CoupleSection() {
             {content.couple.title}
           </h2>
 
-          <p className="header-reveal mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+          <p className="header-reveal mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
             {content.couple.description}
           </p>
         </div>

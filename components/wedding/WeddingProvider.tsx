@@ -7,6 +7,7 @@ import { forDisplay, isWedding, sampleEvent } from "@/lib/wedding/events";
 import { BUILT_IN_MUSIC } from "@/lib/wedding/music";
 import { samplePhotos } from "@/lib/wedding/samples";
 import { designAttributes } from "@/lib/wedding/style";
+import { normalizeLanguage } from "@/lib/i18n/messages";
 import type { WeddingInfo, WeddingPageContent, WeddingTemplateDefinition } from "@/lib/types";
 
 const WeddingContext = createContext<WeddingInfo | null>(null);
@@ -137,7 +138,7 @@ export default function WeddingProvider({
 
   return (
     <WeddingContext.Provider value={value}>
-      <div className="contents" {...designAttributes(content.design)}>
+      <div className="contents" {...designAttributes(content.design)} lang={normalizeLanguage(value?.language)}>
         {children}
       </div>
     </WeddingContext.Provider>

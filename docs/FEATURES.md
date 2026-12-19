@@ -324,7 +324,7 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 ---
 
 ## 11. Environment variables
-`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
+`MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `WHATSAPP_REMINDER_TEMPLATE` (optional, enables WhatsApp reminders), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
 
 ## 12. Commands
 `npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | push:keys | admin:init | wedding:seed:local`
@@ -344,7 +344,7 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 
 ## 14. Still open
 - Meta WhatsApp: submit the generic template (section 15) and try one real Wedding and one Birthday message with `WHATSAPP_TEMPLATE_STYLE=generic`.
-- Languages (English / Sinhala / Tamil content and a guest language switcher) are the next phase; this phase only keeps validation and wording Unicode-safe.
+- Invitation languages are done (section 23). Not translated yet: the decorative labels inside the page designs (for example "Boarding pass", "Admit one", "Spec sheet"), WhatsApp messages (they follow the approved Meta template) and the platform screens, which stay in English by design.
 - Ably has been tested only by unit tests (token signing); try it with a real `ABLY_API_KEY`.
 - Push delivery is tested against a fake push service and the button in Chromium; confirm once on a real phone (Android Chrome, and iPhone from the installed app).
 
@@ -457,3 +457,29 @@ The "Other / Custom Event" tab (home page and `/templates`) offers three separat
 ## 22. Forgot password
 
 Sign in > **Forgot password?** emails a 6-digit code (15 minutes, 5 tries) and sets a new password, signing out other devices. The answer is the same whether or not the email has an account. Needs email sending to be set up; until then the page asks the customer to contact you.
+
+## 23. Invitation language (English, Sinhala, Tamil)
+
+- **Only the invitation is translated.** Admin, dashboards, sign-in and legal pages stay in English. English is the default for every site, old and new.
+- **Who chooses:** the owner, after purchase, in the dashboard: **My Invitation Site > Invitation language** (a dropdown: English, සිංහල (Sinhala), தமிழ் (Tamil)). It is saved with the site details, and only sites that are paid and active can be saved, so it is an after-purchase option. The admin sees the same dropdown when editing a site for a customer. Stored as `Wedding.language` (`en` | `si` | `ta`, missing = `en`); anything else is refused.
+- **What changes for the guest:** the greeting ("Dear X," / "ආදරණීය X," / "அன்புள்ள X,"), family names, the opening cover button and hint, music button, reply form (all labels, buttons, thank-you texts), Save the Date and calendar buttons, countdown units, gift box, wish form, PDF button, photo viewer labels, month names, weekday names and dates (`si-LK`, `ta-LK`), plus the invitation email and reminder email. The page is marked `lang="si"` or `lang="ta"` so screen readers use the right voice.
+- **What the owner writes themself:** names, headings, descriptions, story, schedule and other wording are the owner's own text. They can type Sinhala or Tamil there (all text is Unicode-safe). Choosing a language also fills the **Invitation wording** with a translated starting sentence when it is empty or still a suggestion; wording the owner wrote is never replaced. Standard English countdown unit names switch with the language; unit names the owner edited are kept.
+- **Fonts:** Noto Sans/Serif Sinhala and Tamil are loaded only when a page shows those letters. The design's own fonts keep the English letters. Letter-spacing is switched off for these languages because it breaks joined letters.
+- **Where the words live:** `lib/i18n/messages.ts` (guest page), `lib/i18n/email.ts` (emails), `defaultInviteMessage(..., language)` in `lib/wedding/events.ts`. Adding a language means adding it to `LANGUAGES` and the three dictionaries; a unit test fails if any dictionary is missing a message or has a blank.
+- **Not translated:** the decorative labels inside the page designs (for example "Boarding pass", "Admit one"), WhatsApp messages (they follow the approved Meta template; `WHATSAPP_TEMPLATE_LANG` sets its language), and text typed by the owner.
+- Translations were written for this app; have a native Sinhala and Tamil reader check the wording before launch.
+
+## 24. Invitation analytics and reminders
+
+- **Opens:** each guest's private link counts a visit when it is opened. A refresh or coming back within 30 minutes is the same visit. Stored on the guest: `viewCount`, `firstViewedAt`, `lastViewedAt` (and `reminderSentAt`, `reminderCount`). Tracking never blocks the invitation if it fails. Nothing else about the guest (device, address) is recorded.
+- **Owner > Overview:** new tiles **Opened their link** (rate), **Opened, no reply** (the best people to remind), **Never opened**, and the chart **From invitation to reply** (Invited, Opened, Replied, Coming). A guest who replied counts as opened, even from before opens were counted. Cancelled links are left out (`lib/guests/insights.ts`).
+- **Guest lists:** the owner's list shows "Opened 3 times, last 5 Mar" or "Not opened yet" and when a reminder went out; the admin list shows "Opened" or "Not opened yet".
+- **Reminders:** in **Send invitations or reminders**, switch to **Reminders**. Only guests who have **not replied** are listed and sent to (the server checks again), and nobody is reminded more than once in 24 hours. Choose email, WhatsApp or both. Like invitations, a reminder gives the guest a new link, so the old one stops working. The email says it is a reminder and opens straight to the reply form, in the invitation's language. Logged as `reminders_send`.
+- **WhatsApp reminders** need their own approved Meta template (same three values as the invitation template). Set `WHATSAPP_REMINDER_TEMPLATE` to its name; without it the WhatsApp choice is switched off for reminders and email still works.
+- The same daily email and WhatsApp caps per site apply to reminders.
+
+## 25. Rate limits and accessibility
+
+- **Rate limits** (stored in MongoDB, per address and, where it matters, per link): RSVP 20 per hour per link and 100 per hour per address; wishes 10 per hour per link and 60 per address; reading an invitation 120 per minute; reading wishes 120 per minute. Added now: public site and template reads (`/api/wedding`, `/api/wedding/[slug]`, `/api/templates`, `/api/templates/[id]`) 600 per minute per address. Photos and songs are not limited because they are cached for a year and a page loads many. Over the limit the answer is 429.
+- **Accessibility checks:** `e2e/language-a11y.spec.ts` runs axe-core (WCAG 2 A and AA, serious and critical only) on the home page, template gallery, a template preview, sign-in, the guest invitation in Sinhala and Tamil, every tab of the owner's dashboard and the admin pages. Drawn template thumbnails are decoration hidden from screen readers and are not scanned. Fixed while adding it: muted text colours that were too light (`#81796C` to `#6F675B`, `#777777` to `#666666`, gold text `#A88739` and `#9A7934` to `#80651F`), template card names that did not contain their visible text, "Switch off link for X" button names, and the page language for screen readers.
+- The invitation colours an owner picks (accent, text, background) are the owner's choice and are not checked for contrast.

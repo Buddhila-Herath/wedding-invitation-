@@ -18,7 +18,7 @@ export function StatTile({ label, value, note }: { label: string; value: string;
     <div className="rounded-2xl border border-[#E8E1D4] bg-white p-4 shadow-sm">
       <p className="text-xs text-[#70695D]">{label}</p>
       <p className="mt-1 break-words text-2xl font-semibold text-[#29251F]">{value}</p>
-      {note && <p className="mt-1 text-xs text-[#81796C]">{note}</p>}
+      {note && <p className="mt-1 text-xs text-[#6F675B]">{note}</p>}
     </div>
   );
 }
@@ -28,7 +28,7 @@ export function ChartCard({ title, children, data, format = plain, className = "
   return (
     <section aria-label={title} className={`min-w-0 rounded-2xl border border-[#E8E1D4] bg-white p-5 shadow-sm ${className}`}>
       <h2 className="font-serif text-lg">{title}</h2>
-      {empty ? <p className="mt-6 text-sm text-[#81796C]">Nothing to show yet.</p> : (
+      {empty ? <p className="mt-6 text-sm text-[#6F675B]">Nothing to show yet.</p> : (
         <>
           <div className="mt-4">{children}</div>
           <details className="mt-4 text-xs text-[#70695D]">
@@ -74,7 +74,7 @@ export function Donut({ data, totalLabel }: { data: Datum[]; totalLabel: string 
           <li className="flex items-center gap-2" key={item.label} onMouseEnter={() => setHover(index)} onMouseLeave={() => setHover(null)}>
             <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ background: item.color ?? SERIES }} />
             <span className="flex-1">{item.label}</span>
-            <b className="tabular-nums">{plain(item.value)}</b><span className="w-10 text-right text-xs text-[#81796C]">{percent(item.value)}%</span>
+            <b className="tabular-nums">{plain(item.value)}</b><span className="w-10 text-right text-xs text-[#6F675B]">{percent(item.value)}%</span>
           </li>
         ))}
       </ul>
@@ -98,7 +98,7 @@ export function Columns({ data, format = plain }: { data: Datum[]; format?: Form
           </button>
         ))}
       </div>
-      <div aria-hidden="true" className="mt-1 flex gap-0.5 text-center text-[10px] text-[#81796C]">
+      <div aria-hidden="true" className="mt-1 flex gap-0.5 text-center text-[10px] text-[#6F675B]">
         {data.map((item, index) => <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap" key={item.label}>{data.length <= 6 || index % 2 === (data.length - 1) % 2 ? item.label.split(" ")[/^\D+ \d{1,2}$/.test(item.label) ? 1 : 0] : ""}</span>)}
       </div>
     </div>
@@ -112,7 +112,7 @@ export function Bars({ data, format = plain }: { data: Datum[]; format?: Format 
     <ul className="space-y-3 text-sm">
       {data.map((item) => (
         <li key={item.label} title={`${item.label}: ${format(item.value)}`}>
-          <p className="flex justify-between gap-3"><span className="min-w-0 truncate">{item.label}</span><span className="shrink-0 tabular-nums"><b>{format(item.value)}</b>{item.note && <span className="text-xs text-[#81796C]"> · {item.note}</span>}</span></p>
+          <p className="flex justify-between gap-3"><span className="min-w-0 truncate">{item.label}</span><span className="shrink-0 tabular-nums"><b>{format(item.value)}</b>{item.note && <span className="text-xs text-[#6F675B]"> · {item.note}</span>}</span></p>
           <div className="mt-1 h-2.5 rounded-r bg-[#F3F0E9]"><div className="h-full rounded-r" style={{ width: `${(item.value / top) * 100}%`, background: item.color ?? SERIES }} /></div>
         </li>
       ))}

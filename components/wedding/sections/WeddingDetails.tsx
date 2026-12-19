@@ -179,7 +179,7 @@ export default function WeddingDetails() {
             {content.details.titleLineOne} <span className="italic text-[color:var(--w-accent,#B79A50)]">{content.details.titleLineTwo}</span>
           </h2>
 
-          <p className="mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+          <p className="mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
             {content.details.description}
           </p>
         </div>
@@ -293,7 +293,7 @@ export default function WeddingDetails() {
                 <h4 className="font-(family-name:--font-cormorant) text-2xl font-semibold text-[color:var(--w-text,#222222)]">
                   {wedding?.venueName || content.details.venueFallback}
                 </h4>
-                <p className="mt-2 font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+                <p className="mt-2 font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
                   {wedding?.venueAddress || content.details.venueAddressFallback}
                 </p>
               </div>

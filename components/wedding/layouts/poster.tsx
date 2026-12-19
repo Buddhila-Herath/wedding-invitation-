@@ -27,7 +27,7 @@ const headA = `${shout} text-6xl sm:text-8xl`;
 const wide = "mx-auto max-w-4xl";
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={`${bandA} bg-(--a) text-(--bg)`} id="countdown">
       <div className={wide}>
@@ -162,7 +162,7 @@ function Rule() {
 }
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={sheetB} id="countdown">
       <p className="lo-s text-4xl text-(--a)">{d.head.countdown}</p>

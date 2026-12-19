@@ -190,7 +190,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {([["Invitations", stats.all], ["People coming", stats.people], ["Accepted", stats.accepted], ["Not coming", stats.declined], ["No reply", stats.pending]] as const).map(([label, value]) => (
             <div className="rounded-2xl border border-[#E8E1D4] bg-white p-3 text-center" key={label}>
-              <dt className="text-xs text-[#81796C]">{label}</dt>
+              <dt className="text-xs text-[#6F675B]">{label}</dt>
               <dd className="font-serif text-2xl">{value}</dd>
             </div>
           ))}
@@ -202,7 +202,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
         {share && (
           <section className="rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4">
             <p className="text-sm font-semibold">Invitation for {share.name}</p>
-            <p className="mt-1 text-xs text-[#81796C]">Send it now. The link cannot be shown again, but you can make a new one.</p>
+            <p className="mt-1 text-xs text-[#6F675B]">Send it now. The link cannot be shown again, but you can make a new one.</p>
             <input aria-label="Invitation link" className={`${control} text-sm`} onFocus={(event) => event.currentTarget.select()} readOnly value={share.url} />
             <div className="mt-3 flex flex-wrap gap-2">
               <a className="inline-flex items-center gap-2 rounded-full bg-[#1F7A4D] px-5 py-3 text-sm text-white" href={whatsAppUrl(share.phone, wedding, share.url)} rel="noreferrer" target="_blank"><MessageCircle size={16} /> Send on WhatsApp</a>
@@ -226,11 +226,11 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
           {form.guestType === "family" && <label className="block">Family name (optional)<input className={control} maxLength={100} onChange={(event) => setForm({ ...form, familyName: event.target.value })} value={form.familyName} /></label>}
           <label className="block">WhatsApp number (optional)
             <input className={control} maxLength={40} onChange={(event) => setForm({ ...form, phone: event.target.value })} placeholder="+94 77 123 4567" type="tel" value={form.phone} />
-            <span className="mt-1 block text-xs font-normal text-[#81796C]">Start with + and the country code to open their chat directly.</span>
+            <span className="mt-1 block text-xs font-normal text-[#6F675B]">Start with + and the country code to open their chat directly.</span>
           </label>
           <label className="block">Email (optional)
             <input className={control} maxLength={254} onChange={(event) => setForm({ ...form, email: event.target.value })} type="email" value={form.email} />
-            {canEmail && !editing && <span className="mt-1 block text-xs font-normal text-[#81796C]">The invitation is emailed as soon as you add them.</span>}
+            {canEmail && !editing && <span className="mt-1 block text-xs font-normal text-[#6F675B]">The invitation is emailed as soon as you add them.</span>}
           </label>
           <button className="w-full rounded-full bg-[#302B22] px-5 py-3 text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? "Please wait..." : editing ? "Save changes" : "Add and create invitation"}</button>
           {editing && <button className="w-full text-xs font-normal underline" onClick={() => { setEditing(""); setForm(empty); }} type="button">Cancel</button>}
@@ -255,25 +255,27 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
             {guests.map((guest) => (
               <li className="p-4" key={guest.id}>
                 <p className="font-medium">{guestName(guest)}</p>
-                <p className="mt-1 text-xs text-[#81796C]">
+                <p className="mt-1 text-xs text-[#6F675B]">
                   {guest.invitationStatus === "revoked" ? "Invitation switched off" : guest.rsvpStatus === "accepted" ? `Attending (${guest.rsvpCount})` : guest.rsvpStatus === "declined" ? "Cannot come" : "No reply yet"}
                   {guest.phone ? ` · ${guest.phone}` : ""}
                   {guest.emailStatus === "sent" ? " · Emailed" : guest.emailStatus === "failed" ? " · Email failed" : ""}
                   {guest.whatsAppStatus === "sent" ? " · WhatsApp sent" : guest.whatsAppStatus === "failed" ? " · WhatsApp failed" : ""}
+                  {guest.invitationStatus === "active" && ` · ${guest.viewCount ? `Opened${guest.viewCount > 1 ? ` ${guest.viewCount} times` : ""}${guest.lastViewedAt ? `, last ${new Date(guest.lastViewedAt).toLocaleDateString("en", { day: "numeric", month: "short" })}` : ""}` : "Not opened yet"}`}
+                  {guest.reminderSentAt && ` · Reminded ${new Date(guest.reminderSentAt).toLocaleDateString("en", { day: "numeric", month: "short" })}`}
                 </p>
                 {guest.rsvpMessage && <p className="mt-1 text-xs italic">“{guest.rsvpMessage}”</p>}
                 <div className="mt-2 flex gap-2">
                   {guest.invitationStatus === "active" && <button className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => newLink(guest)} type="button"><Link2 size={13} /> Send again</button>}
                   <button aria-label={`Edit ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-[#E6E0D4] px-3" disabled={saving} onClick={() => edit(guest)} type="button"><Pencil size={14} /></button>
                   {guest.invitationStatus === "active"
-                    ? <button aria-label={`Switch off ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => void setLink(guest, false)} type="button"><LinkOff size={13} /> Switch off link</button>
-                    : <button aria-label={`Switch on ${guestName(guest)}'s link`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-emerald-200 px-3 text-xs text-emerald-800" disabled={saving} onClick={() => void setLink(guest, true)} type="button"><Link2 size={13} /> Switch on link</button>}
+                    ? <button aria-label={`Switch off link for ${guestName(guest)}`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3 text-xs" disabled={saving} onClick={() => void setLink(guest, false)} type="button"><LinkOff size={13} /> Switch off link</button>
+                    : <button aria-label={`Switch on link for ${guestName(guest)}`} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-emerald-200 px-3 text-xs text-emerald-800" disabled={saving} onClick={() => void setLink(guest, true)} type="button"><Link2 size={13} /> Switch on link</button>}
                   <button aria-label={`Remove ${guestName(guest)}`} className="inline-flex min-h-10 items-center rounded-lg border border-red-100 px-3 text-red-700" disabled={saving} onClick={() => remove(guest)} type="button"><Trash2 size={14} /></button>
                 </div>
               </li>
             ))}
           </ul>
-          {!guests.length && <p className="p-6 text-center text-sm text-[#81796C]">{stats.all ? "No guests match." : "No guests yet. Add your first one above."}</p>}
+          {!guests.length && <p className="p-6 text-center text-sm text-[#6F675B]">{stats.all ? "No guests match." : "No guests yet. Add your first one above."}</p>}
           <div className="pb-3"><Pager onPage={setPage} page={page} pageCount={pageCount} /></div>
         </section>
 
@@ -286,12 +288,12 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
           <ul className="mt-2 divide-y divide-[#F0ECE4]">
             {messages.map((item) => (
               <li className="py-3 text-sm" key={item.id}>
-                <p className="font-medium">{item.name} <span className="text-xs font-normal text-[#81796C]">· {item.kind}</span></p>
+                <p className="font-medium">{item.name} <span className="text-xs font-normal text-[#6F675B]">· {item.kind}</span></p>
                 <p className="mt-1 break-words italic">“{item.message}”</p>
               </li>
             ))}
           </ul>
-          {!messages.length && <p className="mt-2 text-sm text-[#81796C]">Nothing yet. Messages from your guests appear here.</p>}
+          {!messages.length && <p className="mt-2 text-sm text-[#6F675B]">Nothing yet. Messages from your guests appear here.</p>}
         </section>
       </div>
     </Frame>

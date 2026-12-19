@@ -17,7 +17,7 @@ function Tape() {
 }
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={wrapA} id="countdown">
       <h2 className={`${headA} mb-4`}>{d.head.countdown}</h2>
@@ -176,7 +176,7 @@ function Bar({ title, code }: { title: ReactNode; code: string }) {
 }
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={wrapB} id="countdown">
       <Bar code="T-minus" title={d.head.countdown} />

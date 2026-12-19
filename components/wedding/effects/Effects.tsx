@@ -6,6 +6,7 @@ import Ornament from "@/components/wedding/effects/Ornament";
 import Opening from "@/components/wedding/effects/Opening";
 import { isOpeningId } from "@/lib/wedding/openings";
 import type { WeddingStyle } from "@/lib/wedding/style";
+import { dateLocale, messagesFor } from "@/lib/i18n/messages";
 
 const shapes = {
   petals: { glyph: "", className: "h-3 w-2 rounded-[100%_0_100%_0] bg-[color:var(--w-accent-soft,#e8c9d0)]" },
@@ -35,7 +36,8 @@ function Particles({ kind }: { kind?: WeddingStyle["particles"] }) {
   );
 }
 
-function Cover({ kind, ornament, names, date, greeting, onOpen }: {
+function Cover({ kind, ornament, names, date, greeting, onOpen, language }: {
+  language?: string;
   onOpen: () => void;
   kind: "card" | "curtain" | "lift";
   ornament?: WeddingStyle["ornament"];
@@ -44,6 +46,7 @@ function Cover({ kind, ornament, names, date, greeting, onOpen }: {
   date?: string;
   greeting?: string;
 }) {
+  const t = messagesFor(language);
   const [phase, setPhase] = useState<"closed" | "opening" | "open">("closed");
 
   useEffect(() => {
@@ -61,10 +64,10 @@ function Cover({ kind, ornament, names, date, greeting, onOpen }: {
   }, [phase]);
 
   if (phase === "open") return null;
-  const day = date ? new Date(`${date}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const day = date ? new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale(language), { day: "numeric", month: "long", year: "numeric" }) : "";
 
   return (
-    <div className={`wedding-cover fixed inset-0 z-[60] flex items-center justify-center p-5 cover-${kind === "card" ? "fade" : kind} ${phase === "opening" ? "is-opening" : ""}`} role="dialog" aria-label="Invitation cover">
+    <div className={`wedding-cover fixed inset-0 z-[60] flex items-center justify-center p-5 cover-${kind === "card" ? "fade" : kind} ${phase === "opening" ? "is-opening" : ""}`} role="dialog" aria-label={t.cover}>
       <div className="cover-panel cover-left" />
       <div className="cover-panel cover-right" />
       <div className="cover-card relative flex min-h-[26rem] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl bg-[color:var(--w-bg,#faf9f6)] px-8 py-12 text-center text-[color:var(--w-text,#222222)] shadow-2xl">
@@ -80,22 +83,24 @@ function Cover({ kind, ornament, names, date, greeting, onOpen }: {
             <p className="font-(family-name:--font-cormorant) text-4xl">{names[1]}</p>
           </>
         )}
-        {day && <p className="mt-5 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.25em] text-[color:var(--w-muted,#777777)]">{day}</p>}
+        {day && <p className="mt-5 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.25em] text-[color:var(--w-muted,#666666)]">{day}</p>}
         <button autoFocus className="relative mt-8 rounded-full bg-[color:var(--w-accent,#b89546)] px-9 py-3 font-(family-name:--font-montserrat) text-sm text-white shadow-lg" onClick={() => { onOpen(); setPhase("opening"); }} type="button">
-          Open invitation
+          {t.openInvitation}
         </button>
       </div>
     </div>
   );
 }
 
-export default function Effects({ style, names, date, greeting, music }: {
+export default function Effects({ style, names, date, greeting, music, language }: {
   music?: string;
+  language?: string;
   style?: WeddingStyle;
   names?: string[];
   date?: string;
   greeting?: string;
 }) {
+  const t = messagesFor(language);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   // Browsers only allow sound from a tap, so playback starts from the cover or the button.
@@ -107,7 +112,7 @@ export default function Effects({ style, names, date, greeting, music }: {
         <>
           <audio loop onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="none" ref={audio} src={music} />
           <button
-            aria-label={playing ? "Pause music" : "Play music"}
+            aria-label={playing ? t.pauseMusic : t.playMusic}
             className={`fixed bottom-24 right-4 z-[56] flex h-11 w-11 items-center justify-center rounded-full bg-[color:var(--w-accent,#b89546)] text-white shadow-lg lg:bottom-6 ${playing ? "wedding-music-playing" : ""}`}
             onClick={() => (playing ? audio.current?.pause() : play())}
             type="button"
@@ -118,8 +123,8 @@ export default function Effects({ style, names, date, greeting, music }: {
       )}
       <Particles kind={style?.particles} />
       {/* A registered opening experience replaces the older cover styles; unknown ids are ignored. */}
-      {names && isOpeningId(style?.opening) && <Opening id={style.opening} names={names} date={date} greeting={greeting} onOpen={play} />}
-      {names && !isOpeningId(style?.opening) && style?.cover && style.cover !== "none" && <Cover kind={style.cover} ornament={style.ornament} names={names} date={date} greeting={greeting} onOpen={play} />}
+      {names && isOpeningId(style?.opening) && <Opening id={style.opening} names={names} date={date} greeting={greeting} language={language} onOpen={play} />}
+      {names && !isOpeningId(style?.opening) && style?.cover && style.cover !== "none" && <Cover kind={style.cover} ornament={style.ornament} names={names} date={date} greeting={greeting} language={language} onOpen={play} />}
     </>
   );
 }

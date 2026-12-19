@@ -47,11 +47,11 @@ export default function CoupleTemplates({ api, current, onChosen }: { api: strin
       </button>
       {open && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          {!templates && <li className="text-sm text-[#81796C]">Loading designs...</li>}
+          {!templates && <li className="text-sm text-[#6F675B]">Loading designs...</li>}
           {templates?.map((template) => (
             <li className={`rounded-xl border p-3 ${template.id === current ? "border-[#302B22] bg-[#FBF8EF]" : "border-[#EEE9E0]"}`} key={template.id}>
               <p className="text-sm font-medium">{template.name}</p>
-              <p className="mt-1 text-xs text-[#81796C]">{template.description}</p>
+              <p className="mt-1 text-xs text-[#6F675B]">{template.description}</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <a className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E6E0D4] px-3" href={`/templates/${encodeURIComponent(template.id)}`} rel="noreferrer" target="_blank"><Eye aria-hidden="true" size={13} /> Preview</a>
                 {template.id === current

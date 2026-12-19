@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 const STYLE: Record<Tone, { box: string; icon: ReactNode }> = {
   success: { box: "border-emerald-200 bg-emerald-50 text-emerald-900", icon: <CheckCircle2 aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-600" size={18} /> },
   error: { box: "border-red-200 bg-red-50 text-red-900", icon: <AlertCircle aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" size={18} /> },
-  info: { box: "border-[#E6E0D4] bg-[#FFFDF9] text-[#29251F]", icon: <Info aria-hidden="true" className="mt-0.5 shrink-0 text-[#9A7934]" size={18} /> },
+  info: { box: "border-[#E6E0D4] bg-[#FFFDF9] text-[#29251F]", icon: <Info aria-hidden="true" className="mt-0.5 shrink-0 text-[#80651F]" size={18} /> },
 };
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {

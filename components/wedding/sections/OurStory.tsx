@@ -206,7 +206,7 @@ export default function OurStory() {
             <span className="italic text-[color:var(--w-accent,#B79A50)]">{content.story.titleLineTwo}</span>
           </h2>
 
-          <p className="mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+          <p className="mx-auto mt-6 max-w-xl font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
             {content.story.description}
           </p>
         </div>
@@ -339,7 +339,7 @@ export default function OurStory() {
             {content.story.closingTitle}
           </h3>
 
-          <p className="mx-auto mt-6 max-w-lg font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+          <p className="mx-auto mt-6 max-w-lg font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
             {content.story.closingDescription}
           </p>
 

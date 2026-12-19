@@ -73,7 +73,7 @@ export default function Gallery({ title, photos }: { title: string; photos: stri
           </>
         )}
       </div>
-      <p className="mt-5 text-center font-(family-name:--font-montserrat) text-xs tracking-widest text-[color:var(--w-muted,#777777)]">{active + 1} / {count}</p>
+      <p className="mt-5 text-center font-(family-name:--font-montserrat) text-xs tracking-widest text-[color:var(--w-muted,#666666)]">{active + 1} / {count}</p>
 
       {zoomed && (
         <dialog aria-label="Photo" className="m-auto h-[90vh] w-[94vw] bg-transparent backdrop:bg-black/90" onClose={() => setZoomed(false)} ref={dialog}>

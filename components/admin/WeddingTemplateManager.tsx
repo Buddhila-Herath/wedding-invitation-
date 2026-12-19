@@ -177,7 +177,7 @@ export default function WeddingTemplateManager() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div>
             <p className="font-serif text-xl">Template library</p>
-            <p className="text-xs text-[#81796C]">Compose invitation pages from reusable sections</p>
+            <p className="text-xs text-[#6F675B]">Compose invitation pages from reusable sections</p>
           </div>
           <Link className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/weddings">
             <ArrowLeft size={15} aria-hidden="true" /> Invitation sites
@@ -195,7 +195,7 @@ export default function WeddingTemplateManager() {
             Set what kind of event each template is for, its price and visibility, then reorder its page sections and choose a visual style. Templates are reusable starting points; each customer’s wording and images remain separately editable.
           </p>
         </div>
-        {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading templates...</p> : (
+        {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#6F675B]">Loading templates...</p> : (
           <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
             <aside className="space-y-3">
               <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#302B22] px-4 py-3 text-sm text-white" onClick={startNew} type="button">
@@ -204,8 +204,8 @@ export default function WeddingTemplateManager() {
               {draft && !isNew && <button className="w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-sm" onClick={copyTemplate} type="button">Copy selected template</button>}
               {templates.map((template) => (
                 <button className={`block w-full rounded-xl border p-4 text-left ${selectedId === template.id ? "border-[#A88739] bg-[#FBF8EF]" : "border-[#E8E1D4] bg-white"}`} key={template.id} onClick={() => chooseTemplate(template.id)} type="button">
-                  <span className="block font-medium">{template.name}{template.isPublic === false && <span className="ml-2 rounded-full bg-[#F1ECE2] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[#81796C]">Hidden</span>}</span>
-                  <span className="mt-1 block text-xs text-[#81796C]">{CATEGORY_LABELS[template.category ?? "wedding"]} · {eventTypeName(template)} · {template.activeSites ?? 0} active {template.activeSites === 1 ? "site" : "sites"}</span>
+                  <span className="block font-medium">{template.name}{template.isPublic === false && <span className="ml-2 rounded-full bg-[#F1ECE2] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[#6F675B]">Hidden</span>}</span>
+                  <span className="mt-1 block text-xs text-[#6F675B]">{CATEGORY_LABELS[template.category ?? "wedding"]} · {eventTypeName(template)} · {template.activeSites ?? 0} active {template.activeSites === 1 ? "site" : "sites"}</span>
                 </button>
               ))}
             </aside>
@@ -254,7 +254,7 @@ export default function WeddingTemplateManager() {
                   </label>
                   <label className="flex items-center gap-3 self-end rounded-xl border border-[#E6E0D4] px-4 py-3 text-sm font-medium">
                     <input checked={draft.isPublic !== false} onChange={(event) => setDraft({ ...draft, isPublic: event.target.checked })} type="checkbox" />
-                    <span>Public: shown in the gallery and for sale<span className="block text-xs font-normal text-[#81796C]">Hiding it stops new sales only. Sites already using it keep working.</span></span>
+                    <span>Public: shown in the gallery and for sale<span className="block text-xs font-normal text-[#6F675B]">Hiding it stops new sales only. Sites already using it keep working.</span></span>
                   </label>
                   <label className="text-sm font-medium md:col-span-2">
                     Description
@@ -266,7 +266,7 @@ export default function WeddingTemplateManager() {
                   <label className="text-sm font-medium md:col-span-2">
                     Default invitation wording
                     <textarea className="mt-2 min-h-20 w-full rounded-xl border border-[#E6E0D4] px-4 py-3 font-normal" maxLength={500} onChange={(event) => setDraft({ ...draft, inviteMessage: event.target.value })} placeholder={isWedding(draft) ? "Leave empty for the classic wedding wording" : defaultInviteMessage(draft)} value={draft.inviteMessage ?? ""} />
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#81796C]">
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-[#6F675B]">
                       Placeholders: {"{guestName} {groomName} {brideName} {hostName} {eventTitle} {organizationName}"}. Customers can edit it.
                       <button className="rounded-full border border-[#E6E0D4] px-3 py-1" onClick={() => setDraft({ ...draft, inviteMessage: defaultInviteMessage(draft) })} type="button">Use default for this event type</button>
                     </span>
@@ -279,7 +279,7 @@ export default function WeddingTemplateManager() {
                   <div className="mb-3 flex items-end justify-between gap-3">
                     <div>
                       <h2 className="font-serif text-xl">Page sections</h2>
-                      <p className="mt-1 text-xs text-[#81796C]">Drag-free controls keep templates consistent and mobile-safe.</p>
+                      <p className="mt-1 text-xs text-[#6F675B]">Drag-free controls keep templates consistent and mobile-safe.</p>
                     </div>
                   </div>
                   <ol className="space-y-2">

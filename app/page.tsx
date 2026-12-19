@@ -38,7 +38,7 @@ export default function Home() {
           <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([title, text], index) => (
               <li className="rounded-2xl border border-[#E8E1D4] bg-white p-5" key={title}>
-                <span className="font-serif text-2xl text-[#A88739]">{index + 1}</span>
+                <span className="font-serif text-2xl text-[#80651F]">{index + 1}</span>
                 <h3 className="mt-2 font-medium">{title}</h3>
                 <p className="mt-1 text-sm text-[#70695D]">{text}</p>
               </li>

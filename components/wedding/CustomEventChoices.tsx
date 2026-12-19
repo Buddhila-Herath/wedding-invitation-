@@ -21,7 +21,7 @@ export default function CustomEventChoices() {
         {CUSTOM_PATHS.map(({ id, title, text, icon: Icon }) => (
           <li key={id}>
             <Link className="block h-full rounded-2xl border border-[#E8E1D4] bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-lg" href={`/couple/custom?path=${id}`} onClick={() => remember(id)}>
-              <Icon aria-hidden="true" className="text-[#A88739]" size={22} />
+              <Icon aria-hidden="true" className="text-[#80651F]" size={22} />
               <span className="mt-3 block font-serif text-xl">{title}</span>
               <span className="mt-2 block text-sm text-[#70695D]">{text}</span>
             </Link>

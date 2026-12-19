@@ -36,7 +36,7 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (range:
 }
 
 export function Pager({ page, pageCount, total, onPage }: { page: number; pageCount: number; total?: number; onPage: (page: number) => void }) {
-  if (pageCount <= 1 && page <= 1) return total === undefined ? null : <p className="mt-4 text-xs text-[#81796C]">{total} in total</p>;
+  if (pageCount <= 1 && page <= 1) return total === undefined ? null : <p className="mt-4 text-xs text-[#6F675B]">{total} in total</p>;
   const button = "rounded-full border border-[#E6E0D4] bg-white px-4 py-1.5 disabled:opacity-40";
   return (
     <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">

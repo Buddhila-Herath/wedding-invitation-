@@ -74,7 +74,7 @@ export default function ExtrasFields({ value, onChange, weddingId }: Props) {
       <details className={box}>
         <summary className="cursor-pointer font-medium">Gift box</summary>
         <div className="mt-5 space-y-3">
-          <p className="text-xs text-[#81796C]">Shown only when you add a QR code or details. Anyone with the site link can see it, so check them carefully.</p>
+          <p className="text-xs text-[#6F675B]">Shown only when you add a QR code or details. Anyone with the site link can see it, so check them carefully.</p>
           <label className="block text-sm font-medium">Heading<input className={control} maxLength={300} onChange={(event) => setGift({ title: event.target.value })} value={gift.title} /></label>
           <label className="block text-sm font-medium">Note to guests<input className={control} maxLength={300} onChange={(event) => setGift({ note: event.target.value })} value={gift.note} /></label>
           <label className="block text-sm font-medium">Gift details<textarea className={`${control} min-h-24`} maxLength={2000} onChange={(event) => setGift({ details: event.target.value })} value={gift.details} /></label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/lib/i18n/messages";
 import Image from "next/image";
 import { ArrowDown, Heart, Sparkles } from "lucide-react";
 import Ornament from "@/components/wedding/effects/Ornament";
@@ -20,7 +21,7 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
   const content = useWeddingContent();
   const shownNames = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
   const day = wedding?.weddingDate
-    ? new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })
+    ? new Date(`${wedding.weddingDate}T00:00:00`).toLocaleDateString(dateLocale(wedding?.language), { day: "numeric", month: "long", year: "numeric" })
     : content.hero.weddingDateFallback;
   // Couple portraits first, then gallery photos, then the main photo.
   const pool = [content.couple.groomImageUrl, content.couple.brideImageUrl, ...content.gallery.photos, content.hero.imageUrl].filter(Boolean);
@@ -38,7 +39,7 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
       )}
     </h1>
   );
-  const date = <p className="font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em] text-[color:var(--w-muted,#777777)]">{day}</p>;
+  const date = <p className="font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em] text-[color:var(--w-muted,#666666)]">{day}</p>;
 
   if (layout === "cover") {
     const photo = content.hero.imageUrl || first;
@@ -63,7 +64,7 @@ export default function HeroLayout({ layout }: { layout: "frame" | "photos" | "e
             <p className="mt-10 flex items-center gap-4 border-y border-white/40 py-3">
               <span className="font-(family-name:--font-cormorant) text-6xl leading-none">{date.getDate()}</span>
               <span className="text-left font-(family-name:--font-montserrat) text-[11px] uppercase leading-5 tracking-[0.3em]">
-                {date.toLocaleDateString("en", { month: "long" })}<br />{date.getFullYear()}
+                {date.toLocaleDateString(dateLocale(wedding?.language), { month: "long" })}<br />{date.getFullYear()}
               </span>
             </p>
           ) : <p className="mt-10 font-(family-name:--font-montserrat) text-xs uppercase tracking-[0.3em]">{day}</p>}

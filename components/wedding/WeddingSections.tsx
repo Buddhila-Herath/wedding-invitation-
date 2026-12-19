@@ -36,7 +36,7 @@ export default function WeddingSections({ beforeFooter }: { beforeFooter?: React
   if (!content.design.style?.layout) return <ClassicSections beforeFooter={beforeFooter} />;
   return (
     <main>
-      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} language={wedding?.language} />
       <LayoutPage beforeFooter={beforeFooter} />
     </main>
   );
@@ -72,7 +72,7 @@ function ClassicSections({ beforeFooter }: { beforeFooter?: ReactNode }) {
 
   return (
     <main ref={pageRef} className="relative min-h-screen bg-[color:var(--w-bg,#FAF9F6)]">
-      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} />
+      <Effects style={content.design.style} names={wedding ? displayNames(wedding) : undefined} date={wedding?.weddingDate} music={content.music.url} language={wedding?.language} />
       <Navbar />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-screen">
         <Ornament kind={content.design.style?.ornament} />
@@ -87,8 +87,8 @@ function ClassicSections({ beforeFooter }: { beforeFooter?: ReactNode }) {
       })}
       {!galleryAt && gallery}
       {!scheduleAfter && schedule}
-      {isShown(content.design, "gift") && <Gift gift={content.gift} />}
-      <Wishes wishes={content.wishes} weddingId={wedding?.id} />
+      {isShown(content.design, "gift") && <Gift gift={content.gift} language={wedding?.language} />}
+      <Wishes wishes={content.wishes} weddingId={wedding?.id} language={wedding?.language} />
       {beforeFooter}
       <Footer />
     </main>

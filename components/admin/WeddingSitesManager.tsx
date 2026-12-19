@@ -186,7 +186,7 @@ export default function WeddingSitesManager() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div>
             <p className="font-serif text-xl">Invitation sites</p>
-            <p className="text-xs text-[#81796C]">Weddings and other events, each managed separately</p>
+            <p className="text-xs text-[#6F675B]">Weddings and other events, each managed separately</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/dashboard">
@@ -225,7 +225,7 @@ export default function WeddingSitesManager() {
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-7">
           <h2 className="font-serif text-2xl">Start an invitation site</h2>
-          <p className="mt-1 text-sm text-[#81796C]">Choose the starting template first: a wedding needs the couple’s names, any other event its title and host. Add the rest afterward.</p>
+          <p className="mt-1 text-sm text-[#6F675B]">Choose the starting template first: a wedding needs the couple’s names, any other event its title and host. Add the rest afterward.</p>
           <form className="mt-5 grid gap-4 md:grid-cols-3" onSubmit={createWedding}>
             <label className="text-sm font-medium">
               Starting template
@@ -267,29 +267,29 @@ export default function WeddingSitesManager() {
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
               <h2 className="font-serif text-2xl">Existing invitation sites</h2>
-              <p className="mt-1 text-sm text-[#81796C]">Each wedding has its own public page, content, and invitation list.</p>
+              <p className="mt-1 text-sm text-[#6F675B]">Each wedding has its own public page, content, and invitation list.</p>
             </div>
           </div>
-          {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#81796C]">Loading invitation sites...</p> : weddings.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[#D8CFBF] bg-white p-8 text-center text-sm text-[#81796C]">No invitation sites have been created yet.</p>
+          {loading ? <p className="rounded-xl bg-white p-8 text-center text-sm text-[#6F675B]">Loading invitation sites...</p> : weddings.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#D8CFBF] bg-white p-8 text-center text-sm text-[#6F675B]">No invitation sites have been created yet.</p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {weddings.map((wedding) => (
                 <article className="rounded-2xl border border-[#E8E1D4] bg-white p-5" key={wedding.id}>
                   <p className="font-serif text-xl">{eventHeadline(wedding)}</p>
-                  <p className="text-xs uppercase tracking-[0.2em] text-[#A88739]">{eventTypeName(wedding)}</p>
-                  <p className="mt-1 text-sm text-[#81796C]">
+                  <p className="text-xs uppercase tracking-[0.2em] text-[#80651F]">{eventTypeName(wedding)}</p>
+                  <p className="mt-1 text-sm text-[#6F675B]">
                     {templates.find((template) => template.id === wedding.templateId)?.name ?? "Template unavailable"}
                   </p>
                   <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                     <span className={`rounded-full px-2.5 py-0.5 ${wedding.accessStatus === "active" ? "bg-emerald-50 text-emerald-700" : wedding.accessStatus === "suspended" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`} data-testid="site-status">
                       {{ active: "Live", suspended: "Suspended", draft: "Not paid yet", payment_pending: "Payment waiting" }[wedding.accessStatus ?? "active"] ?? wedding.accessStatus}
                     </span>
-                    {wedding.ownedByCouple && <span className="text-[#81796C]">{isWedding(wedding) ? "Couple account" : "Organizer account"}</span>}
+                    {wedding.ownedByCouple && <span className="text-[#6F675B]">{isWedding(wedding) ? "Couple account" : "Organizer account"}</span>}
                     {wedding.accessStatus === "active" && <button className="text-red-700 underline" onClick={() => void setSiteStatus(wedding, "suspended")} type="button">Suspend site</button>}
                     {wedding.accessStatus === "suspended" && <button className="text-emerald-700 underline" onClick={() => void setSiteStatus(wedding, "active")} type="button">Reactivate site</button>}
                   </p>
-                  <p className="mt-3 text-xs text-[#81796C]">Open the site to preview it, or copy its link to share.</p>
+                  <p className="mt-3 text-xs text-[#6F675B]">Open the site to preview it, or copy its link to share.</p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <Link className="inline-flex items-center gap-1 rounded-full bg-[#302B22] px-4 py-2 text-xs text-white" href={`/admin/weddings/${encodeURIComponent(wedding.id ?? "primary")}`}>
                       Edit wedding <ArrowUpRight size={14} aria-hidden="true" />
@@ -348,13 +348,13 @@ export default function WeddingSitesManager() {
         <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-7">
           <div className="mb-4">
             <h2 className="font-serif text-2xl">Template previews to share</h2>
-            <p className="mt-1 text-sm text-[#81796C]">Send these sample pages to a couple before assigning a template.</p>
+            <p className="mt-1 text-sm text-[#6F675B]">Send these sample pages to a couple before assigning a template.</p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             {templates.map((template) => (
               <article className="rounded-xl border border-[#EEE9E0] bg-[#FCFBF8] p-4" key={template.id}>
                 <p className="font-medium">{template.name}</p>
-                <p className="mt-1 min-h-10 text-xs text-[#81796C]">{template.description}</p>
+                <p className="mt-1 min-h-10 text-xs text-[#6F675B]">{template.description}</p>
                 <div className="mt-4 flex gap-2">
                   <Link className="rounded-full border border-[#E6E0D4] px-3 py-2 text-xs" href={`/templates/${encodeURIComponent(template.id)}`} target="_blank">Preview</Link>
                   <button className="inline-flex items-center gap-1 rounded-full border border-[#E6E0D4] px-3 py-2 text-xs" onClick={() => void copyPreview(template.id)} type="button">

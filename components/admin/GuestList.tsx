@@ -44,7 +44,7 @@ export default function GuestList({
               <div className="flex flex-col gap-3 border-b border-[#EEE9E0] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div>
                   <h2 className="font-serif text-xl">Guest invitations</h2>
-                  <p className="mt-1 text-xs text-[#81796C]">
+                  <p className="mt-1 text-xs text-[#6F675B]">
                     Links are shown once. Use “New link” to share again; the old link then stops working.
                   </p>
                 </div>
@@ -108,17 +108,17 @@ export default function GuestList({
               </div>
 
               {loading ? (
-                <div className="p-10 text-center text-sm text-[#81796C]">Loading guests...</div>
+                <div className="p-10 text-center text-sm text-[#6F675B]">Loading guests...</div>
               ) : guests.length === 0 ? (
                 <div className="px-6 py-14 text-center">
                   <Users className="mx-auto mb-3 text-[#B6AA92]" size={30} aria-hidden="true" />
                   <p className="font-medium">No guests found</p>
-                  <p className="mt-1 text-sm text-[#81796C]">Add a guest or change your search filters.</p>
+                  <p className="mt-1 text-sm text-[#6F675B]">Add a guest or change your search filters.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm max-lg:block lg:min-w-[760px]">
-                    <thead className="max-lg:hidden bg-[#FCFBF8] text-xs uppercase tracking-wide text-[#81796C]">
+                    <thead className="max-lg:hidden bg-[#FCFBF8] text-xs uppercase tracking-wide text-[#6F675B]">
                       <tr>
                         <th className="px-5 py-3 font-medium">Guest</th>
                         <th className="px-5 py-3 font-medium">Type</th>
@@ -152,6 +152,7 @@ export default function GuestList({
                             <span className="block">
                               {guest.rsvpStatus === "accepted" ? `Attending (${guest.rsvpCount})` : guest.rsvpStatus === "declined" ? "Declined" : "Awaiting"}
                             </span>
+                            {guest.invitationStatus === "active" && <span className="mt-1 block text-xs">{guest.viewCount ? `Opened${guest.viewCount > 1 ? ` ${guest.viewCount}×` : ""}` : "Not opened yet"}</span>}
                             {guest.rsvpMessage && <span className="mt-1 block max-w-56 text-xs italic">“{guest.rsvpMessage}”</span>}
                           </td>
                           <td className="px-5 py-4 max-lg:w-full max-lg:p-0">
@@ -193,7 +194,7 @@ export default function GuestList({
                   </table>
                 </div>
               )}
-              <div className="flex items-center justify-between border-t border-[#EEE9E0] px-4 py-3 text-xs text-[#81796C] sm:px-5">
+              <div className="flex items-center justify-between border-t border-[#EEE9E0] px-4 py-3 text-xs text-[#6F675B] sm:px-5">
                 <span>
                   {guestTotal ? `${(page - 1) * limit + 1}–${Math.min(page * limit, guestTotal)} of ${guestTotal}` : "0 guests"}
                 </span>
@@ -235,12 +236,12 @@ function SummaryCard({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-[#E8E1D4] bg-white p-4">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F1E2] text-[#9A7934]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F7F1E2] text-[#80651F]">
         {icon}
       </span>
       <div>
         <p className="text-xl font-semibold">{value}</p>
-        <p className="text-xs text-[#81796C]">{label}</p>
+        <p className="text-xs text-[#6F675B]">{label}</p>
       </div>
     </div>
   );

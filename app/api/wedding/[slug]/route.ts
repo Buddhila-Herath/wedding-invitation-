@@ -3,12 +3,15 @@ import { connectToDatabase } from "@/lib/server/mongodb";
 import { jsonError, safeWedding } from "@/lib/server/http";
 import Wedding from "@/models/Wedding";
 import { PUBLIC_WEDDING } from "@/lib/server/home-wedding";
+import { allowRequest } from "@/lib/server/rate-limit";
 
 type RouteContext = { params: Promise<{ slug: string }> };
 
 export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { slug } = await params;
+    // Public and cheap to ask for, so a generous limit that still stops a flood.
+    if (!await allowRequest("site-read", 600, 60_000)) return jsonError("Too many requests. Try again in a minute.", 429);
     await connectToDatabase();
     const wedding = slug === "main"
       ? await Wedding.findOne({ _id: "primary", ...PUBLIC_WEDDING }).lean()

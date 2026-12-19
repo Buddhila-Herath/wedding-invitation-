@@ -36,7 +36,7 @@ function Card({ title, children }: { title: ReactNode; children: React.ReactNode
 }
 
 const CountdownA: Block = function CountdownA({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={wrapA} id="countdown">
       <Card title={d.head.countdown}>
@@ -178,7 +178,7 @@ function Ticket({ tag, children, stub }: { tag: ReactNode; children: React.React
 }
 
 const CountdownB: Block = function CountdownB({ d }) {
-  const parts = useCountdown(d.date);
+  const parts = useCountdown(d.date, d.language);
   return (
     <section className={wrapB} id="countdown">
       {/* Departure board */}

@@ -12,7 +12,7 @@ export default function LegalPage({ title, intro, sections }: { title: string; i
       <article className="mx-auto max-w-2xl rounded-3xl border border-[#E8E1D4] bg-white p-6 sm:p-10">
         <Link className="text-sm text-[#8A6B25] underline" href="/">Invitation Sites</Link>
         <h1 className="mt-4 font-serif text-3xl">{title}</h1>
-        <p className="mt-1 text-xs text-[#81796C]">Last updated {UPDATED}</p>
+        <p className="mt-1 text-xs text-[#6F675B]">Last updated {UPDATED}</p>
         <p className="mt-5 text-sm leading-7">{intro}</p>
         {sections.map((section) => (
           <section className="mt-7" key={section.title}>

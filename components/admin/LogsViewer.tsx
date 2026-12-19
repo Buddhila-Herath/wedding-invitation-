@@ -50,17 +50,17 @@ export default function LogsViewer() {
           </label>
           <DateRange onChange={(value) => { setRange(value); setPage(1); }} value={range} />
         </div>
-        {!result ? <p className="mt-6 text-sm text-[#81796C]">Loading...</p> : !result.events.length ? <p className="mt-6 text-sm text-[#81796C]">No records match.</p> : (
+        {!result ? <p className="mt-6 text-sm text-[#6F675B]">Loading...</p> : !result.events.length ? <p className="mt-6 text-sm text-[#6F675B]">No records match.</p> : (
           <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E8E1D4] bg-white">
             <table className="w-full min-w-[40rem] text-left text-sm">
-              <thead className="bg-[#FBF8F1] text-xs uppercase text-[#81796C]"><tr><th className="p-3">When</th><th className="p-3">Action</th><th className="p-3">Result</th><th className="p-3">Who</th><th className="p-3">Details</th></tr></thead>
+              <thead className="bg-[#FBF8F1] text-xs uppercase text-[#6F675B]"><tr><th className="p-3">When</th><th className="p-3">Action</th><th className="p-3">Result</th><th className="p-3">Who</th><th className="p-3">Details</th></tr></thead>
               <tbody>
                 {result.events.map((event) => (
                   <tr className="border-t border-[#F0EBE1] align-top" key={event.id}>
                     <td className="whitespace-nowrap p-3 text-xs">{new Date(event.at).toLocaleString()}</td>
                     <td className="p-3">{event.action.replaceAll("_", " ")}</td>
                     <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs ${OUTCOME[event.outcome] ?? ""}`}>{event.outcome}</span></td>
-                    <td className="break-all p-3 text-xs">{event.actor}{event.ip && <span className="block text-[#81796C]">{event.ip}</span>}</td>
+                    <td className="break-all p-3 text-xs">{event.actor}{event.ip && <span className="block text-[#6F675B]">{event.ip}</span>}</td>
                     <td className="break-words p-3 text-xs">{event.detail}</td>
                   </tr>
                 ))}

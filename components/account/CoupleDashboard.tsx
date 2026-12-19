@@ -160,7 +160,7 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
       <div className="mx-auto max-w-5xl space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#A88739]">{wedding ? "Your wedding" : "Your event"}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#80651F]">{wedding ? "Your wedding" : "Your event"}</p>
             <h1 className="font-serif text-3xl">{account.couple.displayName}</h1>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -204,16 +204,16 @@ export default function CoupleDashboard({ children }: { children?: (account: Acc
 
         {canChoose && (
           <Card title={account.wedding ? "Change your template" : "Choose your template"}>
-            {templates.length === 0 ? <p className="text-sm text-[#81796C]">Loading templates...</p> : groups.map((group) => (
+            {templates.length === 0 ? <p className="text-sm text-[#6F675B]">Loading templates...</p> : groups.map((group) => (
               <div className="mt-4 first:mt-0" key={group.category}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#A88739]">{CATEGORY_LABELS[group.category]}</h3>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#80651F]">{CATEGORY_LABELS[group.category]}</h3>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((template) => {
                     const current = template.id === account.wedding?.templateId;
                     return (
                       <li className={`rounded-xl border p-4 ${current ? "border-[#A88739] bg-[#FBF8F1]" : "border-[#E8E1D4]"}`} key={template.id}>
                         <p className="font-medium">{template.name}</p>
-                        <p className="text-xs text-[#81796C]">{[eventTypeName(template), template.styleTag].filter(Boolean).join(" · ")}</p>
+                        <p className="text-xs text-[#6F675B]">{[eventTypeName(template), template.styleTag].filter(Boolean).join(" · ")}</p>
                         <p className="mt-2 text-sm font-semibold">{template.price ? money(template.price, account.bank.currency) : "Free"}</p>
                         <div className="mt-3 flex gap-2">
                           <Link className="rounded-full border border-[#E6E0D4] px-3 py-1.5 text-xs" href={`/templates/${template.id}`} target="_blank">Preview</Link>
@@ -270,7 +270,7 @@ function CompleteNames({ account, onCancel, onSaved }: { account: AccountData; o
 }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return <div className="flex justify-between gap-4 border-b border-[#F0EBE1] pb-2"><dt className="text-[#81796C]">{label}</dt><dd className={`text-right ${strong ? "text-base font-semibold" : ""}`}>{value}</dd></div>;
+  return <div className="flex justify-between gap-4 border-b border-[#F0EBE1] pb-2"><dt className="text-[#6F675B]">{label}</dt><dd className={`text-right ${strong ? "text-base font-semibold" : ""}`}>{value}</dd></div>;
 }
 
 function StatusBanner({ account }: { account: AccountData }) {

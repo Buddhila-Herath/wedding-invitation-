@@ -183,7 +183,7 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
   return (
     <fieldset className="rounded-2xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 text-sm">
       <legend className="px-1 font-serif text-xl">Venue location on the map</legend>
-      <p className="mb-3 text-xs text-[#81796C]">Set the venue in any ONE way: paste a Google Maps link above (the pin is placed for you), search or click the map, or type the coordinates. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
+      <p className="mb-3 text-xs text-[#6F675B]">Set the venue in any ONE way: paste a Google Maps link above (the pin is placed for you), search or click the map, or type the coordinates. The Directions button uses the Google Maps link if you filled one in, otherwise this pin.</p>
 
       <div className="flex gap-2">
         <input
@@ -198,7 +198,7 @@ export default function LocationPicker({ latitude, longitude, mapsLink, onChange
           <Search size={15} aria-hidden="true" /> Search
         </button>
       </div>
-      {message && <p className="mt-2 text-xs text-[#81796C]" role="status">{message}</p>}
+      {message && <p className="mt-2 text-xs text-[#6F675B]" role="status">{message}</p>}
       {results.length > 0 && (
         <ul className="mt-2 divide-y divide-[#EEE9E0] rounded-xl border border-[#E6E0D4] bg-white">
           {results.map((result) => (

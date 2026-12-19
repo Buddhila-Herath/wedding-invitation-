@@ -117,11 +117,11 @@ export default function SecurityPanel() {
             {events.map((event) => (
               <li className="py-2" key={event.id}>
                 <span className={event.outcome === "success" ? "text-emerald-700" : "text-red-700"}>{event.outcome}</span> · {event.action.replaceAll("_", " ")} · {new Date(event.at).toLocaleString()}
-                <span className="block text-[#81796C]">{[event.actor, event.ip, event.detail].filter(Boolean).join(" · ")}</span>
+                <span className="block text-[#6F675B]">{[event.actor, event.ip, event.detail].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>
-          {!events.length && <p className="mt-2 text-sm text-[#81796C]">Nothing recorded yet.</p>}
+          {!events.length && <p className="mt-2 text-sm text-[#6F675B]">Nothing recorded yet.</p>}
         </section>
       </div>
     </main>

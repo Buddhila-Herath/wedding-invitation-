@@ -94,7 +94,7 @@ export default function GuestImport({ weddingId, wedding, onImported, url = "/ap
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-serif text-xl">Import from a spreadsheet</h2>
-          <p className="mt-1 text-xs text-[#81796C]">Add up to 300 guests from an Excel or CSV file. You see a preview first; names already on the list are skipped.</p>
+          <p className="mt-1 text-xs text-[#6F675B]">Add up to 300 guests from an Excel or CSV file. You see a preview first; names already on the list are skipped.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -129,7 +129,7 @@ export default function GuestImport({ weddingId, wedding, onImported, url = "/ap
               <li className="flex items-start gap-2 px-3 py-2" key={row.row}>
                 {row.status === "ok" ? <CheckCircle2 aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-700" size={15} /> : row.status === "duplicate" ? <Copy aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" size={15} /> : <AlertTriangle aria-hidden="true" className="mt-0.5 shrink-0 text-red-700" size={15} />}
                 <span className="min-w-0">
-                  <span className="text-xs text-[#81796C]">Row {row.row} · </span>{row.name}
+                  <span className="text-xs text-[#6F675B]">Row {row.row} · </span>{row.name}
                   {row.status === "error" && <span className="block text-xs text-red-700">{row.problem}</span>}
                   {row.status === "duplicate" && <span className="block text-xs text-amber-800">Already on the list, will be skipped</span>}
                 </span>

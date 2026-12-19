@@ -46,7 +46,7 @@ export default function DressCodeField({ value, onChange }: Props) {
       )}
 
       <fieldset className="mt-4">
-        <legend className="text-sm font-medium">Colours guests can wear <span className="font-normal text-[#81796C]">(optional)</span></legend>
+        <legend className="text-sm font-medium">Colours guests can wear <span className="font-normal text-[#6F675B]">(optional)</span></legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {[...DRESS_COLORS.map((color) => ({ name: color.name, hex: color.hex as string })), ...extra.map((name) => ({ name, hex: "" }))].map((color) => {
             const on = parsed.colors.includes(color.name);
@@ -64,7 +64,7 @@ export default function DressCodeField({ value, onChange }: Props) {
           <input aria-label="Add another colour" className="w-full max-w-xs rounded-xl border border-[#E6E0D4] bg-[#FDFCF9] px-4 py-2.5 text-sm outline-none focus:border-[#A88739] focus:ring-2 focus:ring-[#A88739]/15" maxLength={30} onChange={(event) => setNewColor(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addColor(); } }} placeholder="Another colour, e.g. Teal" value={newColor} />
           <button className="inline-flex items-center gap-1 rounded-xl border border-[#D9C99E] px-3 text-sm text-[#755B22] hover:bg-[#F2EBD9]" onClick={addColor} type="button"><Plus aria-hidden="true" size={14} /> Add</button>
         </div>
-        <p className="mt-1 text-xs text-[#81796C]">{value ? `Guests will see: “${value}”` : "Nothing is shown to guests until you choose something."}</p>
+        <p className="mt-1 text-xs text-[#6F675B]">{value ? `Guests will see: “${value}”` : "Nothing is shown to guests until you choose something."}</p>
       </fieldset>
     </div>
   );

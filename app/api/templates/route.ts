@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/server/http";
+import { allowRequest } from "@/lib/server/rate-limit";
 import { pageOf } from "@/lib/server/listing";
 import { isEventCategory } from "@/lib/wedding/events";
 import { GALLERY_PAGE, galleryPage } from "@/lib/wedding/gallery";
@@ -9,6 +10,7 @@ import { getPaymentSettings } from "@/lib/server/payments";
 /** Public templates. The gallery asks for one page of a tab (?page, ?category, ?size); without ?page, all of them. */
 export async function GET(request: Request) {
   try {
+    if (!await allowRequest("site-read", 600, 60_000)) return jsonError("Too many requests. Try again in a minute.", 429);
     const params = new URL(request.url).searchParams;
     const templates = await listPublicTemplates();
     const wanted = params.get("category");

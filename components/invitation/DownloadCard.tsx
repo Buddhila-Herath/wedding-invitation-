@@ -2,10 +2,12 @@
 
 import { useState, type MouseEvent } from "react";
 import { Download } from "lucide-react";
+import { messagesFor } from "@/lib/i18n/messages";
 import { cardElementPdf, invitationPdf, type CardText } from "@/lib/wedding/invitation-pdf";
 
 /** Saves the invitation card as a PDF. Shown to invited guests only, never on template previews. */
-export default function DownloadCard({ card, className = "" }: { card: CardText; className?: string }) {
+export default function DownloadCard({ card, className = "", language }: { card: CardText; className?: string; language?: string }) {
+  const t = messagesFor(language);
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
   async function download(event: MouseEvent<HTMLButtonElement>) {
@@ -37,8 +39,8 @@ export default function DownloadCard({ card, className = "" }: { card: CardText;
   }
 
   return (
-    <button data-no-export="true" aria-label="Download invitation as PDF" className={`inline-flex items-center gap-2 rounded-full border border-current px-4 py-2 text-xs disabled:opacity-60 ${className}`} disabled={state === "busy"} onClick={download} type="button">
-      <Download size={14} aria-hidden="true" />{state === "busy" ? "Preparing..." : state === "failed" ? "Try again" : "PDF"}
+    <button data-no-export="true" aria-label={t.downloadPdf} className={`inline-flex items-center gap-2 rounded-full border border-current px-4 py-2 text-xs disabled:opacity-60 ${className}`} disabled={state === "busy"} onClick={download} type="button">
+      <Download size={14} aria-hidden="true" />{state === "busy" ? t.preparing : state === "failed" ? t.tryAgain : "PDF"}
     </button>
   );
 }

@@ -87,7 +87,7 @@ test("forgot password asks for the email, then the code and a new password", asy
 
 test("the gallery shows 12 templates, then 12 more each time", async ({ page }) => {
   await page.goto("/templates");
-  const cards = page.getByRole("button", { name: / details$/ });
+  const cards = page.getByRole("button", { name: / details / });
   await expect(cards).toHaveCount(12);
   // The server sends a page, not the whole catalogue, and no card comes twice.
   const first = (await (await page.request.get("/api/templates?page=1")).json()).data;

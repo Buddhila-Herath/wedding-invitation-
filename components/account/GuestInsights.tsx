@@ -5,6 +5,7 @@ import { Bars, ChartCard, Columns, Donut, StatTile, STATUS, type Datum } from "@
 import type { Guest } from "@/components/admin/guest-types";
 import { coupleRequest } from "@/lib/couple-client";
 import { ACCOUNT_TOKEN } from "@/lib/couple-token";
+import { engagement } from "@/lib/guests/insights";
 
 type Data = { guests: Guest[]; wishes: { id: string }[] };
 
@@ -22,7 +23,7 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
   }, [liveVersion]);
 
   if (error) return <p className="text-sm text-red-700" role="alert">{error}</p>;
-  if (!data) return <p className="text-sm text-[#81796C]">Loading...</p>;
+  if (!data) return <p className="text-sm text-[#6F675B]">Loading...</p>;
 
   // Cancelled links are not part of the guest list any more.
   const guests = data.guests.filter((guest) => guest.invitationStatus === "active");
@@ -32,6 +33,7 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
   const waiting = by("pending");
   const people = guests.reduce((sum, guest) => sum + (guest.rsvpStatus === "accepted" ? guest.rsvpCount ?? 0 : 0), 0);
   const rate = guests.length ? Math.round(((accepted + declined) / guests.length) * 100) : 0;
+  const reach = engagement(data.guests);
 
   const replies: Datum[] = [
     { label: "Accepted", value: accepted, color: STATUS.good },
@@ -42,6 +44,13 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
     const list = guests.filter((guest) => guest.guestType === type);
     return { label: { individual: "Individuals", couple: "Couples", family: "Families" }[type], value: list.length, note: `${by("accepted", list)} accepted` };
   });
+  // From invitation to reply: where guests stop.
+  const funnel: Datum[] = [
+    { label: "Invited", value: reach.invited },
+    { label: "Opened their link", value: reach.opened, note: `${reach.openRate}%` },
+    { label: "Replied", value: reach.replied, note: `${reach.replyRate}%` },
+    { label: "Coming", value: reach.accepted },
+  ];
   const sending: Datum[] = [
     { label: "Sent by email", value: guests.filter((guest) => guest.emailStatus === "sent").length },
     { label: "Sent by WhatsApp", value: guests.filter((guest) => guest.whatsAppStatus === "sent").length },
@@ -61,6 +70,9 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
         <StatTile label="Invitations" value={String(guests.length)} />
         <StatTile label="People coming" note="Counted from accepted replies" value={String(people)} />
         <StatTile label="Replied" note={`${accepted + declined} of ${guests.length}`} value={`${rate}%`} />
+        <StatTile label="Opened their link" note={`${reach.opened} of ${reach.invited}`} value={`${reach.openRate}%`} />
+        <StatTile label="Opened, no reply" note="Good ones to remind" value={String(reach.openedNoReply)} />
+        <StatTile label="Never opened" note="Check their email or number" value={String(reach.neverOpened)} />
         <StatTile label="Wishes" note={`${guests.filter((guest) => guest.rsvpMessage).length} messages with replies`} value={String(data.wishes.length)} />
         <StatTile label="Accepted" value={String(accepted)} />
         <StatTile label="Declined" value={String(declined)} />
@@ -68,6 +80,7 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
         <StatTile label="Cancelled links" value={String(data.guests.length - guests.length)} />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <ChartCard data={funnel} title="From invitation to reply"><Bars data={funnel} /></ChartCard>
         <ChartCard data={replies} title="Replies"><Donut data={replies} totalLabel="invitations" /></ChartCard>
         <ChartCard data={types} title="Who you invited"><Bars data={types} /></ChartCard>
         <ChartCard data={days} title="Replies in the last 14 days"><Columns data={days} /></ChartCard>

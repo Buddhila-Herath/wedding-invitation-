@@ -28,6 +28,13 @@ const guestSchema = new Schema(
     rsvpCount: { type: Number, min: 0, max: 20, default: 0 },
     rsvpMessage: { type: String, trim: true, maxlength: 500 },
     rsvpAt: { type: Date },
+    // Opens of the personal link: a refresh within half an hour is not counted again (see lib/guests/views.ts).
+    viewCount: { type: Number, min: 0, default: 0 },
+    firstViewedAt: { type: Date },
+    lastViewedAt: { type: Date },
+    // When the last "please reply" reminder went out, and how many were sent.
+    reminderSentAt: { type: Date },
+    reminderCount: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true, versionKey: false },
 );

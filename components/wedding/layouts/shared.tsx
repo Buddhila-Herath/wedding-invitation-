@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { request } from "@/lib/api-client";
 import { defaultInviteMessage, displayNames, fillWording, isWedding } from "@/lib/wedding/events";
 import { isShown } from "@/lib/wedding/visibility";
+import { dateLocale, isTranslated, messagesFor, type Messages } from "@/lib/i18n/messages";
 
 export const SECTION_KEYS = ["home", "couple", "story", "countdown", "details", "invitation", "schedule", "gallery", "gift", "wishes"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
@@ -21,7 +22,7 @@ type Wish = { id: string; name: string; message: string };
 
 export type GuestMode = { token: string; greeting?: string; guestName?: string; actions: ReactNode };
 
-function useWishes(enabled: boolean, weddingId: string | undefined, token: string | undefined) {
+function useWishes(enabled: boolean, weddingId: string | undefined, token: string | undefined, t: Messages) {
   const [list, setList] = useState<Wish[]>([]);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,10 +46,10 @@ function useWishes(enabled: boolean, weddingId: string | undefined, token: strin
     try {
       await request(`/api/invitations/${encodeURIComponent(token ?? "")}/wish`, { method: "POST", body: JSON.stringify({ message }) });
       setMessage("");
-      toast.success("Thank you, your wish is on the page.");
+      toast.success(t.wishSent);
       setVersion((current) => current + 1);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to send your wish.");
+      toast.error(error instanceof Error ? error.message : t.wishFailed);
     } finally {
       setSaving(false);
     }
@@ -61,9 +62,11 @@ export function useInvite(guest?: GuestMode) {
   const wedding = useWedding();
   const content = useWeddingContent();
   const weddingSite = isWedding(wedding);
+  const language = wedding?.language;
+  const t = messagesFor(language);
   const names = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]).filter(Boolean);
   const date = wedding?.weddingDate ? new Date(`${wedding.weddingDate}T00:00:00`) : null;
-  const format = (options: Intl.DateTimeFormatOptions) => date?.toLocaleDateString("en", options) ?? "";
+  const format = (options: Intl.DateTimeFormatOptions) => date?.toLocaleDateString(dateLocale(language), options) ?? "";
   const photos = content.gallery.photos.filter(Boolean);
   const couple = content.couple;
   const description = wedding?.eventDescription || wedding?.weddingDescription || couple.description;
@@ -73,7 +76,7 @@ export function useInvite(guest?: GuestMode) {
       { name: wedding?.brideName || couple.brideRole, role: couple.brideRole, sub: couple.brideSubtitle, bio: couple.brideBio, image: couple.brideImageUrl },
     ]
     : [{ name: wedding?.hostName || names[0] || "Your host", role: couple.groomRole, sub: couple.groomSubtitle, bio: couple.groomBio, image: couple.groomImageUrl }];
-  const wording = content.invitation.inviteMessage?.trim() || (weddingSite ? "" : defaultInviteMessage(wedding ?? undefined));
+  const wording = content.invitation.inviteMessage?.trim() || (weddingSite && !isTranslated(language) ? "" : defaultInviteMessage(wedding ?? undefined, language));
   const personal = guest && wording && guest.guestName
     ? fillWording(wording, {
       guestName: guest.guestName, groomName: wedding?.groomName ?? "", brideName: wedding?.brideName ?? "",
@@ -81,7 +84,7 @@ export function useInvite(guest?: GuestMode) {
     })
     : guest?.greeting ?? "";
 
-  const wishes = useWishes(content.wishes.enabled, wedding?.id, guest?.token);
+  const wishes = useWishes(content.wishes.enabled, wedding?.id, guest?.token, t);
   const [giftOpen, setGiftOpen] = useState(false);
   const [zoomed, setZoomed] = useState<string | null>(null);
 
@@ -96,6 +99,8 @@ export function useInvite(guest?: GuestMode) {
   return {
     content,
     guest,
+    language,
+    t,
     head: {
       couple: head(couple.eyebrow, couple.title),
       story: head(content.story.eyebrow, `${content.story.titleLineOne} ${content.story.titleLineTwo}`.trim()),
@@ -183,7 +188,8 @@ export function sectionOrder(d: Invite, sections: string[], hidden: { hidden?: r
   return order.filter((key) => has[key]);
 }
 
-export function useCountdown(date: Date | null) {
+export function useCountdown(date: Date | null, language?: string) {
+  const t = messagesFor(language);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -194,10 +200,10 @@ export function useCountdown(date: Date | null) {
   const left = date && now ? Math.max(0, date.getTime() - now) : 0;
   const pad = (value: number) => String(value).padStart(2, "0");
   return [
-    { label: "Days", value: pad(Math.floor(left / 86_400_000)) },
-    { label: "Hours", value: pad(Math.floor(left / 3_600_000) % 24) },
-    { label: "Minutes", value: pad(Math.floor(left / 60_000) % 60) },
-    { label: "Seconds", value: pad(Math.floor(left / 1000) % 60) },
+    { label: t.days, value: pad(Math.floor(left / 86_400_000)) },
+    { label: t.hours, value: pad(Math.floor(left / 3_600_000) % 24) },
+    { label: t.minutes, value: pad(Math.floor(left / 60_000) % 60) },
+    { label: t.seconds, value: pad(Math.floor(left / 1000) % 60) },
   ];
 }
 
@@ -226,8 +232,8 @@ export function PhotoViewer({ d }: { d: Invite }) {
   useEffect(() => { if (d.zoomed) dialog.current?.showModal(); }, [d.zoomed]);
   if (!d.zoomed) return null;
   return (
-    <dialog aria-label="Photo" className="m-auto h-[90vh] w-[94vw] bg-transparent backdrop:bg-black/90" onClose={() => d.zoom(null)} ref={dialog}>
-      <button aria-label="Close photo" className="absolute right-2 top-2 z-10 rounded-full bg-white p-2 text-black" onClick={() => dialog.current?.close()} type="button"><X size={18} /></button>
+    <dialog aria-label={d.t.photo} className="m-auto h-[90vh] w-[94vw] bg-transparent backdrop:bg-black/90" onClose={() => d.zoom(null)} ref={dialog}>
+      <button aria-label={d.t.closePhoto} className="absolute right-2 top-2 z-10 rounded-full bg-white p-2 text-black" onClick={() => dialog.current?.close()} type="button"><X size={18} /></button>
       <Image alt="" className="object-contain" fill sizes="94vw" src={d.zoomed} unoptimized={d.zoomed.startsWith("https://")} />
     </dialog>
   );
@@ -237,11 +243,11 @@ export function PhotoViewer({ d }: { d: Invite }) {
 export function GiftBox({ d, button, panel }: { d: Invite; button: string; panel: string }) {
   return (
     <>
-      <button aria-expanded={d.giftOpen} className={button} onClick={d.toggleGift} type="button">{d.giftOpen ? "Close" : "Open gift box"}</button>
+      <button aria-expanded={d.giftOpen} className={button} onClick={d.toggleGift} type="button">{d.giftOpen ? d.t.closeGift : d.t.openGift}</button>
       {d.giftOpen && (
         <div className={`mx-auto mt-6 max-w-xs bg-white p-5 text-[#222] ${panel}`}>
           {d.gift.qrImageUrl && (
-            <span className="relative block aspect-square w-full"><Image alt="Gift QR code" className="object-contain" fill sizes="280px" src={d.gift.qrImageUrl} unoptimized /></span>
+            <span className="relative block aspect-square w-full"><Image alt={d.t.giftQr} className="object-contain" fill sizes="280px" src={d.gift.qrImageUrl} unoptimized /></span>
           )}
           {d.gift.details && <p className="mt-3 whitespace-pre-line text-sm">{d.gift.details}</p>}
         </div>
@@ -257,9 +263,9 @@ export function WishWall({ d, list, item, button }: { d: Invite; list: string; i
     <>
       {wishes.canSend && (
         <form className="mx-auto mb-6 max-w-md text-left" onSubmit={wishes.send}>
-          <label className="text-sm font-medium" htmlFor="wish-message">Your wish</label>
+          <label className="text-sm font-medium" htmlFor="wish-message">{d.t.yourWish}</label>
           <textarea className="mt-1 min-h-24 w-full border border-(--line) bg-white px-4 py-3 text-sm text-[#222]" id="wish-message" maxLength={300} onChange={(event) => wishes.setMessage(event.target.value)} required value={wishes.message} />
-          <button className={`mt-2 w-full disabled:opacity-60 ${button}`} disabled={wishes.saving} type="submit">{wishes.saving ? "Sending..." : "Send wish"}</button>
+          <button className={`mt-2 w-full disabled:opacity-60 ${button}`} disabled={wishes.saving} type="submit">{wishes.saving ? d.t.sending : d.t.sendWish}</button>
         </form>
       )}
       <ul className={list}>
@@ -325,6 +331,7 @@ export function Notes({ d, id }: { d: Invite; id: "couple" | "story" | "countdow
             closing: invitation.receptionLine,
           }}
           className="mt-3"
+          language={d.language}
         />
       )}
     </div>

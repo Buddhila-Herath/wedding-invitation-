@@ -3,6 +3,7 @@ import { getAuthenticatedAdmin } from "@/lib/server/auth";
 import { DEFAULT_WEDDING_CONTENT } from "@/lib/wedding/default-content";
 import { weddingPageContentSchema } from "@/lib/validations/wedding";
 import { eventTypeOf } from "@/lib/wedding/events";
+import { normalizeLanguage } from "@/lib/i18n/messages";
 import { cleanStoredContent } from "@/lib/wedding/openings";
 
 export function jsonError(message: string, status: number) {
@@ -64,10 +65,10 @@ export function verifySameOrigin(request: Request) {
 }
 
 export function safeGuest(guest: Record<string, unknown>) {
-  const { _id, weddingId, guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus, rsvpCount, rsvpMessage, createdAt, updatedAt, emailSentTo, emailFailedTo, whatsAppSentTo, whatsAppFailedTo, rsvpAt } = guest;
+  const { _id, weddingId, guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus, rsvpCount, rsvpMessage, createdAt, updatedAt, emailSentTo, emailFailedTo, whatsAppSentTo, whatsAppFailedTo, rsvpAt, viewCount, firstViewedAt, lastViewedAt, reminderSentAt, reminderCount } = guest;
   const whatsAppStatus: "sent" | "failed" | undefined = !phone ? undefined : phone === whatsAppSentTo ? "sent" : phone === whatsAppFailedTo ? "failed" : undefined;
   const emailStatus: "sent" | "failed" | undefined = !email ? undefined : email === emailSentTo ? "sent" : email === emailFailedTo ? "failed" : undefined;
-  return { id: String(_id), weddingId: typeof weddingId === "string" ? weddingId : "primary", guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus: rsvpStatus ?? "pending", rsvpCount: rsvpCount ?? 0, rsvpMessage, createdAt, updatedAt, emailStatus, whatsAppStatus, rsvpAt };
+  return { id: String(_id), weddingId: typeof weddingId === "string" ? weddingId : "primary", guestType, primaryGuestName, secondaryGuestName, familyName, email, phone, invitationStatus, rsvpStatus: rsvpStatus ?? "pending", rsvpCount: rsvpCount ?? 0, rsvpMessage, createdAt, updatedAt, emailStatus, whatsAppStatus, rsvpAt, viewCount: viewCount ?? 0, firstViewedAt, lastViewedAt, reminderSentAt, reminderCount: reminderCount ?? 0 };
 }
 
 export function safeWedding(wedding: Record<string, unknown> | null) {
@@ -83,6 +84,7 @@ export function safeWedding(wedding: Record<string, unknown> | null) {
     templateId: typeof templateId === "string" ? templateId : "classic-gold",
     eventType: eventTypeOf(wedding),
     eventLabel: str(wedding.eventLabel),
+    language: normalizeLanguage(wedding.language),
     groomName: str(groomName),
     brideName: str(brideName),
     weddingDate,

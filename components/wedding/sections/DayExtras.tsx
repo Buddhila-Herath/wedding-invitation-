@@ -6,6 +6,7 @@ import { Gift as GiftIcon, Heart } from "lucide-react";
 import { request } from "@/lib/api-client";
 import type { WeddingPageContent } from "@/lib/types";
 import { useToast } from "@/components/ui/Toast";
+import { messagesFor } from "@/lib/i18n/messages";
 
 const heading = "text-center font-(family-name:--font-cormorant) text-4xl text-[color:var(--w-text,#222222)] md:text-5xl";
 const body = "font-(family-name:--font-montserrat) text-[color:var(--w-text,#222222)]";
@@ -32,21 +33,22 @@ export function Schedule({ schedule }: { schedule: WeddingPageContent["schedule"
   );
 }
 
-export function Gift({ gift }: { gift: WeddingPageContent["gift"] }) {
+export function Gift({ gift, language }: { gift: WeddingPageContent["gift"]; language?: string }) {
   const [open, setOpen] = useState(false);
+  const t = messagesFor(language);
   if (!gift.qrImageUrl && !gift.details) return null;
   return (
     <section id="gift" className={`bg-[color:var(--w-bg-alt,#F6F2EB)] px-5 py-20 text-center ${body}`}>
       <h2 className={heading}>{gift.title}</h2>
-      {gift.note && <p className="mx-auto mt-4 max-w-md text-sm text-[color:var(--w-muted,#777777)]">{gift.note}</p>}
+      {gift.note && <p className="mx-auto mt-4 max-w-md text-sm text-[color:var(--w-muted,#666666)]">{gift.note}</p>}
       <button aria-expanded={open} className="mt-7 inline-flex items-center gap-2 rounded-full bg-[color:var(--w-accent,#b89546)] px-7 py-3 text-sm text-white" onClick={() => setOpen(!open)} type="button">
-        <GiftIcon size={16} /> {open ? "Close" : "Open gift box"}
+        <GiftIcon size={16} /> {open ? t.closeGift : t.openGift}
       </button>
       {open && (
         <div className="mx-auto mt-6 max-w-xs rounded-2xl bg-white p-5 text-[#222]">
           {gift.qrImageUrl && (
             <div className="relative aspect-square w-full">
-              <Image alt="Gift QR code" className="object-contain" fill sizes="280px" src={gift.qrImageUrl} unoptimized />
+              <Image alt={t.giftQr} className="object-contain" fill sizes="280px" src={gift.qrImageUrl} unoptimized />
             </div>
           )}
           {gift.details && <p className="mt-3 whitespace-pre-line text-sm">{gift.details}</p>}
@@ -58,7 +60,8 @@ export function Gift({ gift }: { gift: WeddingPageContent["gift"] }) {
 
 type Wish = { id: string; name: string; message: string };
 
-export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageContent["wishes"]; weddingId?: string; token?: string }) {
+export function Wishes({ wishes, weddingId, token, language }: { wishes: WeddingPageContent["wishes"]; weddingId?: string; token?: string; language?: string }) {
+  const t = messagesFor(language);
   const [list, setList] = useState<Wish[]>([]);
   const [message, setMessage] = useState("");
   const toast = useToast();
@@ -82,10 +85,10 @@ export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageConten
     try {
       await request(`/api/invitations/${encodeURIComponent(token ?? "")}/wish`, { method: "POST", body: JSON.stringify({ message }) });
       setMessage("");
-      toast.success("Thank you, your wish is on the page.");
+      toast.success(t.wishSent);
       setVersion((current) => current + 1);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to send your wish.");
+      toast.error(error instanceof Error ? error.message : t.wishFailed);
     } finally {
       setSaving(false);
     }
@@ -98,9 +101,9 @@ export function Wishes({ wishes, weddingId, token }: { wishes: WeddingPageConten
       <div className="mx-auto mt-8 max-w-md">
         {token && (
           <form onSubmit={send}>
-            <label className="text-sm font-medium" htmlFor="wish-message">Your wish</label>
+            <label className="text-sm font-medium" htmlFor="wish-message">{t.yourWish}</label>
             <textarea className="mt-1 min-h-24 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-3 text-sm text-[#222222]" id="wish-message" maxLength={300} onChange={(event) => setMessage(event.target.value)} required value={message} />
-            <button className="mt-2 w-full rounded-full bg-[color:var(--w-accent,#b89546)] px-6 py-3 text-sm text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? "Sending..." : "Send wish"}</button>
+            <button className="mt-2 w-full rounded-full bg-[color:var(--w-accent,#b89546)] px-6 py-3 text-sm text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? t.sending : t.sendWish}</button>
           </form>
         )}
         <ul className="mt-6 max-h-96 space-y-3 overflow-y-auto">

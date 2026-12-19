@@ -3,6 +3,7 @@
  * anything without an event type (every record made before events existed) is a wedding.
  * Plain module with relative imports only, so it runs in the browser, on the server and in node tests.
  */
+import { normalizeLanguage } from "../i18n/messages.ts";
 
 export const EVENT_CATEGORIES = ["wedding", "celebration", "party", "corporate", "religious", "seasonal", "social", "other"] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
@@ -227,9 +228,25 @@ export function fillWording(template: string, values: WordingValues) {
     .trim();
 }
 
-/** The starting invitation sentence for an event type. Organizers can edit it. */
-export function defaultInviteMessage(value: Typed | string) {
+/** Starting invitation sentences in Sinhala and Tamil (weddings, birthdays, every other event). */
+const TRANSLATED_INVITE = {
+  si: {
+    wedding: "ආදරණීය {guestName}, {groomName} සහ {brideName} ගේ මංගල උත්සවයට ඔබව සාදරයෙන් ආරාධනා කරමු.",
+    birthday: "ආදරණීය {guestName}, {hostName} ගේ උපන්දින සැමරුමට ඔබට සාදරයෙන් ආරාධනා කරමු.",
+    event: "ආදරණීය {guestName}, {eventTitle} සඳහා ඔබට සාදරයෙන් ආරාධනා කරමු.",
+  },
+  ta: {
+    wedding: "அன்புள்ள {guestName}, {groomName} மற்றும் {brideName} ஆகியோரின் திருமணத்திற்கு உங்களை அன்புடன் அழைக்கிறோம்.",
+    birthday: "அன்புள்ள {guestName}, {hostName} அவர்களின் பிறந்தநாள் விழாவிற்கு உங்களை அன்புடன் அழைக்கிறோம்.",
+    event: "அன்புள்ள {guestName}, {eventTitle} நிகழ்வுக்கு உங்களை அன்புடன் அழைக்கிறோம்.",
+  },
+} as const;
+
+/** The starting invitation sentence for an event type (in the invitation's language). Organizers can edit it. */
+export function defaultInviteMessage(value: Typed | string, language?: string) {
   const type = eventTypeOf(value);
+  const lang = normalizeLanguage(language);
+  if (lang !== "en") return TRANSLATED_INVITE[lang][type === "wedding" ? "wedding" : type === "birthday" ? "birthday" : "event"];
   switch (type) {
     case "wedding": return "Dear {guestName}, you are warmly invited to celebrate the wedding of {groomName} & {brideName}.";
     case "birthday": return "Dear {guestName}, you are invited to {hostName}'s Birthday Celebration.";

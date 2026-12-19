@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { createGreeting, invitationGuestName } from "@/lib/guests/greetings";
 import { hashInvitationToken } from "@/lib/guests/token";
+import { viewUpdate } from "@/lib/guests/views";
+import { normalizeLanguage } from "@/lib/i18n/messages";
 import { jsonError, safeWedding } from "@/lib/server/http";
 import { allowRequest } from "@/lib/server/rate-limit";
 
@@ -31,13 +33,21 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const wedding = await Wedding.findOne({ _id: guest.weddingId ?? "primary", ...PUBLIC_WEDDING }).lean();
     if (!wedding) return jsonError("Invitation not found.", 404);
 
+    // Count this open for the host's numbers. Never lets a counting problem break the invitation.
+    try {
+      await Guest.updateOne({ _id: guest._id }, viewUpdate(new Date()), { timestamps: false, updatePipeline: true });
+    } catch (viewError) {
+      console.error("Recording an invitation view failed:", viewError);
+    }
+    const language = normalizeLanguage(wedding.language);
+
     return NextResponse.json({
       success: true,
       data: {
         guest: {
           guestType: guest.guestType,
-          greeting: createGreeting(guest),
-          guestName: invitationGuestName(guest),
+          greeting: createGreeting(guest, language),
+          guestName: invitationGuestName(guest, language),
           rsvpStatus: guest.rsvpStatus ?? "pending",
           rsvpCount: guest.rsvpCount ?? 0,
           rsvpMessage: guest.rsvpMessage ?? "",

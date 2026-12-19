@@ -19,22 +19,22 @@ type Recipient = {
 };
 
 /** Emails one invitation and records the result on the guest. Never throws. */
-export async function emailInvitation(guest: Recipient, weddingId: string, link: string): Promise<"sent" | "failed" | undefined> {
+export async function emailInvitation(guest: Recipient, weddingId: string, link: string, options: { reminder?: boolean } = {}): Promise<"sent" | "failed" | undefined> {
   const to = guest.email;
   if (!to || !emailEnabled()) return undefined;
   let sent = false;
   try {
     // Protects the email quota: a wedding can only send so many a day.
     if (!await takeSendSlot(weddingId, "email")) throw new Error("Daily email limit reached for this site.");
-    const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName weddingDate eventDate venueName content.design").lean<{
-      eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; weddingDate?: string; eventDate?: string; venueName?: string;
+    const wedding = await Wedding.findById(weddingId).select("eventType language groomName brideName eventTitle hostName weddingDate eventDate venueName content.design").lean<{
+      language?: string; eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string; weddingDate?: string; eventDate?: string; venueName?: string;
       content?: { design?: { style?: { accentColor?: string } } };
     }>();
     if (!wedding) return undefined;
-    const name = guestDisplayName(guest);
+    const name = guestDisplayName(guest, wedding.language);
     const { content, weddingDate: _weddingDate, eventDate: _eventDate, ...site } = wedding;
     void _weddingDate; void _eventDate;
-    const message = invitationEmail({ ...site, guestName: name, date: siteDate(wedding), link, accentColor: content?.design?.style?.accentColor });
+    const message = invitationEmail({ ...site, guestName: name, date: siteDate(wedding), link, accentColor: content?.design?.style?.accentColor, reminder: options.reminder });
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },

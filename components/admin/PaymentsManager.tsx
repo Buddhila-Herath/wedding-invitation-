@@ -154,20 +154,20 @@ export default function PaymentsManager() {
               <SearchBox label="Name, email or template" onSearch={searchPayments} />
               <DateRange onChange={(value) => { setRange(value); setPage(1); }} value={range} />
             </div>
-            {!payments ? <p className="mt-6 text-sm text-[#81796C]">Loading...</p> : payments.length === 0 ? <p className="mt-6 text-sm text-[#81796C]">No payments here.</p> : (
+            {!payments ? <p className="mt-6 text-sm text-[#6F675B]">Loading...</p> : payments.length === 0 ? <p className="mt-6 text-sm text-[#6F675B]">No payments here.</p> : (
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {payments.map((payment) => (
                   <li className="rounded-2xl border border-[#E8E1D4] bg-white p-4" key={payment.id}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-medium">{payment.couple?.name || "Deleted account"}</p>
-                        <p className="text-xs text-[#81796C]">{payment.couple?.email}{payment.couple?.phone ? ` · ${payment.couple.phone}` : ""}</p>
+                        <p className="text-xs text-[#6F675B]">{payment.couple?.email}{payment.couple?.phone ? ` · ${payment.couple.phone}` : ""}</p>
                       </div>
                       <span className={`rounded-full px-2.5 py-1 text-xs capitalize ${STATUS_STYLE[payment.status]}`}>{payment.status}</span>
                     </div>
                     <p className="mt-2 text-sm">{payment.templateName} · <strong>{payment.currency} {payment.amount.toLocaleString()}</strong></p>
-                    <p className="text-xs text-[#81796C]">{payment.categoryName} · {payment.eventTypeName}</p>
-                    <p className="text-xs text-[#81796C]">Sent {new Date(payment.submittedAt).toLocaleString()}</p>
+                    <p className="text-xs text-[#6F675B]">{payment.categoryName} · {payment.eventTypeName}</p>
+                    <p className="text-xs text-[#6F675B]">Sent {new Date(payment.submittedAt).toLocaleString()}</p>
                     {payment.adminNote && <p className="mt-1 text-xs text-[#5E574B]">Note: {payment.adminNote}</p>}
                     <button className="mt-3 rounded-full bg-[#302B22] px-4 py-1.5 text-sm text-white" onClick={() => { setOpen(payment); setNote(""); }} type="button">View payment</button>
                   </li>
@@ -182,15 +182,15 @@ export default function PaymentsManager() {
           <div className="mt-6">
           <SearchBox label="Name or email" onSearch={searchCouples} />
           <section className="mt-3 overflow-x-auto rounded-2xl border border-[#E8E1D4] bg-white">
-            {!couples ? <p className="p-4 text-sm">Loading...</p> : couples.length === 0 ? <p className="p-4 text-sm text-[#81796C]">No organizer accounts yet.</p> : (
+            {!couples ? <p className="p-4 text-sm">Loading...</p> : couples.length === 0 ? <p className="p-4 text-sm text-[#6F675B]">No organizer accounts yet.</p> : (
               <table className="w-full min-w-[40rem] text-left text-sm">
-                <thead className="bg-[#FBF8F1] text-xs uppercase text-[#81796C]"><tr><th className="p-3">Organizer</th><th className="p-3">Contact</th><th className="p-3">Site</th><th className="p-3">Account</th></tr></thead>
+                <thead className="bg-[#FBF8F1] text-xs uppercase text-[#6F675B]"><tr><th className="p-3">Organizer</th><th className="p-3">Contact</th><th className="p-3">Site</th><th className="p-3">Account</th></tr></thead>
                 <tbody>
                   {couples.map((couple) => (
                     <tr className="border-t border-[#F0EBE1]" key={couple.id}>
                       <td className="p-3">{couple.name}</td>
-                      <td className="p-3">{couple.email}<br /><span className="text-xs text-[#81796C]">{couple.phone}</span></td>
-                      <td className="p-3">{couple.wedding ? <>{couple.wedding.templateId} <span className="text-xs text-[#81796C]">({eventTypeName(couple.wedding)}, {couple.wedding.accessStatus.replace("_", " ")})</span></> : <span className="text-[#81796C]">Not started</span>}</td>
+                      <td className="p-3">{couple.email}<br /><span className="text-xs text-[#6F675B]">{couple.phone}</span></td>
+                      <td className="p-3">{couple.wedding ? <>{couple.wedding.templateId} <span className="text-xs text-[#6F675B]">({eventTypeName(couple.wedding)}, {couple.wedding.accessStatus.replace("_", " ")})</span></> : <span className="text-[#6F675B]">Not started</span>}</td>
                       <td className="p-3">
                         <button className="rounded-full border border-[#E6E0D4] px-3 py-1 text-xs" onClick={() => void setCoupleStatus(couple, couple.status === "active" ? "blocked" : "active")} type="button">{couple.status === "active" ? "Block" : "Unblock"}</button>
                       </td>
@@ -235,14 +235,14 @@ export default function PaymentsManager() {
                   : <a className="inline-flex items-center gap-2 rounded-full bg-[#302B22] px-5 py-2.5 text-sm text-white" href={open.receiptUrl} rel="noreferrer" target="_blank"><FileText size={16} />Open PDF receipt</a>}
               </div>
               <div className="space-y-2 text-sm">
-                <p><span className="text-[#81796C]">Email:</span> {open.couple?.email}</p>
-                {open.couple?.phone && <p><span className="text-[#81796C]">Phone:</span> {open.couple.phone}</p>}
-                <p><span className="text-[#81796C]">Template:</span> {open.templateName}</p>
-                <p><span className="text-[#81796C]">Category:</span> {open.categoryName}</p>
-                <p><span className="text-[#81796C]">Event type:</span> {open.eventTypeName}</p>
-                <p><span className="text-[#81796C]">Expected:</span> <strong>{open.currency} {open.amount.toLocaleString()}</strong></p>
-                <p><span className="text-[#81796C]">Sent:</span> {new Date(open.submittedAt).toLocaleString()}</p>
-                <p><span className="text-[#81796C]">Status:</span> <span className="capitalize">{open.status}</span></p>
+                <p><span className="text-[#6F675B]">Email:</span> {open.couple?.email}</p>
+                {open.couple?.phone && <p><span className="text-[#6F675B]">Phone:</span> {open.couple.phone}</p>}
+                <p><span className="text-[#6F675B]">Template:</span> {open.templateName}</p>
+                <p><span className="text-[#6F675B]">Category:</span> {open.categoryName}</p>
+                <p><span className="text-[#6F675B]">Event type:</span> {open.eventTypeName}</p>
+                <p><span className="text-[#6F675B]">Expected:</span> <strong>{open.currency} {open.amount.toLocaleString()}</strong></p>
+                <p><span className="text-[#6F675B]">Sent:</span> {new Date(open.submittedAt).toLocaleString()}</p>
+                <p><span className="text-[#6F675B]">Status:</span> <span className="capitalize">{open.status}</span></p>
                 <a className="inline-flex items-center gap-1 text-[#8A6B25] underline" href={open.receiptUrl} rel="noreferrer" target="_blank"><FileText size={14} />Open receipt in a new tab</a>
                 {open.status === "pending" ? (
                   <>
@@ -252,7 +252,7 @@ export default function PaymentsManager() {
                       <button className="inline-flex items-center gap-1 rounded-full bg-red-700 px-4 py-2 text-white disabled:opacity-60" disabled={busy} onClick={() => void decide("reject")} type="button"><X size={15} />Reject Payment</button>
                     </div>
                   </>
-                ) : open.adminNote && <p><span className="text-[#81796C]">Note:</span> {open.adminNote}</p>}
+                ) : open.adminNote && <p><span className="text-[#6F675B]">Note:</span> {open.adminNote}</p>}
               </div>
             </div>
           </div>

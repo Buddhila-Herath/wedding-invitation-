@@ -89,7 +89,7 @@ export default function CustomEventForm() {
               <label className="block font-medium">Reference websites (https links, one per line)<textarea className={field} name="links" rows={2} /></label>
               <label className="block font-medium">Reference images (up to {MAX_REQUEST_FILES}; JPG, PNG, WebP or PDF; PDFs up to 4 MB)<input accept="image/jpeg,image/png,image/webp,application/pdf" className={field} multiple name="files" type="file" /></label>
               <label className="block font-medium">Anything else<textarea className={`${field} min-h-20`} maxLength={2000} name="extra" /></label>
-              <p className="text-xs text-[#81796C]">We review your request and send a price in your dashboard. You pay only after that.</p>
+              <p className="text-xs text-[#6F675B]">We review your request and send a price in your dashboard. You pay only after that.</p>
             </>
           )}
           <button className="w-full rounded-full bg-[#302B22] px-5 py-3 text-white disabled:opacity-60" disabled={busy} type="submit">{busy ? "Please wait..." : request ? "Send request" : "Create my website"}</button>

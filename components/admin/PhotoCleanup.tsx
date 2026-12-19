@@ -39,7 +39,7 @@ export default function PhotoCleanup() {
   return (
     <section className="rounded-2xl border border-[#E8E1D4] bg-white p-5 sm:p-7">
       <h2 className="font-serif text-2xl">Photo storage</h2>
-      <p className="mt-1 text-sm text-[#81796C]">Remove uploaded photos that no wedding uses. Uploads from the last 24 hours are kept.</p>
+      <p className="mt-1 text-sm text-[#6F675B]">Remove uploaded photos that no wedding uses. Uploads from the last 24 hours are kept.</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className={`${button} border-[#E6E0D4]`} disabled={busy} onClick={check} type="button">Check for unused photos</button>
         {!!count && <button className={`${button} border-red-200 text-red-700`} disabled={busy} onClick={remove} type="button">Delete {count} unused</button>}

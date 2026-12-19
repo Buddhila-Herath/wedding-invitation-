@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/lib/i18n/messages";
 import { useRef } from "react";
 import DownloadCard from "@/components/invitation/DownloadCard";
 import { Heart, Sparkles } from "lucide-react";
@@ -9,6 +10,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useWedding, useWeddingContent } from "@/components/wedding/WeddingProvider";
 import type { WeddingInfo } from "@/lib/types";
+import { isTranslated } from "@/lib/i18n/messages";
 import { defaultInviteMessage, displayNames, fillWording, forDisplay, isWedding, monogram } from "@/lib/wedding/events";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -37,7 +39,8 @@ export default function Invitation({
   const names = displayNames(wedding, [content.couple.groomRole, content.couple.brideRole]);
   const letters = monogram(wedding);
   // Organizer's sentence ("Dear {guestName}, you are invited to …"). Weddings without one keep the classic wording.
-  const wording = content.invitation.inviteMessage?.trim() || (weddingSite ? "" : defaultInviteMessage(wedding));
+  // An English wedding keeps the classic cover wording; Sinhala and Tamil weddings start from a translated sentence.
+  const wording = content.invitation.inviteMessage?.trim() || (weddingSite && !isTranslated(wedding?.language) ? "" : defaultInviteMessage(wedding, wedding?.language));
   const personalLine = personalized && wording && guestName
     ? fillWording(wording, {
       guestName,
@@ -135,7 +138,7 @@ export default function Invitation({
           {content.invitation.title}
         </h2>
 
-        <p className="mx-auto mt-5 max-w-lg font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#777777)] md:text-sm">
+        <p className="mx-auto mt-5 max-w-lg font-(family-name:--font-montserrat) text-xs leading-7 text-[color:var(--w-muted,#666666)] md:text-sm">
           {content.invitation.description}
         </p>
       </div>
@@ -150,13 +153,14 @@ export default function Invitation({
               names,
               joiner: content.invitation.joiner,
               invite: personalLine || content.invitation.inviteLine,
-              date: weddingDate?.toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) ?? content.invitation.dateFallback,
+              date: weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) ?? content.invitation.dateFallback,
               time: wedding?.weddingTime || content.invitation.timeFallback,
               venue: wedding?.venueName || content.invitation.venueFallback,
               address: wedding?.venueAddress || content.invitation.venueAddressFallback,
               closing: content.invitation.receptionLine,
             }}
             className="absolute right-3 top-3 z-40 bg-[color:var(--w-bg,#FAF9F6)] text-[color:var(--w-text,#4A4036)]"
+            language={wedding?.language}
           />
         )}
 
@@ -297,28 +301,28 @@ export default function Invitation({
             {/* Date Block */}
             <div className="invitation-text mt-8 flex w-full max-w-sm flex-col items-center">
               <p className="font-(family-name:--font-montserrat) text-[10px] font-semibold uppercase tracking-[0.3em] text-[color:var(--w-accent,#8A7A56)]">
-                {weddingDate?.toLocaleDateString("en", { month: "long" }) ?? content.invitation.dateFallback}
+                {weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { month: "long" }) ?? content.invitation.dateFallback}
               </p>
 
               <div className="my-3 flex w-full items-center justify-center gap-6 sm:gap-10">
                 {/* Left Side */}
                 <div className="flex flex-1 flex-col items-end">
                   <span className="font-(family-name:--font-montserrat) text-[8px] font-semibold uppercase tracking-[0.2em] text-[color:var(--w-accent,#8A7A56)]">
-                    {weddingDate?.toLocaleDateString("en", { weekday: "long" }) ?? ""}
+                    {weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { weekday: "long" }) ?? ""}
                   </span>
                 </div>
 
                 {/* Center Date */}
                 <div className="border-x border-[color:var(--w-accent,#D4AF37)]/50 px-6 py-1">
                   <p className="font-(family-name:--font-cormorant) text-5xl font-medium leading-none text-[color:var(--w-text,#2A2A2A)] sm:text-6xl">
-                    {weddingDate?.toLocaleDateString("en", { day: "numeric" }) ?? "—"}
+                    {weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { day: "numeric" }) ?? "—"}
                   </p>
                 </div>
 
                 {/* Right Side */}
                 <div className="flex flex-1 flex-col items-start">
                   <span className="font-(family-name:--font-montserrat) text-[8px] font-semibold uppercase tracking-[0.2em] text-[color:var(--w-accent,#8A7A56)]">
-                    {weddingDate?.toLocaleDateString("en", { year: "numeric" }) ?? ""}
+                    {weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { year: "numeric" }) ?? ""}
                   </span>
                 </div>
               </div>
@@ -366,7 +370,7 @@ export default function Invitation({
         </p>
         <p className="mt-4 font-(family-name:--font-montserrat) text-[9px] font-semibold uppercase tracking-[0.4em] text-[color:var(--w-accent,#A58A46)]">
           {wedding?.weddingDate
-            ? `${content.invitation.closingDatePrefix} ${weddingDate?.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" })}`
+            ? `${content.invitation.closingDatePrefix} ${weddingDate?.toLocaleDateString(dateLocale(wedding?.language), { month: "long", day: "numeric", year: "numeric" })}`
             : content.invitation.detailsUnavailable}
         </p>
       </div>

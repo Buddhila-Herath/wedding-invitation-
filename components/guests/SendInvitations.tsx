@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
+import { REMINDER_COOLDOWN_MS, SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 
@@ -23,6 +23,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [choice, setChoice] = useState("email");
+  const [mode, setMode] = useState<"invitation" | "reminder">("invitation");
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Map<string, SendResult>>(new Map());
   const [message, setMessage] = useState("");
@@ -32,7 +33,8 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   const firstKey = useRef(refreshKey);
 
   const channels: Channel[] = choices.find((item) => item.value === choice)!.channels;
-  const enabled = (channel: Channel) => (channel === "email" ? options?.emailEnabled : options?.whatsAppEnabled);
+  const reminder = mode === "reminder";
+  const enabled = (channel: Channel) => (channel === "email" ? options?.emailEnabled : reminder ? options?.whatsAppReminderEnabled : options?.whatsAppEnabled);
   const routes = (guest: SendRecipient) => channels.filter((channel) => enabled(channel) && (channel === "email" ? guest.email : guest.phone));
 
   /** Loads the list. With pickNew, guests that were not on the list before are ticked for you. */
@@ -70,11 +72,23 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   }
 
   const guests = options?.guests ?? [];
-  const shown = guests.filter((guest) => guest.name.toLowerCase().includes(search.trim().toLowerCase()));
+  // A reminder is only for guests who have not replied.
+  const shown = guests.filter((guest) => guest.name.toLowerCase().includes(search.trim().toLowerCase()) && (!reminder || guest.rsvpStatus === "pending"));
+  const waiting = guests.filter((guest) => guest.rsvpStatus === "pending").length;
   const chosen = guests.filter((guest) => picked.has(guest.id));
   const reachable = chosen.filter((guest) => routes(guest).length);
   const count = (channel: Channel) => reachable.filter((guest) => routes(guest).includes(channel)).length;
   const notSent = (guest: SendRecipient) => guest.rsvpStatus === "pending" && routes(guest).some((channel) => (channel === "email" ? guest.emailStatus : guest.whatsAppStatus) !== "sent");
+
+  /** Switching between invitations and reminders starts the choice again, so nobody is picked by accident. */
+  function switchMode(next: "invitation" | "reminder") {
+    setMode(next);
+    setPicked(new Set());
+    setResults(new Map());
+    setMessage("");
+    // WhatsApp reminders need their own message template; fall back to email when it is missing.
+    if (next === "reminder" && choice !== "email" && !options?.whatsAppReminderEnabled) setChoice("email");
+  }
 
   function toggle(id: string) {
     setPicked((current) => {
@@ -87,7 +101,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   async function send() {
     const parts = channels.filter(enabled).map((channel) => `${count(channel)} by ${channel === "email" ? "email" : "WhatsApp"}`);
     const skipped = chosen.length - reachable.length;
-    if (!(await confirm({ title: "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""} Each person gets a new link, so a link sent to them before stops working.`, confirmLabel: "Send" }))) return;
+    if (!(await confirm({ title: reminder ? "Send reminders?" : "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""}${reminder ? " Only guests who have not replied are reminded, and nobody more than once a day." : ""} Each person gets a new link, so a link sent to them before stops working.`, confirmLabel: "Send" }))) return;
     setSending(true);
     setResults(new Map());
     const all = new Map<string, SendResult>();
@@ -95,18 +109,20 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
       for (let start = 0; start < reachable.length; start += SEND_BATCH) {
         setMessage(`Sending ${start + 1} of ${reachable.length}...`);
         const batch = reachable.slice(start, start + SEND_BATCH).map((guest) => guest.id);
-        const data = await request<{ results: SendResult[] }>(url, { method: "POST", body: JSON.stringify({ ids: batch, channels }) });
+        const data = await request<{ results: SendResult[] }>(url, { method: "POST", body: JSON.stringify({ ids: batch, channels, kind: mode }) });
         for (const result of data.results) all.set(result.id, result);
         setResults(new Map(all));
         // A bad key or a used-up daily limit would fail for everyone.
-        if (data.results.length > 2 && data.results.every((result) => result.email !== "sent" && result.whatsapp !== "sent")) break;
+        const tried = data.results.filter((result) => !result.skipped);
+        if (tried.length > 2 && tried.every((result) => result.email !== "sent" && result.whatsapp !== "sent")) break;
       }
       const values = [...all.values()];
       const total = (channel: Channel, status: string) => values.filter((result) => result[channel] === status).length;
       const summary = channels.filter(enabled).map((channel) => `${channel === "email" ? "Email" : "WhatsApp"}: ${total(channel, "sent")} sent, ${total(channel, "failed")} failed`);
       const left = reachable.length - all.size;
+      const held = values.filter((result) => result.skipped).length;
       setMessage("");
-      const text = `${summary.join(". ")}.${left ? ` Stopped early: ${left} not tried.` : ""}`;
+      const text = `${summary.join(". ")}.${held ? ` ${held} reminded recently, left out.` : ""}${left ? ` Not sent: ${left} (stopped early${reminder ? " or replied in the meantime" : ""}).` : ""}`;
       if (values.some((result) => result.email === "failed" || result.whatsapp === "failed") || left) toast.error(text); else toast.success(text);
     } catch (error) {
       setMessage("");
@@ -121,7 +137,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   if (!open) {
     return (
       <button className="inline-flex items-center gap-2 rounded-full border border-[#D9C99E] bg-white px-5 py-3 text-sm" onClick={() => void show()} type="button">
-        <Send size={15} aria-hidden="true" /> Send invitations
+        <Send size={15} aria-hidden="true" /> Send invitations or reminders
       </button>
     );
   }
@@ -129,9 +145,26 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   return (
     <section aria-label="Send invitations" className="rounded-2xl border border-[#D9C99E] bg-[#FBF8EF] p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-serif text-xl">Send invitations</h2>
+        <h2 className="font-serif text-xl">{reminder ? "Send reminders" : "Send invitations"}</h2>
         <button aria-label="Close" className="p-2" disabled={sending} onClick={() => setOpen(false)} type="button"><X size={18} /></button>
       </div>
+
+      <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="What to send">
+        {([["invitation", "Invitations"], ["reminder", `Reminders${options ? ` (${waiting} waiting)` : ""}`]] as const).map(([value, label]) => (
+          <button
+            aria-checked={mode === value}
+            className={mode === value ? `${pill} border-[#302B22]! bg-[#302B22]! text-white` : pill}
+            disabled={sending}
+            key={value}
+            onClick={() => switchMode(value)}
+            role="radio"
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {reminder && <p className="mt-2 text-xs text-[#6F675B]">A friendly nudge to guests who have not replied. Guests who already replied are never reminded, and nobody gets more than one reminder a day.</p>}
 
       {options && !options.emailEnabled && !options.whatsAppEnabled ? (
         <p className="mt-2 text-sm">Email and automatic WhatsApp are not set up yet.</p>
@@ -156,7 +189,9 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
           <input aria-label="Search guests to send to" className="mt-3 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-2 text-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search names" value={search} />
           <div className="mt-2 flex flex-wrap gap-2">
             <button className={pill} disabled={sending} onClick={() => setPicked(new Set([...picked, ...shown.map((guest) => guest.id)]))} type="button">Select all</button>
-            <button className={pill} disabled={sending} onClick={() => setPicked(new Set(shown.filter(notSent).map((guest) => guest.id)))} type="button">Select not sent yet</button>
+            {reminder
+              ? <button className={pill} disabled={sending} onClick={() => setPicked(new Set(shown.filter((guest) => !guest.remindedAt || Date.now() - Date.parse(guest.remindedAt) >= REMINDER_COOLDOWN_MS).map((guest) => guest.id)))} type="button">Select who can be reminded</button>
+              : <button className={pill} disabled={sending} onClick={() => setPicked(new Set(shown.filter(notSent).map((guest) => guest.id)))} type="button">Select not sent yet</button>}
             <button className={pill} disabled={sending || !picked.size} onClick={() => setPicked(new Set())} type="button">Clear</button>
           </div>
 
@@ -169,22 +204,23 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
                     <input checked={picked.has(guest.id)} className="mt-1 h-4 w-4" disabled={sending} onChange={() => toggle(guest.id)} type="checkbox" />
                     <span className="min-w-0 text-sm">
                       <span className="block font-medium">{guest.name}</span>
-                      <span className="block break-all text-xs text-[#81796C]">{[guest.email, guest.phone].filter(Boolean).join(" · ") || "No email or +number"}</span>
-                      <span className="block text-xs text-[#81796C]">
-                        {[guest.emailStatus && `Email ${guest.emailStatus}`, guest.whatsAppStatus && `WhatsApp ${guest.whatsAppStatus}`].filter(Boolean).join(" · ")}
+                      <span className="block break-all text-xs text-[#6F675B]">{[guest.email, guest.phone].filter(Boolean).join(" · ") || "No email or +number"}</span>
+                      <span className="block text-xs text-[#6F675B]">
+                        {[guest.emailStatus && `Email ${guest.emailStatus}`, guest.whatsAppStatus && `WhatsApp ${guest.whatsAppStatus}`, guest.opened ? "Opened" : "Not opened yet", guest.remindedAt && `Reminded ${new Date(guest.remindedAt).toLocaleDateString("en", { day: "numeric", month: "short" })}`].filter(Boolean).join(" · ")}
                         {picked.has(guest.id) && !routes(guest).length && !result ? <span className="block text-amber-700">Will be skipped</span> : null}
                       </span>
                       {result?.error && <span className="block text-xs text-red-700">{result.error}</span>}
+                      {result?.skipped && <span className="block text-xs text-amber-700">{result.skipped}</span>}
                     </span>
                   </label>
                 </li>
               );
             })}
-            {!shown.length && <li className="px-4 py-6 text-center text-sm text-[#81796C]">{options ? "No guests to show." : "Loading..."}</li>}
+            {!shown.length && <li className="px-4 py-6 text-center text-sm text-[#6F675B]">{options ? "No guests to show." : "Loading..."}</li>}
           </ul>
 
           <button className="mt-3 w-full rounded-full bg-[#302B22] px-5 py-3 text-sm text-white disabled:opacity-50" disabled={sending || !reachable.length} onClick={() => void send()} type="button">
-            {sending ? "Sending..." : `Send to ${reachable.length} of ${chosen.length} selected`}
+            {sending ? "Sending..." : `${reminder ? "Remind" : "Send to"} ${reachable.length} of ${chosen.length} selected`}
           </button>
         </>
       )}

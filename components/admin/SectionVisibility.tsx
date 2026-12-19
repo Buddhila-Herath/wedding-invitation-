@@ -28,7 +28,7 @@ export default function SectionVisibility({ value, onChange, weddingSite }: { va
   return (
     <fieldset className="rounded-xl border border-[#EEE9E0] bg-[#FCFBF8] p-4 sm:p-5">
       <legend className="px-1 font-serif text-lg">Sections to show</legend>
-      <p className="text-xs text-[#81796C]">Untick a section to leave it off your website, then save. Nothing you typed is deleted. A section with nothing filled in stays hidden.</p>
+      <p className="text-xs text-[#6F675B]">Untick a section to leave it off your website, then save. Nothing you typed is deleted. A section with nothing filled in stays hidden.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {options.map((id) => (
           <label className={row} key={id}>

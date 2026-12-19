@@ -1,6 +1,7 @@
 import { weddingStyleSchema } from "../wedding/style.ts";
 import { HIDEABLE_SECTIONS } from "../wedding/visibility.ts";
 import { isWedding } from "../wedding/events.ts";
+import { LANGUAGES } from "../i18n/messages.ts";
 import { plainText } from "./plain-text.ts";
 import { z } from "zod";
 
@@ -207,6 +208,7 @@ const phone = z.string().trim().max(40).regex(/^[+\d][\d\s()-]*$|^$/, "Enter a v
  * never set (eventType, category, price, accessStatus, coupleId) are not accepted at all.
  */
 export const weddingInputSchema = z.object({
+  language: z.enum(LANGUAGES).optional(),
   groomName: plainText(100),
   brideName: plainText(100),
   weddingDate: z.union([z.iso.date(), z.literal("")]),

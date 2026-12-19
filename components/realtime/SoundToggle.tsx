@@ -17,7 +17,7 @@ export default function SoundToggle({ status }: { status?: LiveStatus }) {
         Enable notification sound
       </label>
       <button className="rounded-full border border-[#E6E0D4] bg-white px-3 py-1.5" onClick={() => { unlockSound(); setTimeout(() => setNote(playChime(true) ? "" : "Your browser blocked the sound. Click the page, then try again."), 50); }} type="button">Test sound</button>
-      {status && <span className="text-xs text-[#81796C]" data-testid="live-status">{status === "live" ? "● Live updates on" : status === "polling" ? "Checking every 30 seconds" : "Connecting..."}</span>}
+      {status && <span className="text-xs text-[#6F675B]" data-testid="live-status">{status === "live" ? "● Live updates on" : status === "polling" ? "Checking every 30 seconds" : "Connecting..."}</span>}
       {note && <span className="text-xs text-red-700">{note}</span>}
     </div>
   );

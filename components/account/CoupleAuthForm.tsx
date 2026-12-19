@@ -146,14 +146,14 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
             <label htmlFor="couple-password">Password</label>
             <div className="relative mt-2">
               <input autoComplete={register ? "new-password" : "current-password"} className={`${input} mt-0 pr-12`} id="couple-password" minLength={register ? 12 : undefined} name="password" onChange={set("password")} required type={show ? "text" : "password"} value={form.password} />
-              <button aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#81796C]" onClick={() => setShow((value) => !value)} type="button">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+              <button aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#6F675B]" onClick={() => setShow((value) => !value)} type="button">{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
             </div>
-            {register && <p className="mt-1 text-xs font-normal text-[#81796C]">At least 12 characters, with letters and a number.</p>}
+            {register && <p className="mt-1 text-xs font-normal text-[#6F675B]">At least 12 characters, with letters and a number.</p>}
           </div>
           {register && (
             <>
               <label className="block text-sm font-medium">Confirm password<input autoComplete="new-password" className={input} name="confirmPassword" onChange={set("confirmPassword")} required type={show ? "text" : "password"} value={form.confirmPassword} /></label>
-              <label className="block text-sm font-medium">Phone number <span className="font-normal text-[#81796C]">(optional)</span><input autoComplete="tel" className={input} maxLength={40} name="phone" onChange={set("phone")} type="tel" value={form.phone} /></label>
+              <label className="block text-sm font-medium">Phone number <span className="font-normal text-[#6F675B]">(optional)</span><input autoComplete="tel" className={input} maxLength={40} name="phone" onChange={set("phone")} type="tel" value={form.phone} /></label>
             </>
           )}
           {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
@@ -175,7 +175,7 @@ export default function CoupleAuthForm({ mode }: { mode: "login" | "register" })
           <button className="w-full rounded-xl bg-[#302B22] px-4 py-3 font-medium text-white transition hover:bg-[#514631] disabled:opacity-60" disabled={busy} type="submit">
             {busy ? "Please wait..." : register ? "Create account" : "Sign in"}
           </button>
-          {register && <p className="text-center text-xs text-[#81796C]">By creating an account you agree to our <Link className="underline" href="/terms">terms</Link>, <Link className="underline" href="/privacy">privacy policy</Link> and <Link className="underline" href="/refunds">refund policy</Link>.</p>}
+          {register && <p className="text-center text-xs text-[#6F675B]">By creating an account you agree to our <Link className="underline" href="/terms">terms</Link>, <Link className="underline" href="/privacy">privacy policy</Link> and <Link className="underline" href="/refunds">refund policy</Link>.</p>}
         </form>
         <p className="mt-6 text-center text-sm text-[#70695D]">
           {register ? <>Already have an account? <Link className="font-medium text-[#8A6B25] underline" href={other("login")}>Sign in</Link></> : <>New here? <Link className="font-medium text-[#8A6B25] underline" href={other("register")}>Create an account</Link></>}

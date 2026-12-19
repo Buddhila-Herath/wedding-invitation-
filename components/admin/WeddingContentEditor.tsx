@@ -197,7 +197,7 @@ export default function WeddingContentEditor({ value, onChange, weddingId, event
     <div className="mt-8 space-y-3 md:col-span-2">
       <div>
         <h3 className="font-serif text-xl">Public page content</h3>
-        <p className="mt-1 text-sm text-[#81796C]">
+        <p className="mt-1 text-sm text-[#6F675B]">
           Edit the wording and photos for every public page section. Upload photos from your device or paste a secure link.
         </p>
       </div>
@@ -350,7 +350,7 @@ export default function WeddingContentEditor({ value, onChange, weddingId, event
               </fieldset>
             ))}
             {value.story.events.length === 0 && (
-              <p className="rounded-lg bg-white p-4 text-sm text-[#81796C]">No timeline events. Add an event to show the story timeline.</p>
+              <p className="rounded-lg bg-white p-4 text-sm text-[#6F675B]">No timeline events. Add an event to show the story timeline.</p>
             )}
           </div>
         </div>
