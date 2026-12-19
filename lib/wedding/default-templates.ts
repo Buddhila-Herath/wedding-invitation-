@@ -346,7 +346,7 @@ export const DEFAULT_WEDDING_TEMPLATES: WeddingTemplateDefinition[] = [
     "style": {
       "layout": "stories",
       "variant": "a",
-      "accentColor": "#a24d7d",
+      "accentColor": "#cf80ab",
       "backgroundColor": "#1e1424",
       "textColor": "#f6eaf2",
       "headingFont": "cormorant",

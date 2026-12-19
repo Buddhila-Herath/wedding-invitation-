@@ -199,6 +199,9 @@ export default function WeddingSitesManager() {
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/requests">
               Requests
             </Link>
+            <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/whatsapp">
+              WhatsApp
+            </Link>
             <Link className="rounded-full border border-[#E6E0D4] px-4 py-2 text-sm hover:bg-white" href="/admin/logs">
               Logs
             </Link>

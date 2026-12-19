@@ -39,9 +39,9 @@ function EventArt({ template }: { template: WeddingTemplateDefinition }) {
       <span aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(80%_55%_at_50%_30%,color-mix(in_srgb,var(--w-accent,#b89546)_22%,transparent),transparent)]" />
       <Ornament kind={template.style?.ornament} size="34%" />
       {isOpeningId(opening) && <OpeningMotif className="relative h-[34%] w-[62%]" id={opening} />}
-      <p className="relative mt-3 font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">{eventTypeName(template)}</p>
+      <p className="relative mt-3 font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-text,#222222)]">{eventTypeName(template)}</p>
       <p className="relative mt-2 line-clamp-2 font-(family-name:--font-cormorant) text-xl leading-tight">{sample.eventTitle}</p>
-      <p className="relative mt-1 font-(family-name:--font-great-vibes) text-base text-[color:var(--w-accent,#b89546)]">{sample.hostName}</p>
+      <p className="relative mt-1 font-(family-name:--font-great-vibes) text-base text-[color:var(--w-text,#222222)]">{sample.hostName}</p>
       <p className="relative mt-3 font-(family-name:--font-montserrat) text-[10px] tracking-widest">15 . 06 . 2027</p>
     </div>
   );
@@ -65,7 +65,7 @@ function Art({ template }: { template: WeddingTemplateDefinition }) {
         </>
       )}
       <Ornament kind={template.style?.ornament} size="42%" />
-      <p className="font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-accent,#b89546)]">Save the date</p>
+      <p className="font-(family-name:--font-montserrat) text-[9px] uppercase tracking-[0.3em] text-[color:var(--w-text,#222222)]">Save the date</p>
       {template.style?.heroLayout === "photos" && (
         <div className="mt-3 flex w-full justify-center">
           {[[samplePhotos(template.category)[1], "-rotate-6"], [samplePhotos(template.category)[2], "-ml-3 mt-4 rotate-6"]].map(([src, tilt]) => (
@@ -83,13 +83,13 @@ function Art({ template }: { template: WeddingTemplateDefinition }) {
       {isWedding(template) ? (
         <>
           <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">Alex</p>
-          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">&amp;</p>
+          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-text,#222222)]">&amp;</p>
           <p className="font-(family-name:--font-cormorant) text-2xl">Jordan</p>
         </>
       ) : (
         <>
           <p className="mt-4 font-(family-name:--font-cormorant) text-2xl">{template.eventType === "birthday" ? "Nadeesha’s" : "You’re Invited"}</p>
-          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-accent,#b89546)]">{eventTypeName(template)}</p>
+          <p className="font-(family-name:--font-great-vibes) text-xl text-[color:var(--w-text,#222222)]">{eventTypeName(template)}</p>
         </>
       )}
       <p className="mt-4 font-(family-name:--font-montserrat) text-[10px] tracking-widest">15 . 06 . 2027</p>

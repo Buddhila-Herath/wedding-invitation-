@@ -151,7 +151,7 @@ function PaletteCards({ style, onChange }: { style: WeddingStyle; onChange: (sty
   const reset = () => { const next = { ...style }; delete next.accentColor; delete next.backgroundColor; delete next.textColor; pick("Template default", next); };
   return (
     <section aria-labelledby="palette-heading" className="mt-5">
-      <h3 className="font-serif text-lg" id="palette-heading">Colour palette</h3>
+      <h2 className="font-serif text-lg" id="palette-heading">Colour palette</h2>
       <p className="mb-3 text-xs text-[#6F675B]">Pick a ready-made set of colours. Your design, photos and wording stay as they are.</p>
       <div aria-label="Colour palette" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup">
         <button aria-checked={usingDefault} className={`${cardBase} ${cardState(usingDefault)} flex min-h-[5.5rem] flex-col justify-between`} onClick={reset} role="radio" type="button">

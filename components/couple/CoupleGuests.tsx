@@ -128,8 +128,8 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
 
   function sendAutomatically(url: string) {
     void attempt(async () => {
-      await request(`${api}/whatsapp`, { method: "POST", body: JSON.stringify({ link: url }) });
-      setNotice("WhatsApp accepted the message.");
+      const data = await request<{ queued?: boolean } | null>(`${api}/whatsapp`, { method: "POST", body: JSON.stringify({ link: url }) });
+      setNotice(data?.queued ? "Added to the WhatsApp queue. Messages go out one at a time." : "WhatsApp accepted the message.");
     });
   }
 
@@ -166,7 +166,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
   }
 
   if (!wedding) {
-    if (embedded) return <p className="py-6 text-center text-sm text-[#70695D]">{error || "Loading your guests..."}</p>;
+    if (embedded) return <p aria-busy="true" className="flex min-h-[44rem] items-start justify-center py-6 text-center text-sm text-[#70695D]">{error || "Loading your guests..."}</p>;
     return <main className="flex min-h-screen items-center justify-center bg-[#F7F4EE] px-6 text-center text-sm text-[#29251F]">{error || "Loading your guests..."}</main>;
   }
 
@@ -240,7 +240,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
 
         {stats.all > 0 && <a className="mr-2 inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-5 py-3 text-sm" download href={`${api}/export`}><Download aria-hidden="true" size={15} /> Download list for Excel</a>}
 
-        {stats.all > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} />}
+        {stats.all > 0 && <SendInvitations onSent={() => setVersion((current) => current + 1)} refreshKey={version} url={`${api}/send`} wordingUrl={`${api}/whatsapp/message`} />}
 
         <section className="rounded-2xl border border-[#E8E1D4] bg-white">
           <input aria-label="Search guests" className="w-full rounded-t-2xl border-b border-[#EEE9E0] px-4 py-3 text-sm" onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search names" value={search} />
@@ -259,7 +259,7 @@ export default function CoupleGuests({ token, embedded = false, liveVersion = 0 
                   {guest.invitationStatus === "revoked" ? "Invitation switched off" : guest.rsvpStatus === "accepted" ? `Attending (${guest.rsvpCount})` : guest.rsvpStatus === "declined" ? "Cannot come" : "No reply yet"}
                   {guest.phone ? ` · ${guest.phone}` : ""}
                   {guest.emailStatus === "sent" ? " · Emailed" : guest.emailStatus === "failed" ? " · Email failed" : ""}
-                  {guest.whatsAppStatus === "sent" ? " · WhatsApp sent" : guest.whatsAppStatus === "failed" ? " · WhatsApp failed" : ""}
+                  {guest.whatsAppStatus === "sent" ? " · WhatsApp sent" : guest.whatsAppStatus === "queued" ? " · WhatsApp queued" : guest.whatsAppStatus === "failed" ? " · WhatsApp failed" : ""}
                   {guest.invitationStatus === "active" && ` · ${guest.viewCount ? `Opened${guest.viewCount > 1 ? ` ${guest.viewCount} times` : ""}${guest.lastViewedAt ? `, last ${new Date(guest.lastViewedAt).toLocaleDateString("en", { day: "numeric", month: "short" })}` : ""}` : "Not opened yet"}`}
                   {guest.reminderSentAt && ` · Reminded ${new Date(guest.reminderSentAt).toLocaleDateString("en", { day: "numeric", month: "short" })}`}
                 </p>

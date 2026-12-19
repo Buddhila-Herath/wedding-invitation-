@@ -17,7 +17,7 @@ export const PALETTES: Palette[] = [
   { id: "saffron", name: "Saffron", accent: "#c2681b", background: "#fff7e8", text: "#4a2c12" },
   { id: "terracotta", name: "Terracotta", accent: "#a8553a", background: "#fbf1e8", text: "#42251a" },
   { id: "lavender", name: "Lavender", accent: "#7a5ea8", background: "#f7f3fc", text: "#33264a" },
-  { id: "plum", name: "Plum", accent: "#a24d7d", background: "#1e1424", text: "#f6eaf2" },
+  { id: "plum", name: "Plum", accent: "#cf80ab", background: "#1e1424", text: "#f6eaf2" },
 ];
 
 const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();

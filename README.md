@@ -24,8 +24,10 @@ lib/
   types.ts              Shared types
 models/                 Mongoose models
 public/                 Static assets
-scripts/                Admin setup, local seed, integration test
+scripts/                Admin setup, local seed, integration test, dev:all
 tests/                  Unit tests
+e2e/                    Browser tests (Playwright), plus opt-in performance, Lighthouse, map and cross-browser runs
+docs/                   FEATURES, SECURITY, SYSTEM-STORY and QA-AUDIT (latest test and audit results)
 ```
 
 ## Requirements
@@ -80,7 +82,8 @@ The script hashes the password with bcrypt, creates the unique email index, and 
 ## Run and validate
 
 ```bash
-npm run dev
+npm run dev        # web app only
+npm run dev:all    # web app plus the realtime server (live notifications)
 npm run test
 npm run test:integration
 npm run typecheck
@@ -169,6 +172,17 @@ Built in: 13 wedding templates (LKR 8,000 each), Golden Birthday and 35 event te
 
 Optional setting: `COUPLE_REGISTER_LIMIT` (sign-ups per hour per address, default 10, maximum 100).
 
+## WhatsApp through a linked number (optional, free)
+
+Besides Meta's Cloud API (approved templates), invitations and reminders can go out from an ordinary WhatsApp number you link by QR code, one message at a time, with wording you and each couple control (no template approval).
+
+1. Set `WHATSAPP_PROVIDER=web` in the web app's environment (see `.env.example`).
+2. On the computer that will send (needs Node 20+ and internet): `cd whatsapp-worker && npm install` (first time; downloads Chromium), then `npm run whatsapp:local` from the project root. It uses the same `MONGODB_URI`.
+3. Open **Admin → WhatsApp**, scan the QR code with the phone (WhatsApp → Settings → Linked devices → Link a device).
+4. Send as usual from the guest list: messages are queued and go out roughly one a minute, only in daytime hours, up to 100 a day. Pause or log out on the same admin page.
+
+This automates WhatsApp Web, which WhatsApp does not officially allow: use a number you can afford to lose. Details, limits and risks: `docs/FEATURES.md` section 27 and `docs/SECURITY.md`. Tests: `npm run test:whatsapp`.
+
 ## Security notes
 
 - Admin sessions are short-lived signed jose tokens in HTTP-only, `SameSite=Lax` cookies; `Secure` is enabled in production.
@@ -189,3 +203,16 @@ Optional setting: `COUPLE_REGISTER_LIMIT` (sign-ups per hour per address, defaul
 4. Watch database size: photos and songs are stored in MongoDB (the free tier holds 512 MB).
 5. On a real iPhone and Android phone, check one private invitation link: the opening screen, music, photo gallery, RSVP, calendar buttons, directions and WhatsApp sharing.
 6. Upload only photos and music you have permission to use.
+
+## Browser, performance and map checks
+
+`npm run test:e2e` runs the full Chromium suite (about 140 tests, 7 minutes) against a production build and a throwaway database. Opt-in extras, all documented in `docs/QA-AUDIT.md`:
+
+```bash
+CROSS_BROWSER=1 npx playwright test e2e/cross-browser.spec.ts   # Firefox, WebKit, iPhone 13, Pixel 7; Sinhala, Tamil and long names
+PERF=1 npx playwright test e2e/perf.spec.ts                      # Core Web Vitals, desktop and throttled phone
+npm i --no-save lighthouse && LH=1 npx playwright test e2e/lighthouse.spec.ts   # Lighthouse on public, buyer and admin pages
+MAPS=1 npx playwright test e2e/maps-live.spec.ts                 # real Google and OpenStreetMap embeds (needs open internet)
+```
+
+These are laboratory measurements on one computer with emulated devices, not physical phones.

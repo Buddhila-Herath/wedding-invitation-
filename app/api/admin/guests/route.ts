@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       success: true,
-      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total, stats, emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() },
+      data: { guests: guests.map((guest) => safeGuest(guest)), page: query.data.page, limit: query.data.limit, total, stats, emailEnabled: emailEnabled(), whatsAppEnabled: await whatsAppEnabled() },
     });
   } catch (error) {
     console.error("Listing guests failed:", error);

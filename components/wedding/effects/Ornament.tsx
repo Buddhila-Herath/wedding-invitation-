@@ -22,7 +22,7 @@ function Flower({ x, y, r, petals = 6 }: { x: number; y: number; r: number; peta
       {ring(0.76, soft, 180 / petals)}
       {ring(0.48, mid, 0)}
       <circle r="5" fill={accent} />
-      {around(9).map((i) => <circle key={i} cx={Math.cos(i * 0.7) * 7.5} cy={Math.sin(i * 0.7) * 7.5} r="1.1" fill={accent} />)}
+      {around(9).map((i) => <circle key={i} cx={Math.round(Math.cos(i * 0.7) * 7500) / 1000} cy={Math.round(Math.sin(i * 0.7) * 7500) / 1000} r="1.1" fill={accent} />)}
     </g>
   );
 }

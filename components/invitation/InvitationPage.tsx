@@ -18,12 +18,18 @@ import type { PublicInvitation, WeddingPageContent } from "@/lib/types";
 import { displayNames, forDisplay } from "@/lib/wedding/events";
 import { normalizeLanguage } from "@/lib/i18n/messages";
 
-export default function InvitationPage({ token }: { token: string }) {
-  const [invitation, setInvitation] = useState<PublicInvitation | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">("loading");
-  const [siteContent, setSiteContent] = useState<WeddingPageContent>(DEFAULT_WEDDING_CONTENT);
+export default function InvitationPage({ token, initial = null }: { token: string; initial?: PublicInvitation | null }) {
+  const [invitation, setInvitation] = useState<PublicInvitation | null>(initial);
+  const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">(initial ? "ready" : "loading");
+  const [siteContent, setSiteContent] = useState<WeddingPageContent>(initial?.wedding.content ?? DEFAULT_WEDDING_CONTENT);
 
   useEffect(() => {
+    // Already drawn from the server. This call only records that the link was opened (the server render does not,
+    // because link-preview bots fetch pages too), and its answer is ignored so nothing redraws or replays.
+    if (initial) {
+      void fetch(`/api/invitations/${encodeURIComponent(token)}`, { cache: "no-store" }).catch(() => undefined);
+      return;
+    }
     const controller = new AbortController();
     fetch(`/api/invitations/${encodeURIComponent(token)}`, {
       cache: "no-store",
@@ -48,7 +54,7 @@ export default function InvitationPage({ token }: { token: string }) {
       });
 
     return () => controller.abort();
-  }, [token]);
+  }, [token, initial]);
 
   if (state === "loading") {
     return (

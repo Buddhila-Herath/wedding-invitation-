@@ -74,10 +74,12 @@ export default function EnableNotifications({ as }: { as: "admin" | "couple" }) 
     setState("off");
   }
 
-  if (state === "checking" || state === "unsupported" || state === "not-set-up") return null;
+  // Keep the row's height while the browser is asked, so the page below does not jump when the answer arrives.
+  if (state === "checking") return <div aria-hidden="true" className="min-h-8" />;
+  if (state === "unsupported" || state === "not-set-up") return null;
   const button = "inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] bg-white px-3 py-1.5 text-sm disabled:opacity-60";
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="flex min-h-8 flex-wrap items-center gap-2 text-sm">
       {state === "needs-install" && <p className="text-xs text-[#70695D]">To get notifications on iPhone, tap Share, then “Add to Home Screen”, and open the app from there.</p>}
       {state === "blocked" && <p className="text-xs text-red-700">Notifications are blocked for this site. Allow them in your browser settings.</p>}
       {(state === "off" || state === "working") && <button className={button} disabled={state === "working"} onClick={() => void enable()} type="button"><BellRing size={14} aria-hidden="true" />Enable notifications</button>}

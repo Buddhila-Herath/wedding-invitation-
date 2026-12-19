@@ -49,3 +49,8 @@ next-env.d.ts
 /e2e-report/
 /e2e-results/
 /realtime-server/node_modules/
+
+# WhatsApp Web worker: its own packages and the linked-number login (a secret)
+/whatsapp-worker/node_modules/
+/whatsapp-worker/.wwebjs_auth/
+/whatsapp-worker/.wwebjs_cache/

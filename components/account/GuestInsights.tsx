@@ -54,7 +54,8 @@ export default function GuestInsights({ liveVersion }: { liveVersion: number }) 
   const sending: Datum[] = [
     { label: "Sent by email", value: guests.filter((guest) => guest.emailStatus === "sent").length },
     { label: "Sent by WhatsApp", value: guests.filter((guest) => guest.whatsAppStatus === "sent").length },
-    { label: "Not sent from here", value: guests.filter((guest) => guest.emailStatus !== "sent" && guest.whatsAppStatus !== "sent").length },
+    { label: "Waiting in the WhatsApp queue", value: guests.filter((guest) => guest.whatsAppStatus === "queued").length },
+    { label: "Not sent from here", value: guests.filter((guest) => guest.emailStatus !== "sent" && guest.whatsAppStatus !== "sent" && guest.whatsAppStatus !== "queued").length },
   ];
   // Replies per day, for the last 14 days.
   const days: Datum[] = Array.from({ length: 14 }, (_, index) => {

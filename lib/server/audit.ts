@@ -12,7 +12,8 @@ export type AuditAction =
   | "couple_register" | "couple_login" | "couple_logout" | "couple_block" | "couple_unblock" | "wedding_start"
   | "payment_submit" | "payment_approve" | "payment_reject" | "payment_settings"
   | "guest_revoke" | "guest_reactivate" | "wedding_suspend" | "wedding_reactivate" | "account_profile"
-  | "account_delete" | "password_reset" | "custom_request" | "custom_request_update" | "custom_request_assign";
+  | "account_delete" | "password_reset" | "custom_request" | "custom_request_update" | "custom_request_assign"
+  | "whatsapp_command" | "whatsapp_wording";
 
 type AuditInput = { action: AuditAction; outcome: "success" | "failure" | "blocked"; actor: string; weddingId?: string; detail?: string };
 

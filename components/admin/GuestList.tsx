@@ -137,7 +137,7 @@ export default function GuestList({
                             <span className="block">{guest.email || "—"}</span>
                             {guest.phone && <span className="mt-1 block text-xs">{guest.phone}</span>}
                             {guest.emailStatus && <span className={`mt-1 block text-xs ${guest.emailStatus === "sent" ? "text-emerald-700" : "text-red-700"}`}>{guest.emailStatus === "sent" ? "Emailed" : "Email failed"}</span>}
-                            {guest.whatsAppStatus && <span className={`mt-1 block text-xs ${guest.whatsAppStatus === "sent" ? "text-emerald-700" : "text-red-700"}`}>{guest.whatsAppStatus === "sent" ? "WhatsApp sent" : "WhatsApp failed"}</span>}
+                            {guest.whatsAppStatus && <span className={`mt-1 block text-xs ${guest.whatsAppStatus === "sent" ? "text-emerald-700" : guest.whatsAppStatus === "queued" ? "text-amber-700" : "text-red-700"}`}>{guest.whatsAppStatus === "sent" ? "WhatsApp sent" : guest.whatsAppStatus === "queued" ? "WhatsApp queued" : "WhatsApp failed"}</span>}
                           </td>
                           <td className="px-5 py-4 max-lg:p-0">
                             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${

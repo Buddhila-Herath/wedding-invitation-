@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Send, X } from "lucide-react";
 import { request } from "@/lib/api-client";
-import { REMINDER_COOLDOWN_MS, SEND_BATCH, type Channel, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
+import { REMINDER_COOLDOWN_MS, SEND_BATCH, waitText, type Channel, type QueueInfo, type SendOptions, type SendRecipient, type SendResult } from "@/lib/guests/send-types";
+import WhatsAppWording from "@/components/guests/WhatsAppWording";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 
@@ -16,7 +17,7 @@ const choices = [
 const pill = "rounded-full border border-[#E6E0D4] bg-white px-4 py-2 text-xs disabled:opacity-40";
 
 /** Pick guests and send their invitations by email, WhatsApp or both. */
-export default function SendInvitations({ url, onSent, refreshKey }: { url: string; onSent: () => void; /** Changes whenever the guest list changes, so this panel can update itself. */ refreshKey: number }) {
+export default function SendInvitations({ url, onSent, refreshKey, wordingUrl }: { url: string; onSent: () => void; /** Changes whenever the guest list changes, so this panel can update itself. */ refreshKey: number; /** Where the owner edits their own WhatsApp wording (couples only). */ wordingUrl?: string }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [options, setOptions] = useState<SendOptions | null>(null);
@@ -31,6 +32,9 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   const known = useRef<Set<string>>(new Set());
   const openRef = useRef(false);
   const firstKey = useRef(refreshKey);
+  // The parent passes a new function every render; the polling timer below must not restart because of that.
+  const sentRef = useRef(onSent);
+  useEffect(() => { sentRef.current = onSent; });
 
   const channels: Channel[] = choices.find((item) => item.value === choice)!.channels;
   const reminder = mode === "reminder";
@@ -55,6 +59,26 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load only reads the url and refs
   }, [refreshKey]);
 
+  // WhatsApp through the linked number is queued and sent one at a time: keep an eye on the queue while it has messages.
+  const waiting = options?.queue?.queued ?? 0;
+  useEffect(() => {
+    if (!open || !waiting) return;
+    const timer = setInterval(() => {
+      request<{ queue: QueueInfo }>(`${url}${url.includes("?") ? "&" : "?"}queue=1`)
+        .then(async (data) => {
+          setOptions((current) => (current ? { ...current, queue: data.queue } : current));
+          // Something went out (or failed): bring the guest statuses up to date, here and in the guest list behind this panel.
+          if (data.queue.queued !== waiting) {
+            await load();
+            sentRef.current();
+          }
+        })
+        .catch(() => undefined);
+    }, 10_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load only reads the url and refs
+  }, [open, waiting, url]);
+
   async function show() {
     setOpen(true);
     openRef.current = true;
@@ -74,11 +98,14 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   const guests = options?.guests ?? [];
   // A reminder is only for guests who have not replied.
   const shown = guests.filter((guest) => guest.name.toLowerCase().includes(search.trim().toLowerCase()) && (!reminder || guest.rsvpStatus === "pending"));
-  const waiting = guests.filter((guest) => guest.rsvpStatus === "pending").length;
+  const waitingReply = guests.filter((guest) => guest.rsvpStatus === "pending").length;
   const chosen = guests.filter((guest) => picked.has(guest.id));
   const reachable = chosen.filter((guest) => routes(guest).length);
   const count = (channel: Channel) => reachable.filter((guest) => routes(guest).includes(channel)).length;
-  const notSent = (guest: SendRecipient) => guest.rsvpStatus === "pending" && routes(guest).some((channel) => (channel === "email" ? guest.emailStatus : guest.whatsAppStatus) !== "sent");
+  const notSent = (guest: SendRecipient) => guest.rsvpStatus === "pending" && routes(guest).some((channel) => {
+    const status = channel === "email" ? guest.emailStatus : guest.whatsAppStatus;
+    return status !== "sent" && status !== "queued";
+  });
 
   /** Switching between invitations and reminders starts the choice again, so nobody is picked by accident. */
   function switchMode(next: "invitation" | "reminder") {
@@ -101,7 +128,9 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
   async function send() {
     const parts = channels.filter(enabled).map((channel) => `${count(channel)} by ${channel === "email" ? "email" : "WhatsApp"}`);
     const skipped = chosen.length - reachable.length;
-    if (!(await confirm({ title: reminder ? "Send reminders?" : "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""}${reminder ? " Only guests who have not replied are reminded, and nobody more than once a day." : ""} Each person gets a new link, so a link sent to them before stops working.`, confirmLabel: "Send" }))) return;
+    const slow = channels.includes("whatsapp") && options?.whatsAppQueued && count("whatsapp") > 0;
+    const note = slow ? ` WhatsApp messages go out one at a time with pauses (roughly one a minute), so ${count("whatsapp")} will take a while. You can close this page.` : "";
+    if (!(await confirm({ title: reminder ? "Send reminders?" : "Send invitations?", message: `Send ${parts.join(" and ")}?${skipped ? ` ${skipped} will be skipped (no contact for this).` : ""}${reminder ? " Only guests who have not replied are reminded, and nobody more than once a day." : ""} Each person gets a new link, so a link sent to them before stops working${slow ? " once their message is delivered" : ""}.${note}`, confirmLabel: slow ? "Queue" : "Send" }))) return;
     setSending(true);
     setResults(new Map());
     const all = new Map<string, SendResult>();
@@ -114,11 +143,11 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
         setResults(new Map(all));
         // A bad key or a used-up daily limit would fail for everyone.
         const tried = data.results.filter((result) => !result.skipped);
-        if (tried.length > 2 && tried.every((result) => result.email !== "sent" && result.whatsapp !== "sent")) break;
+        if (tried.length > 2 && tried.every((result) => result.email !== "sent" && result.whatsapp !== "sent" && result.whatsapp !== "queued")) break;
       }
       const values = [...all.values()];
       const total = (channel: Channel, status: string) => values.filter((result) => result[channel] === status).length;
-      const summary = channels.filter(enabled).map((channel) => `${channel === "email" ? "Email" : "WhatsApp"}: ${total(channel, "sent")} sent, ${total(channel, "failed")} failed`);
+      const summary = channels.filter(enabled).map((channel) => `${channel === "email" ? "Email" : "WhatsApp"}: ${total(channel, "sent")} sent, ${channel === "whatsapp" && total(channel, "queued") ? `${total(channel, "queued")} queued, ` : ""}${total(channel, "failed")} failed`);
       const left = reachable.length - all.size;
       const held = values.filter((result) => result.skipped).length;
       setMessage("");
@@ -150,7 +179,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="What to send">
-        {([["invitation", "Invitations"], ["reminder", `Reminders${options ? ` (${waiting} waiting)` : ""}`]] as const).map(([value, label]) => (
+        {([["invitation", "Invitations"], ["reminder", `Reminders${options ? ` (${waitingReply} waiting)` : ""}`]] as const).map(([value, label]) => (
           <button
             aria-checked={mode === value}
             className={mode === value ? `${pill} border-[#302B22]! bg-[#302B22]! text-white` : pill}
@@ -167,7 +196,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
       {reminder && <p className="mt-2 text-xs text-[#6F675B]">A friendly nudge to guests who have not replied. Guests who already replied are never reminded, and nobody gets more than one reminder a day.</p>}
 
       {options && !options.emailEnabled && !options.whatsAppEnabled ? (
-        <p className="mt-2 text-sm">Email and automatic WhatsApp are not set up yet.</p>
+        <p className="mt-2 text-sm" role="status">{options.whatsAppQueued && options.whatsAppNote ? options.whatsAppNote : "Email and automatic WhatsApp are not set up yet."}</p>
       ) : (
         <>
           <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Send by">
@@ -186,6 +215,14 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
             ))}
           </div>
 
+          {options?.whatsAppQueued && !options.whatsAppEnabled && options.whatsAppNote && <p className="mt-2 text-xs text-amber-800" role="status">{options.whatsAppNote}</p>}
+          {options?.whatsAppQueued && options.queue && options.queue.connected && (
+            <p className="mt-2 text-xs text-[#6F675B]" role="status">
+              WhatsApp messages go out one at a time, between {String(Math.floor(options.queue.sendFrom)).padStart(2, "0")}:00 and {String(Math.floor(options.queue.sendUntil)).padStart(2, "0")}:00.
+              {options.queue.queued > 0 ? ` ${options.queue.queued} of yours ${options.queue.queued === 1 ? "is" : "are"} waiting (${waitText(options.queue.etaSeconds)}).` : ""}
+              {options.queue.paused ? " Sending is paused by the platform, so messages will wait." : ""}
+            </p>
+          )}
           <input aria-label="Search guests to send to" className="mt-3 w-full rounded-xl border border-[#E6E0D4] bg-white px-4 py-2 text-sm" onChange={(event) => setSearch(event.target.value)} placeholder="Search names" value={search} />
           <div className="mt-2 flex flex-wrap gap-2">
             <button className={pill} disabled={sending} onClick={() => setPicked(new Set([...picked, ...shown.map((guest) => guest.id)]))} type="button">Select all</button>
@@ -225,6 +262,7 @@ export default function SendInvitations({ url, onSent, refreshKey }: { url: stri
         </>
       )}
       {message && <p className="mt-3 text-sm" role="status">{message}</p>}
+      {wordingUrl && options?.whatsAppQueued && <WhatsAppWording url={wordingUrl} />}
     </section>
   );
 }

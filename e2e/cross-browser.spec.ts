@@ -48,7 +48,7 @@ for (const [key, c] of Object.entries(CASES)) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(path);
-    await expect(page.locator("main")).toHaveAttribute("lang", key);
+    await expect(page.locator("main[lang]")).toHaveAttribute("lang", key);
     await expect(page.getByText(c.guest, { exact: false }).first()).toBeVisible();
     await expect(page.getByText(c.groom.split(" ")[0]).first()).toBeVisible();
     await page.getByText(c.venue.slice(0, 12), { exact: false }).first().scrollIntoViewIfNeeded();

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -16,6 +17,8 @@
     "db:local": "node scripts/local-db.mjs",
     "test:e2e": "playwright test",
     "realtime:local": "node --env-file-if-exists=.env.local realtime-server/server.mjs",
+    "whatsapp:local": "node --env-file-if-exists=.env.local whatsapp-worker/worker.mjs",
+    "test:whatsapp": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/test-whatsapp-web.mjs",
     "push:keys": "web-push generate-vapid-keys"
   },
   "dependencies": {

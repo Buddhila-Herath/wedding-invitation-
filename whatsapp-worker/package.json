@@ -1,0 +1,18 @@
+{
+  "name": "wedding-whatsapp-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sends the app's queued WhatsApp messages one at a time from a linked WhatsApp number (WhatsApp Web).",
+  "type": "module",
+  "main": "worker.mjs",
+  "scripts": {
+    "start": "node worker.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1",
+    "whatsapp-web.js": "1.34.8"
+  }
+}

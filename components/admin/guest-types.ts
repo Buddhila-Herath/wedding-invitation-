@@ -23,7 +23,7 @@ export type Guest = {
   reminderSentAt?: string;
   reminderCount?: number;
   emailStatus?: "sent" | "failed";
-  whatsAppStatus?: "sent" | "failed";
+  whatsAppStatus?: "queued" | "sent" | "failed";
 };
 
 export type GuestStats = { invited: number; attending: number; declined: number; pending: number };

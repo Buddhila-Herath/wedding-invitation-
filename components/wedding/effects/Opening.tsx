@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { OPENING_EXPERIENCES, openingDuration, type OpeningId } from "@/lib/wedding/openings";
 import { dateLocale, messagesFor } from "@/lib/i18n/messages";
 
+/** Trigonometry can differ in the last digits between the server and the browser, which React reports as a hydration mismatch. Rounded, both sides print the same number. */
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
 const A = "var(--w-accent, #b89546)";
 const S = "var(--w-accent-soft, #e3d3a8)";
 const P = "var(--w-bg, #fbf8f1)";
@@ -25,7 +28,7 @@ const MOTIFS: Record<OpeningId, ReactNode> = {
       {Array.from({ length: 8 }, (_, i) => <path key={`o${i}`} d="M0 0 C-14 -12 -12 -40 0 -46 C12 -40 14 -12 0 0Z" fill={S} stroke={A} strokeWidth="1" transform={`rotate(${i * 45})`} />)}
       {Array.from({ length: 8 }, (_, i) => <path key={`i${i}`} d="M0 0 C-8 -8 -7 -26 0 -30 C7 -26 8 -8 0 0Z" fill={P} stroke={A} strokeWidth="0.8" transform={`rotate(${i * 45 + 22.5})`} />)}
       <circle r="8" fill={A} />
-      {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={Math.cos(i * 0.63) * 11} cy={Math.sin(i * 0.63) * 11} r="1.3" fill={DEEP} />)}
+      {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={round(Math.cos(i * 0.63) * 11)} cy={round(Math.sin(i * 0.63) * 11)} r="1.3" fill={DEEP} />)}
     </g>
   ),
   "lantern-glow": (
@@ -144,7 +147,7 @@ const MOTIFS: Record<OpeningId, ReactNode> = {
     <>
       <circle cx="60" cy="60" r="50" fill="#2a2d33" stroke={A} strokeWidth="2" />
       <circle cx="60" cy="60" r="40" fill="#383c44" stroke="#4b505a" strokeWidth="2" />
-      {Array.from({ length: 12 }, (_, i) => <circle key={i} cx={60 + Math.cos((i * Math.PI) / 6) * 45} cy={60 + Math.sin((i * Math.PI) / 6) * 45} r="2.5" fill={A} />)}
+      {Array.from({ length: 12 }, (_, i) => <circle key={i} cx={round(60 + Math.cos((i * Math.PI) / 6) * 45)} cy={round(60 + Math.sin((i * Math.PI) / 6) * 45)} r="2.5" fill={A} />)}
       <g className="op-spin-target" style={{ transformOrigin: "60px 60px" }}>
         {[0, 60, 120].map((r) => <rect key={r} x="57" y="30" width="6" height="60" rx="3" fill={A} transform={`rotate(${r} 60 60)`} />)}
         <circle cx="60" cy="60" r="9" fill={DEEP} stroke={A} strokeWidth="2" />

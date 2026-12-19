@@ -46,7 +46,7 @@ export function coupleAlert({ event, data }: LiveEvent): { tone: "success" | "er
   if (event === "wish.received") return { tone: "info", text: `${text(data.name)} left you a wish.` };
   if (event === "site.suspended") return { tone: "error", text: "Your invitation site has been suspended by the platform. Please contact us." };
   if (event === "site.reactivated") return { tone: "success", text: "Your invitation site is live again." };
-  if (event === "send.completed") return { tone: "success", text: `Invitations sent: all ${Number(data.sent) || 0} went out.` };
+  if (event === "send.completed") return { tone: "success", text: Number(data.queued) > 0 ? `Invitations: ${Number(data.queued)} are queued on WhatsApp and go out one at a time. The rest went out.` : `Invitations sent: all ${Number(data.sent) || 0} went out.` };
   if (event === "send.failed") return { tone: "error", text: `Invitations: ${Number(data.sent) || 0} sent, ${Number(data.failed) || 0} could not be sent. Open your guest list to see which and try again.` };
   return null;
 }

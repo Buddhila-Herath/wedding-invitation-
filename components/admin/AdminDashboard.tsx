@@ -269,8 +269,8 @@ export default function AdminDashboard({
     setNotice("");
     setSending(true);
     try {
-      await request<null>(`/api/admin/guests/whatsapp?weddingId=${encodeURIComponent(weddingId)}`, { method: "POST", body: JSON.stringify({ link: invitationUrl }) });
-      setNotice("WhatsApp accepted the message.");
+      const data = await request<{ queued?: boolean } | null>(`/api/admin/guests/whatsapp?weddingId=${encodeURIComponent(weddingId)}`, { method: "POST", body: JSON.stringify({ link: invitationUrl }) });
+      setNotice(data?.queued ? "Added to the WhatsApp queue. Messages go out one at a time." : "WhatsApp accepted the message.");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Unable to send on WhatsApp.");
     } finally {
@@ -340,7 +340,7 @@ export default function AdminDashboard({
             <button
               className="inline-flex items-center gap-2 rounded-full border border-[#E6E0D4] px-3 py-2 text-sm transition hover:bg-white"
               onClick={handleLogout}
-              type="button"
+              aria-label="Sign out" type="button"
             >
               <LogOut size={16} aria-hidden="true" />
               <span className="hidden sm:inline">Sign out</span>

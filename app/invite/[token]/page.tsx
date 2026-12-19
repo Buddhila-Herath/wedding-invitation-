@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import InvitationPage from "@/components/invitation/InvitationPage";
+import { loadInvitation } from "@/lib/server/invitation";
 import { toShareImageUrl } from "@/lib/server/app-url";
 import { getInvitationPreview } from "@/lib/wedding/invitation-metadata";
 import { eventHeadline, isWedding } from "@/lib/wedding/events";
@@ -38,7 +39,15 @@ export default function InvitePage({
 
 async function InvitationRoute({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  return <InvitationPage token={token} />;
+  // Read here so the guest's first paint is their own invitation, not a spinner followed by a second request.
+  const initial = await loadInvitation(token, { countView: false }).then((value) => value && JSON.parse(JSON.stringify(value))).catch((error: unknown) => {
+    console.error("Rendering the invitation on the server failed:", error);
+    return null;
+  });
+  // Sinhala and Tamil dates are formatted from each browser's own locale data, which can differ from the server's;
+  // those pages are drawn in the browser (as before) so the text never mismatches during hydration.
+  const language = initial?.wedding?.language;
+  return <InvitationPage token={token} initial={language && language !== "en" ? null : initial} />;
 }
 
 function InviteLoading() {

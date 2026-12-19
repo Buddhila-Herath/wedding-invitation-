@@ -143,7 +143,7 @@ Accepted headings (any order, only Name required): `Name` / `Guest name`, `Secon
 **Export:** CSV with BOM for Excel: `Name, Second name / family, Type, Email, Phone, Invitation, Reply, People attending, Message`. Cells beginning with `=,+,-,@` are neutralised with an apostrophe.
 
 **Send invitations (`SendInvitations`)**
-- Pick guests (batch limit `SEND_BATCH`) and channels: **Email** (Brevo) and/or **WhatsApp** (Meta Cloud API template with `{{1}}` guest, `{{2}}` couple, `{{3}}` link).
+- Pick guests (batch limit `SEND_BATCH`) and channels: **Email** (Brevo) and/or **WhatsApp**: either Meta's Cloud API (approved template with `{{1}}` guest, `{{2}}` couple, `{{3}}` link) or a linked WhatsApp number sending free text one message at a time (section 27). `WHATSAPP_PROVIDER` picks which.
 - Sending issues a **new link** (old link replaced only if at least one message is accepted).
 - Per-guest status shown (sent to / failed to, reply status). Panel refreshes itself when guests are added, edited or imported.
 - Daily cap per wedding per channel: `SEND_DAILY_CAP` (default 300). Channels are disabled when their env keys are missing; manual WhatsApp share link still works.
@@ -183,7 +183,7 @@ Fields: **Name**, **Id** (kebab-case slug, auto from name), **Description**, **E
 
 Section blocks available: `hero`, `couple`, `story`, `countdown`, `details`, `invitation`.
 
-Built-in templates (12 weddings and Golden Birthday): Golden Birthday (Celebration / Birthday, LKR 8,000), Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
+Built-in templates (12 weddings and Golden Birthday; each wedding template has its own opening, layout, fonts and colours, section 26): Golden Birthday (Celebration / Birthday, LKR 8,000), Classic Gold (Classic), Rose Garden (Floral), Garden Editorial (Minimal, reduced motion), Ivory Arch (Minimal), Lotus Saffron (Traditional), Royal Maroon (Traditional), Sage Leaf (Nature), Midnight Blue (Modern), Winter Silver (Modern), Lavender Dream (Floral), Terracotta Boho (Nature).
 
 ### 4.4 Security (`SecurityPanel`)
 - **Two-step sign-in:** set up (QR / secret), enable with code (gets recovery codes), disable (needs password + current code). TOTP RFC 6238, replay-protected by `totpLastStep`.
@@ -269,11 +269,13 @@ Defaults live in `lib/wedding/default-content.ts` (a university-love-story sampl
 ### 7.2 Style options (`design.style`, all optional; missing = theme default)
 | Setting | Choices |
 | --- | --- |
-| Accent / Background / Text colour | hex `#RRGGBB` pickers |
-| Heading / Body / Decorative font | Cormorant, Playfair Display, Lora, Montserrat, Poppins, Great Vibes, Dancing Script |
+| Colour palette | 14 palette cards (accent, background and text together) with a "Template default" reset; the editor shows which one is active |
+| Accent / Background / Text colour | hex `#RRGGBB` pickers, under "Custom colours" |
+| Heading / Body / Decorative font | Font cards: Cormorant, Playfair Display, Lora, Montserrat, Poppins, Great Vibes, Dancing Script |
 | Text size | Small, Normal, Large, Extra large |
 | First screen (hero layout) | Save the date with one photo; Names inside a frame; Two tilted photos; Photo in an envelope |
-| Opening screen (cover) | None; Card that fades away; Curtains that part; Card that lifts up |
+| Opening screen (cover) | None; Card that fades away; Curtains that part; Card that lifts up (used when no opening experience is chosen) |
+| Opening experience | One of 24 animated openings (section 16); a palette change never alters it |
 | Decoration (ornament) | None; Corner flowers; Leaf branches; Golden arch; Lotus border; Art deco lines |
 | Falling effect | Nothing, Petals, Hearts, Leaves, Sparkles, Snow |
 | Photo animation | Still, Slow zoom, Gentle float, Soft focus in |
@@ -327,11 +329,13 @@ In-app **ConfirmDialog** (replaces browser confirms), **Toast** notifications, *
 `MONGODB_URI`, `SESSION_SECRET` (32+ bytes), `PAYMENT_CURRENCY` (default currency, LKR), `REALTIME_PROVIDER` (ws/ably/none), `REALTIME_SERVER_URL`, `REALTIME_PUBLIC_URL`, `REALTIME_SERVER_SECRET`, `ABLY_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_URL` (required in production), `DEV_ALLOWED_ORIGINS`, `ADMIN_NAME/EMAIL/PASSWORD` (setup only), `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` (`wedding_invitation`), `WHATSAPP_TEMPLATE_LANG` (`en`), `WHATSAPP_REMINDER_TEMPLATE` (optional, enables WhatsApp reminders), `SEND_DAILY_CAP` (300), `SECURITY_ALERT_EMAIL`.
 
 ## 12. Commands
-`npm run dev | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | push:keys | admin:init | wedding:seed:local`
+`npm run dev | dev:all | build | start | lint | typecheck | test | test:integration | test:e2e | db:local | realtime:local | push:keys | admin:init | wedding:seed:local`
 
+- `dev:all` starts the realtime server and `next dev` together (it stops both on Ctrl+C). If port 3000 is taken by another dev server, only the realtime half starts.
 - `realtime:local` runs the WebSocket server on :4100 using `.env.local` (`cd realtime-server && npm install` once).
 
 - `db:local` runs a real MongoDB on 127.0.0.1:27017 without installing it (data in `.local-db/`).
+- `test:e2e` also has opt-in runs (cross-browser, performance, Lighthouse, live maps); see `docs/QA-AUDIT.md`.
 - `test:integration` and `test:e2e` need `db:local` running and a fresh `npm run build`. `test:e2e` drives Chromium through the full admin → couple → guest journey (`e2e/journey.spec.ts`).
 
 ## 13. Known limits / notes
@@ -483,3 +487,33 @@ Sign in > **Forgot password?** emails a 6-digit code (15 minutes, 5 tries) and s
 - **Rate limits** (stored in MongoDB, per address and, where it matters, per link): RSVP 20 per hour per link and 100 per hour per address; wishes 10 per hour per link and 60 per address; reading an invitation 120 per minute; reading wishes 120 per minute. Added now: public site and template reads (`/api/wedding`, `/api/wedding/[slug]`, `/api/templates`, `/api/templates/[id]`) 600 per minute per address. Photos and songs are not limited because they are cached for a year and a page loads many. Over the limit the answer is 429.
 - **Accessibility checks:** `e2e/language-a11y.spec.ts` runs axe-core (WCAG 2 A and AA, serious and critical only) on the home page, template gallery, a template preview, sign-in, the guest invitation in Sinhala and Tamil, every tab of the owner's dashboard and the admin pages. Drawn template thumbnails are decoration hidden from screen readers and are not scanned. Fixed while adding it: muted text colours that were too light (`#81796C` to `#6F675B`, `#777777` to `#666666`, gold text `#A88739` and `#9A7934` to `#80651F`), template card names that did not contain their visible text, "Switch off link for X" button names, and the page language for screen readers.
 - The invitation colours an owner picks (accent, text, background) are the owner's choice and are not checked for contrast.
+
+## 26. Template design, palettes and customising (latest changes)
+
+- **The 12 wedding templates now differ from each other**: their own openings (classic-gold gatefold, rose-garden petal bloom, garden-editorial projector slides, lotus-saffron lantern glow, sage-leaf basket, midnight-blue candle reveal, winter-silver fog wipe, lavender-dream bell ripple, terracotta-boho scroll, plum-blossom envelope; ivory-arch and royal-maroon keep their covers), layouts (magazine, poster, bento, stories), fonts, colours and ornaments. Sites already bought keep their saved design; only new choices see the new defaults. `tests/openings.test.mjs` enforces distinct design signatures.
+- **No flash of wrong content**: template previews and public wedding pages are read on the server and handed to the page, so the first paint is the real template. A short neutral "Loading…" appears only if the data is not supplied, with a Try again button on failure.
+- **Colour palettes** (`lib/wedding/palettes.ts`, 14 palettes): the editor, shared by admin and customer, shows palette cards (radio group, keyboard and screen-reader friendly, checkmark on the active one, "Template default" reset, live sample) and font cards; the raw colour inputs stay under "Custom colours". Picking a palette never changes the opening.
+- **Unsaved changes**: the customer editor tracks changes, warns before leaving and shows "You have unsaved changes" or "All changes saved. Guests see your latest version." The toast text stays "Your website is saved."
+- **"Invalid" save error fixed**: older wedding records missing text fields (date, time, venue, address, map link, dress code, description) are filled with empty text when read (`lib/wedding/legacy.ts`, used by `safeWedding`), so saving them validates.
+- **Sign-up**: the verification-code box shows only after a code was sent to the email typed; the chosen template survives register, login and the switch link between them (also through the dashboard redirect).
+- **Guest pages**: English invitations are drawn on the server (`lib/server/invitation.ts`), so there is no spinner and no second request before content; the view is counted by a background call to the API only. Sinhala and Tamil pages are still drawn in the browser because browser locale data for those dates can differ from the server's. Long names wrap on phones.
+- **Branded 404 and error pages** (`app/not-found.tsx`, `app/error.tsx`; the error page's button is `retry`, as this Next.js version names it).
+- **Performance**: the hero photo is high priority without an extra full-size preload (Classic Gold on a throttled phone 3.3 s to 2.2 s). Lighthouse accessibility is 100 on the checked pages; layout shift fixed on the buyer dashboard and admin notification row.
+- **Known gaps**: default stored wording on Sinhala and Tamil pages ("You're Invited!", "reception to follow", closing line) stays English until a native speaker reviews a translation; dashboard and payment wording was left alone on purpose; no physical-phone testing; no full independent security review.
+
+## 27. WhatsApp through a linked number (free, one message at a time)
+
+An alternative to Meta's Cloud API: the admin links one ordinary WhatsApp or WhatsApp Business number by scanning a QR code (like WhatsApp Web), and the platform sends invitations and reminders from it. No template approval, free text, wording the admin and each couple control.
+
+- **Switch:** `WHATSAPP_PROVIDER=web` (linked number), `cloud` (Meta; the default when `WHATSAPP_TOKEN` is set) or `none`. The Cloud API path is unchanged and stays available as a fallback.
+- **Risk, said plainly:** this automates WhatsApp Web with the unofficial `whatsapp-web.js` library, which WhatsApp's terms do not allow. A number can be banned however slowly it sends. Use a number you can afford to lose, message only people who know the couple, pin the library version (it is pinned in `whatsapp-worker/package.json`; WhatsApp Web changes can break it).
+- **Parts:** the web app only **queues** messages (`whatsapp_jobs` collection, `models/WhatsAppJob.ts`). A separate program, `whatsapp-worker/` (own `package.json`; Chromium never enters the Vercel build), runs on any computer, logs in to WhatsApp Web and sends them. The two meet only in MongoDB, so the worker needs no public address: it makes outbound connections only. Messages wait in the queue while the worker is off.
+- **Run it:** `cd whatsapp-worker && npm install` (once; downloads Chromium), then from the project root `npm run whatsapp:local`. It reads `MONGODB_URI` from `.env.local`. The login is kept in `whatsapp-worker/.wwebjs_auth/` (git-ignored, treat as a password); `WHATSAPP_SESSION_DIR` moves it. The worker uses the browser puppeteer downloaded, else a Chrome or Edge already installed (so the ~170 MB download can be skipped with `PUPPETEER_SKIP_DOWNLOAD=1`); `PUPPETEER_EXECUTABLE_PATH` forces one. It presents the real version of that browser to WhatsApp Web (the library's built-in identity makes WhatsApp Web hang); `WHATSAPP_USER_AGENT` overrides it. Checked against the live WhatsApp Web up to the QR code (a phone scan is the one step not tested here).
+- **Linking:** admin → **WhatsApp** (`/admin/whatsapp`). While linking, the page shows the QR code (a one-time image for the signed-in admin only; never cached; hidden after 90 s and once linked). On the phone: Settings → Linked devices → Link a device. The page shows state (worker off / waiting for scan / linked / paused), the number, sent today, the queue and its estimated time, with **Pause**, **Resume** and **Log out** (requests the worker acts on within seconds).
+- **Pacing (never a blast):** strictly one message at a time; random gap of 30-90 s (`WHATSAPP_MIN_DELAY_S`, `WHATSAPP_MAX_DELAY_S`; cannot go below 15 s); a 5-10 min rest after every 15 (`WHATSAPP_REST_EVERY`); at most 100 a day for the whole number (`WHATSAPP_DAILY_CAP`, hard maximum 300; resets at midnight in `WHATSAPP_TIMEZONE`, default Asia/Colombo); only inside `WHATSAPP_SEND_HOURS` (default 08:00-21:00). "Typing..." is shown for 3-8 s before each message. A number not on WhatsApp is skipped without sending. After 3 failed sends in a row the worker **pauses itself** until the admin resumes. A message left mid-send by a crash is marked failed and never resent automatically. The per-site daily cap (`SEND_DAILY_CAP`) still applies when messages are queued.
+- **Links:** sending issues a new link as before, but for a WhatsApp-only send the guest's old link keeps working until the message is really delivered; then the worker switches it. If email also succeeded, the switch happens at once. The finished message (with the private link) is blanked in the queue as soon as it is sent or failed; old jobs are removed after 7 days. A guest already waiting in the queue is not queued twice.
+- **Wording (no approval):** placeholders `{guest}`, `{couple}`, `{event}`, `{link}` (required). Built-in English, Sinhala and Tamil text for invitations and reminders, for weddings and other events (`lib/i18n/whatsapp.ts`). The admin sets a default per language (admin → WhatsApp → Message wording); each couple can write their own in the sending panel ("Edit my WhatsApp message wording"); couple beats admin beats built-in. Saved wording that no longer passes the checks is skipped, so a bad record cannot stop a send. Guest names cannot inject placeholders or control characters.
+- **Statuses:** guests show WhatsApp **queued / sent / failed**. The sending panel shows "N of yours are waiting (about X)" and checks the queue every 10 s while it has messages, refreshing the guest list when something goes out. Hand-sent single links from the guest list are queued too.
+- **API:** admin `GET/POST /api/admin/whatsapp` (status + QR, commands), `GET/PUT /api/admin/whatsapp/templates`; couple `GET/PUT /api/couple/[token]/whatsapp/message`; `GET .../send?queue=1` (cheap queue check, admin and couple). A couple sees only their own queued count; never the whole queue or the sender's number.
+- **Tests:** `tests/whatsapp-web.test.mjs` (wording, safe limits, hours, gaps), `tests/whatsapp-queue.test.mjs` (the worker against a real in-memory MongoDB and a fake WhatsApp), `scripts/test-whatsapp-web.mjs` (`npm run test:whatsapp`: the real app end to end with a fake worker), `e2e/whatsapp-web.spec.ts` (admin page, QR, wording, a couple's journey).
+- **Not built (v1):** a number per couple, incoming replies, delivery/read receipts, a notification when a queue finishes (the open page just updates), Docker/server packaging for the worker.

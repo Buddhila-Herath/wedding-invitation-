@@ -224,7 +224,7 @@ function ClassicHero() {
                   src={content.hero.imageUrl}
                   alt={content.hero.imageAlt}
                   fill
-                  priority
+                  loading="eager" fetchPriority="high"
                   sizes="(max-width: 768px) 100vw, 800px"
                   unoptimized={content.hero.imageUrl.startsWith("https://")}
                   className="object-cover"

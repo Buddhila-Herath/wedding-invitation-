@@ -16,6 +16,8 @@ const guestSchema = new Schema(
     emailFailedTo: { type: String, maxlength: 254 },
     whatsAppSentTo: { type: String, maxlength: 40 },
     whatsAppFailedTo: { type: String, maxlength: 40 },
+    // Waiting in the WhatsApp Web queue (messages go out one at a time, slowly). Cleared once sent or failed.
+    whatsAppQueuedTo: { type: String, maxlength: 40 },
     invitationTokenHash: {
       type: String,
       required: true,

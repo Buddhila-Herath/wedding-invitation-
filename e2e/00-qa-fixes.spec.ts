@@ -119,3 +119,25 @@ for (const width of [320, 390]) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
   });
 }
+
+/** Every built-in template, not just the wedding ones: a server/browser mismatch in any opening or page design shows up as a console error. */
+test("every built-in template previews without hydration or runtime errors", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const list: { id: string }[] = [];
+  for (let pageNumber = 1; ; pageNumber += 1) {
+    const data = (await (await request.get(`/api/templates?category=all&page=${pageNumber}&size=24`)).json()).data;
+    list.push(...data.templates);
+    if (list.length >= data.total || !data.templates.length) break;
+  }
+  expect(list.length).toBeGreaterThan(50);
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error" && !/status of (401|403|404|429)/.test(message.text())) problems.push(message.text().slice(0, 160)); });
+  for (const { id } of list) {
+    const before = problems.length;
+    await page.goto(`/templates/${id}`);
+    await page.waitForLoadState("networkidle");
+    if (problems.length > before) problems[before] = `${id}: ${problems[before]}`;
+  }
+  expect(problems).toEqual([]);
+});

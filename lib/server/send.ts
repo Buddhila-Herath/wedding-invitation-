@@ -13,7 +13,8 @@ import { emailEnabled, emailInvitation } from "@/lib/server/email";
 import { jsonError, readJson, safeGuest } from "@/lib/server/http";
 import { connectToDatabase } from "@/lib/server/mongodb";
 import { sendCapReached } from "@/lib/server/rate-limit";
-import { deliverWhatsApp, whatsAppEnabled, whatsAppReminderEnabled } from "@/lib/server/whatsapp";
+import { deliverWhatsApp, whatsAppEnabled, whatsAppNote, whatsAppProvider, whatsAppReminderEnabled } from "@/lib/server/whatsapp";
+import { queueStatus, SITE_WORDING_FIELDS, type QueueSite } from "@/lib/server/whatsapp-queue";
 import Guest from "@/models/Guest";
 import Wedding from "@/models/Wedding";
 
@@ -33,12 +34,18 @@ export async function listRecipients(weddingId: string) {
   await connectToDatabase();
   const guests = await Guest.find({ $and: [guestWeddingFilter(weddingId), { invitationStatus: "active" }] })
     .sort({ createdAt: -1 }).limit(2000).lean<StoredGuest[]>();
+  const linked = whatsAppProvider() === "web";
+  const [whatsApp, whatsAppReminder, note, queue] = await Promise.all([whatsAppEnabled(), whatsAppReminderEnabled(), whatsAppNote(), linked ? queueStatus(weddingId) : null]);
   return NextResponse.json({
     success: true,
     data: {
       emailEnabled: emailEnabled(),
-      whatsAppEnabled: whatsAppEnabled(),
-      whatsAppReminderEnabled: whatsAppReminderEnabled(),
+      whatsAppEnabled: whatsApp,
+      whatsAppReminderEnabled: whatsAppReminder,
+      // Linked-number mode only: messages go out one at a time from a queue, and why it may be unavailable.
+      whatsAppQueued: linked,
+      whatsAppNote: note,
+      queue,
       guests: guests.map((guest) => {
         const { id, emailStatus, whatsAppStatus, rsvpStatus, viewCount, reminderSentAt } = safeGuest(guest);
         const name = guestDisplayName(guest);
@@ -47,6 +54,11 @@ export async function listRecipients(weddingId: string) {
       }),
     },
   }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Just the WhatsApp queue, for the sending panel to check on progress without reloading the guest list. */
+export async function listQueue(weddingId: string) {
+  return NextResponse.json({ success: true, data: { queue: await queueStatus(weddingId) } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**
@@ -61,11 +73,11 @@ export async function sendInvitations(request: Request, weddingId: string, actor
   if (!parsed.success) return jsonError("Choose guests and how to send.", 400);
   const reminder = parsed.data.kind === "reminder";
   const useEmail = parsed.data.channels.includes("email") && emailEnabled();
-  const useWhatsApp = parsed.data.channels.includes("whatsapp") && (reminder ? whatsAppReminderEnabled() : whatsAppEnabled());
+  const useWhatsApp = parsed.data.channels.includes("whatsapp") && (reminder ? await whatsAppReminderEnabled() : await whatsAppEnabled());
   if (!useEmail && !useWhatsApp) return jsonError("That way of sending is not set up yet.", 409);
 
   await connectToDatabase();
-  const wedding = await Wedding.findById(weddingId).select("eventType groomName brideName eventTitle hostName").lean<{ eventType?: string; groomName?: string; brideName?: string; eventTitle?: string; hostName?: string }>();
+  const wedding = await Wedding.findById(weddingId).select(SITE_WORDING_FIELDS).lean<QueueSite>();
   if (!wedding) return jsonError("Wedding site not found.", 404);
   // A reminder goes only to guests who have not replied, whatever was ticked.
   const guests = await Guest.find({ $and: [guestWeddingFilter(weddingId), { _id: { $in: parsed.data.ids }, invitationStatus: "active" }, reminder ? { rsvpStatus: { $in: ["pending", null] } } : {}] }).lean<StoredGuest[]>();
@@ -88,9 +100,11 @@ export async function sendInvitations(request: Request, weddingId: string, actor
       if (result.email === "failed" && await sendCapReached(weddingId, "email")) result.error = "Today's email limit for this site is used up. Try again tomorrow.";
     }
     if (useWhatsApp && internationalNumber(guest.phone ?? "")) {
-      const failure = await deliverWhatsApp(guest, wedding, link, weddingId, reminder);
-      result.whatsapp = failure ? "failed" : "sent";
-      if (failure) result.error = failure;
+      // When only WhatsApp is used and it is queued, the worker switches the guest to the new link once it is really sent.
+      const delivery = await deliverWhatsApp(guest, wedding, link, weddingId, reminder, { newTokenHash: result.email === "sent" ? undefined : hashInvitationToken(token) });
+      if (delivery.state === "failed") { result.whatsapp = "failed"; result.error = delivery.error; }
+      else if (delivery.state === "skipped") { if (result.email !== "sent") result.skipped = delivery.reason; }
+      else result.whatsapp = delivery.state;
     }
     if (result.email === "sent" || result.whatsapp === "sent") {
       await Guest.updateOne({ _id: guest._id }, reminder
@@ -100,11 +114,13 @@ export async function sendInvitations(request: Request, weddingId: string, actor
     results.push(result);
   }
   const tally = (channel: "email" | "whatsapp") => results.filter((result) => result[channel] === "sent").length;
-  await audit({ action: reminder ? "reminders_send" : "invitations_send", outcome: "success", actor, weddingId, detail: `email ${tally("email")} sent, whatsapp ${tally("whatsapp")} sent of ${results.length}` });
+  const queuedCount = results.filter((result) => result.whatsapp === "queued").length;
+  await audit({ action: reminder ? "reminders_send" : "invitations_send", outcome: "success", actor, weddingId, detail: `email ${tally("email")} sent, whatsapp ${tally("whatsapp")} sent${queuedCount ? `, ${queuedCount} queued` : ""} of ${results.length}` });
   // Tell the couple who owns this wedding how it went (on their dashboard and as a push), whoever sent it.
-  const delivered = results.filter((result) => result.email === "sent" || result.whatsapp === "sent").length;
+  // Queued messages were accepted: they go out one at a time, and a failure then shows on the guest.
+  const delivered = results.filter((result) => result.email === "sent" || result.whatsapp === "sent" || result.whatsapp === "queued").length;
   const attempted = results.filter((result) => !result.skipped).length;
   const owner = await Wedding.findById(weddingId).select("coupleId").lean<{ coupleId?: string }>();
-  await notifyCouple(owner?.coupleId, delivered === attempted ? "send.completed" : "send.failed", { sent: delivered, failed: attempted - delivered, total: attempted });
+  await notifyCouple(owner?.coupleId, delivered === attempted ? "send.completed" : "send.failed", { sent: delivered, failed: attempted - delivered, total: attempted, queued: queuedCount });
   return NextResponse.json({ success: true, data: { results } });
 }

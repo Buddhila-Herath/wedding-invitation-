@@ -57,7 +57,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     }
     const wishes = await Wish.find({ weddingId: wedding._id }).sort({ updatedAt: -1 }).limit(MAX_GUESTS).lean();
     return NextResponse.json(
-      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName ?? "", brideName: wedding.brideName ?? "", eventType: eventTypeOf(wedding), eventTitle: wedding.eventTitle ?? "", hostName: wedding.hostName ?? "", templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), ...paging, emailEnabled: emailEnabled(), whatsAppEnabled: whatsAppEnabled() } },
+      { success: true, data: { wishes: wishes.map(({ _id, name, message }) => ({ id: String(_id), name, message })), wedding: { groomName: wedding.groomName ?? "", brideName: wedding.brideName ?? "", eventType: eventTypeOf(wedding), eventTitle: wedding.eventTitle ?? "", hostName: wedding.hostName ?? "", templateId: wedding.templateId ?? "classic-gold", wishesEnabled: wedding.content?.wishes?.enabled === true }, guests: guests.map((guest) => safeGuest(guest)), ...paging, emailEnabled: emailEnabled(), whatsAppEnabled: await whatsAppEnabled() } },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

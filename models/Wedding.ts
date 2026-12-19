@@ -72,6 +72,9 @@ const weddingSchema = new Schema(
     contactName: { type: String, trim: true, maxlength: 100, default: "" },
     // Shown to guests when filled in.
     contactPhone: { type: String, trim: true, maxlength: 40, default: "" },
+    // The owner's own wording for WhatsApp messages sent from the linked number. Empty = use the admin's / built-in text.
+    whatsappInvitationText: { type: String, trim: true, maxlength: 800, default: "" },
+    whatsappReminderText: { type: String, trim: true, maxlength: 800, default: "" },
     content: { type: Schema.Types.Mixed, required: true },
   },
   { timestamps: true, versionKey: false },

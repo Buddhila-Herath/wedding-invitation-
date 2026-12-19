@@ -1,6 +1,6 @@
 import { findCoupleWedding } from "@/lib/server/couple";
 import { jsonError, verifySameOrigin } from "@/lib/server/http";
-import { listRecipients, sendInvitations } from "@/lib/server/send";
+import { listQueue, listRecipients, sendInvitations } from "@/lib/server/send";
 
 type RouteContext = { params: Promise<{ token: string }> };
 const gone = () => jsonError("This link is not active. Ask your planner for a new one.", 404);
@@ -9,7 +9,8 @@ export async function GET(request: Request, { params }: RouteContext) {
   void request.url;
   try {
     const wedding = await findCoupleWedding((await params).token);
-    return wedding ? await listRecipients(wedding._id) : gone();
+    if (!wedding) return gone();
+    return new URL(request.url).searchParams.get("queue") === "1" ? await listQueue(wedding._id) : await listRecipients(wedding._id);
   } catch (error) {
     console.error("Listing the couple's recipients failed:", error);
     return jsonError("Unable to load your guests.", 500);

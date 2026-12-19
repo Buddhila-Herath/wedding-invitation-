@@ -36,7 +36,8 @@ Automated tests: `npm test` (unit + static scans, `tests/`), `npm run test:integ
 | Injection | ✅ | MongoDB only, so no SQL. Queries never take raw request objects (static test); search text is regex-escaped; `$where`/aggregation banned by static test |
 | Abuse limits | ✅ | Sign-in: 5 per 15 min (email and address); replies 20/h and wishes 10/h per link; public reads per address; couple pages per address; daily cap on emails and WhatsApp per wedding; import 300 rows; guest list 1000 |
 | Uploads | ✅ | Photos ≤ 2 MB, songs ≤ 4 MB, checked by file signature, streamed with a hard cap; photos are decoded and re-encoded (drops GPS/owner data and smuggled code; rejects fake images and pixel bombs); SVG refused |
-| Webhooks, SSRF, customer API keys | ✅ n/a | None exist. The only outbound calls go to fixed Brevo and Meta addresses; WhatsApp links are rebuilt from the token, never taken from the request |
+| Webhooks, SSRF, customer API keys | ✅ n/a | None exist. The only outbound calls go to fixed Brevo and Meta addresses; WhatsApp links are rebuilt from the token, never taken from the request. The linked-number worker (`whatsapp-worker/`) opens no port: it reads and writes MongoDB and talks to WhatsApp Web only |
+| WhatsApp linked number | ⚠️/👤 | `whatsapp-web.js` is unofficial and against WhatsApp's terms: the number can be banned. Use a separate number, keep the pacing limits (one at a time, 30-90 s apart, daily cap, daytime only; floors cannot be lowered by settings), pin the library. The login folder `whatsapp-worker/.wwebjs_auth/` acts like a password: keep it off shared machines and out of git. The QR code is a login: shown only to the signed-in admin, `no-store`, hidden after 90 s and when linked. Queued messages hold the guest's private link only until sent (then blanked); the worker only sends to guests of the site that queued them. Everyone who can reach the database can queue messages, so keep `MONGODB_URI` private |
 | Audit trail | ✅ | Sign-ins, lockouts, token reuse, password/two-step changes, exports, imports, sends, link changes, deletions: stored 180 days, shown in Admin → Security, also logged as JSON lines |
 | Security alerts | ✅ | Email to the admin (or `SECURITY_ALERT_EMAIL`) on lockout, token reuse, password change, two-step on/off; one per kind per hour |
 
@@ -101,6 +102,14 @@ Items written for a shop/marketplace (prices, payments, inventory, shops, financ
 | Role-based access | ✅ n/a | Roles are admin, couple (private link) and guest (private link); deny by default |
 | Health monitoring | ✅ | `GET /api/health` for uptime monitors |
 | Docker, migrations, seed data | ⬜ | No Dockerfile or migration tool (Mongo creates indexes from the schemas). `npm run admin:init` creates the admin. Add a Dockerfile if you host on a container platform |
-| Accessibility and responsive tests, load tests | ⬜ | Checked by hand only; no automated suite |
+| Accessibility and responsive tests, load tests | 🟡 | Automated: axe checks, phone-width fit, Firefox/WebKit/iPhone/Pixel runs, Lighthouse (accessibility 100 on checked pages) and Core Web Vitals runs. No load test and no physical-phone testing |
 | Image optimisation | 🟡 | Uploads are re-encoded; public pages use `next/image` in places, plain `<img>` in admin tools |
 | Local Windows run | ✅ | README: `npm install`, set `.env.local` from `.env.example`, `npm run admin:init`, `npm run dev`, `npm run build`, `npm test`, `npm run test:integration` |
+
+## Review of the latest changes
+
+- Every POST, PUT, PATCH and DELETE route still checks the request origin (four delegate to origin-checked helpers); admin routes use `requireAdmin`. Nothing was weakened.
+- The English guest invitation page is now rendered on the server, so its HTML contains that guest's invitation data. The private link was already the credential and the response is not cached; view counting still happens only through the rate-limited API call. Treat the link like a password.
+- The site's Content-Security-Policy allows map frames only from `www.google.com` and `www.openstreetmap.org` (checked live; Google's embed redirects inside `www.google.com`).
+- Login lock-out (5 attempts per 15 minutes per email and per address) is unchanged. Local review accounts exist only in local databases.
+- Not done: a full independent security review.
